@@ -5324,7 +5324,7 @@ function setAmbMenu(){
   .mcard.mc-onl{min-height:98px;border-color:rgba(82,196,255,.62)}
   .mcard.mc-onl::before{background-image:var(--img-cour);background-position:center 38%;filter:hue-rotate(15deg) saturate(1.25)}
   .mc-onl .mc-badge{background:rgba(47,143,224,.28);color:#9ad8ff;border-color:rgba(130,205,255,.5)}
-  .onl-card{max-width:520px;max-height:88dvh;overflow-y:auto}
+  .onl-card{max-width:520px;max-height:88dvh;overflow-y:auto;overflow-x:hidden}
   .onl-box{background:rgba(48,29,14,.84);border:1px solid rgba(255,211,107,.22);border-radius:13px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
   .onl-room-code{font:800 18px/1.2 monospace;letter-spacing:.14em;color:var(--gold);background:rgba(15,8,3,.72);padding:6px 10px;border-radius:9px;border:1px dashed rgba(255,211,107,.45);user-select:all}
   .onl-plist{display:flex;flex-direction:column;gap:5px}
@@ -5612,6 +5612,7 @@ function setAmbMenu(){
     ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
    }
    if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
+   if(msg.duelCfg)ONL.duelCfg=msg.duelCfg;
    showOnlToast('✅ Demande acceptée ! Entrée dans la partie…',false);
    launchOnlineSession(msg.kind,true,msg);
    setTimeout(()=>applyAuthoritativeSync(msg),150);
@@ -5628,6 +5629,7 @@ function setAmbMenu(){
     ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
     if(typeof msg.kind==='string')ONL.kind=msg.kind;
     if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
+    if(msg.duelCfg)ONL.duelCfg=msg.duelCfg;
     renderOnlineLobby();
    }
    return;
@@ -5713,7 +5715,7 @@ function setAmbMenu(){
 
  function broadcastRoomState(){
   if(!ONL.bc)return;
-  try{ONL.bc.postMessage({type:'state',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,players:ONL.players})}catch(e){}
+  try{ONL.bc.postMessage({type:'state',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,duelCfg:ONL.duelCfg,players:ONL.players})}catch(e){}
  }
 
  function broadcastAuthSync(){
@@ -6449,14 +6451,7 @@ function setAmbMenu(){
   }
   const isTour=ONL.kind==='tournoi';
   const finalPot=ONL.tBasePrizes[3]+ONL.entryFee*4;
-  $('onl-stake-box').style.display=isTour?'flex':'none';
-  if($('onl-stake-host-ctrl'))$('onl-stake-host-ctrl').style.display=ONL.isHost?'flex':'none';
-  if($('onl-stake-guest-info')){
-   $('onl-stake-guest-info').style.display=ONL.isHost?'none':'block';
-   $('onl-stake-guest-info').innerHTML=`Mise imposée par l’hôte : <b style="color:#ffd36b">⚪ ${ONL.entryFee} billes</b> (Pactole final : <b>${finalPot} billes</b>)`;
-  }
-  if($('onl-stake-custom')&&document.activeElement!==$('onl-stake-custom'))$('onl-stake-custom').value=ONL.entryFee;
-  document.querySelectorAll('#onl-stake-seg button').forEach(b=>b.classList.toggle('on',+b.dataset.fee===ONL.entryFee));
+  if($('onl-stake-box'))$('onl-stake-box').style.display='none';
   $('onl-info').innerHTML=isTour
    ?(ONL.isHost
      ?`<b>Partie en ligne (mise : ⚪ ${ONL.entryFee} billes)</b> : 4 étapes (8es → Quarts → Demi → Finale). Pactole final : <b>${finalPot} billes</b> !`
@@ -6566,7 +6561,18 @@ function setAmbMenu(){
   }
   ONL.rareInPlay=rareId?(cat.find(m=>m.id===rareId)||null):null;
   if(netCfg&&netCfg.duelCfg)ONL.duelCfg=netCfg.duelCfg;
-  const dCfg=ONL.duelCfg;
+  if(!fromNet&&!ONL.duelCfg&&$('onl-cfg-ter')){
+   ONL.duelCfg={
+    ter:$('onl-cfg-ter').value||'auto',
+    wx:$('onl-cfg-wx').value||'auto',
+    start:+$('onl-cfg-start').value||15,
+    mise:+$('onl-cfg-mise').value||4,
+    lay:$('onl-cfg-lay').value||'ligne'
+   };
+  }
+  const dCfg=ONL.duelCfg||{ter:'auto',wx:'auto',start:15,mise:ONL.entryFee||4,lay:'ligne'};
+  ONL.duelCfg=dCfg;
+  if(dCfg.mise)ONL.entryFee=dCfg.mise;
   const terId=(netCfg&&netCfg.terId&&TERS[netCfg.terId])?netCfg.terId:((dCfg&&dCfg.ter&&dCfg.ter!=='auto'&&TERS[dCfg.ter])?dCfg.ter:pickOnlineTerrain());
   const wxData=(netCfg&&Array.isArray(netCfg.wx))?netCfg.wx:pickOnlineWeather(dCfg&&dCfg.wx);
   if(!fromNet&&ONL.bc){
@@ -6721,26 +6727,36 @@ function setAmbMenu(){
     <button type="button" data-v="ranking">🏅 Classement</button>
    </div>
    <div id="onl-lobby-pane" style="display:flex;flex-direction:column;gap:8px">
-    <div class="onl-box" id="onl-stake-box" style="flex-direction:column;gap:8px">
-     <span class="cfg-lbl">⚪ Mise d’entrée du tournoi (nombre de billes)</span>
-     <div id="onl-stake-host-ctrl" style="display:flex;flex-direction:column;gap:6px">
-      <div class="pills" id="onl-stake-seg">
-       ${STAKES.map(s=>`<button type="button" data-fee="${s}" ${s===ONL.entryFee?'class="on"':''}>${s} billes</button>`).join('')}
-      </div>
-      <div style="display:flex;gap:6px;align-items:center">
-       <span style="font-size:12px;color:#ead7b5">Autre mise :</span>
-       <input id="onl-stake-custom" type="number" min="1" max="500" value="${ONL.entryFee}" style="width:76px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,211,107,.35);background:rgba(0,0,0,.35);color:#ffd36b;font-weight:700;font-size:13px;text-align:center">
-       <span style="font-size:12px;color:#ead7b5">billes</span>
+    <div class="onl-box" id="onl-cfg-box" style="flex-direction:column;gap:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box">
+     <span class="cfg-lbl">⚙️ Paramètres de la partie</span>
+     <div style="background:rgba(255,211,107,.12);border:1px solid rgba(255,211,107,.48);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;box-sizing:border-box">
+      <span style="font-size:12px;font-weight:800;color:#ffd36b;letter-spacing:.02em">⚪ Enjeu &amp; Mise</span>
+      <div style="display:flex;flex-direction:column;gap:6px;width:100%;min-width:0">
+       <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;font-size:12px">
+        <span style="color:#fff2d6;font-weight:700;white-space:nowrap">Mise / manche</span>
+        <select id="onl-cfg-mise" style="flex:0 1 56%;width:56%;max-width:180px;min-width:0;padding:6px 8px;border-radius:8px;background:#26160a;color:#ffd36b;font-weight:700;border:1px solid rgba(255,211,107,.55);font-size:12px;box-sizing:border-box">
+         <option value="2">2 billes</option>
+         <option value="3">3 billes</option>
+         <option value="4" selected>4 billes</option>
+         <option value="5">5 billes</option>
+         <option value="6">6 billes</option>
+        </select>
+       </label>
+       <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;font-size:12px">
+        <span style="color:#fff2d6;font-weight:700;white-space:nowrap">Capital de départ</span>
+        <select id="onl-cfg-start" style="flex:0 1 56%;width:56%;max-width:180px;min-width:0;padding:6px 8px;border-radius:8px;background:#26160a;color:#ffd36b;font-weight:700;border:1px solid rgba(255,211,107,.55);font-size:12px;box-sizing:border-box">
+         <option value="10">10 billes</option>
+         <option value="15" selected>15 billes</option>
+         <option value="20">20 billes</option>
+         <option value="25">25 billes</option>
+        </select>
+       </label>
       </div>
      </div>
-     <div id="onl-stake-guest-info" style="display:none;font-size:13px;color:#ead7b5;padding:6px 10px;border-radius:8px;background:rgba(255,211,107,.1);border:1px solid rgba(255,211,107,.3)"></div>
-    </div>
-    <div class="onl-box" id="onl-cfg-box" style="flex-direction:column;gap:8px">
-     <span class="cfg-lbl">⚙️ Paramètres de la partie</span>
-     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px">
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.8">Terrain</span>
-       <select id="onl-cfg-ter" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+     <div style="display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;font-size:12px">
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0">
+       <span style="opacity:.85;white-space:nowrap">Terrain</span>
+       <select id="onl-cfg-ter" style="flex:0 1 60%;width:60%;max-width:200px;min-width:0;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.35);font-size:12px;box-sizing:border-box;text-overflow:ellipsis">
         <option value="auto">Aléatoire (favorable)</option>
         <option value="terre">Terre battue</option>
         <option value="sable">Sable fin</option>
@@ -6749,9 +6765,9 @@ function setAmbMenu(){
         <option value="mouille">Terre mouillée (boue)</option>
        </select>
       </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.8">Météo</span>
-       <select id="onl-cfg-wx" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0">
+       <span style="opacity:.85;white-space:nowrap">Météo</span>
+       <select id="onl-cfg-wx" style="flex:0 1 60%;width:60%;max-width:200px;min-width:0;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.35);font-size:12px;box-sizing:border-box;text-overflow:ellipsis">
         <option value="auto">Favorable (Soleil)</option>
         <option value="soleil">☀️ Soleil</option>
         <option value="vent">💨 Vent</option>
@@ -6759,28 +6775,9 @@ function setAmbMenu(){
         <option value="brume">🌫️ Brume</option>
        </select>
       </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.8">Capital de départ</span>
-       <select id="onl-cfg-start" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
-        <option value="10">10 billes</option>
-        <option value="15" selected>15 billes</option>
-        <option value="20">20 billes</option>
-        <option value="25">25 billes</option>
-       </select>
-      </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.8">Mise / manche</span>
-       <select id="onl-cfg-mise" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
-        <option value="2">2 billes</option>
-        <option value="3">3 billes</option>
-        <option value="4" selected>4 billes</option>
-        <option value="5">5 billes</option>
-        <option value="6">6 billes</option>
-       </select>
-      </label>
-      <label style="grid-column:1 / -1;display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.8">Disposition du cadre</span>
-       <select id="onl-cfg-lay" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0">
+       <span style="opacity:.85;white-space:nowrap">Disposition</span>
+       <select id="onl-cfg-lay" style="flex:0 1 60%;width:60%;max-width:200px;min-width:0;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.35);font-size:12px;box-sizing:border-box;text-overflow:ellipsis">
         <option value="ligne" selected>Ligne</option>
         <option value="tas">Tas</option>
         <option value="cercle">Cercle</option>
@@ -6889,6 +6886,7 @@ function setAmbMenu(){
       sender:ONL.myId,
       kind:ONL.kind,
       entryFee:ONL.entryFee,
+      duelCfg:ONL.duelCfg,
       players:ONL.players,
       terId:TER&&TER.id?TER.id:'terre',
       wx:[WX.ax||0,WX.ay||0],
@@ -6925,7 +6923,7 @@ function setAmbMenu(){
  document.querySelectorAll('#onl-stake-seg button').forEach(b=>{
   b.onclick=()=>{if(!ONL.isHost)return;ONL.entryFee=+b.dataset.fee;broadcastRoomState();renderOnlineLobby();sfx('ping')};
  });
- $('onl-stake-custom').oninput=()=>{
+ if($('onl-stake-custom'))$('onl-stake-custom').oninput=()=>{
   if(!ONL.isHost)return;
   const v=Math.max(1,Math.min(500,parseInt($('onl-stake-custom').value,10)||1));
   ONL.entryFee=v;
@@ -6954,13 +6952,19 @@ function setAmbMenu(){
  $('onl-add-bot').onclick=()=>{addRivalPlayer();renderOnlineLobby();sfx('ok')};
  const syncOnlCfgFromUI=()=>{
   if($('onl-cfg-ter')){
+   const miseVal=+$('onl-cfg-mise').value||4;
    ONL.duelCfg={
     ter:$('onl-cfg-ter').value||'auto',
     wx:$('onl-cfg-wx').value||'auto',
     start:+$('onl-cfg-start').value||15,
-    mise:+$('onl-cfg-mise').value||4,
+    mise:miseVal,
     lay:$('onl-cfg-lay').value||'ligne'
    };
+   ONL.entryFee=miseVal;
+   if(ONL.isHost){
+    broadcastRoomState();
+    renderOnlineLobby();
+   }
   }
  };
  ['onl-cfg-ter','onl-cfg-wx','onl-cfg-start','onl-cfg-mise','onl-cfg-lay'].forEach(id=>{
