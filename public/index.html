@@ -1750,13 +1750,32 @@ function deposit(){
  own.sort(()=>Math.random()-.5);B=layout(T).map((q,i)=>mk(q[0],q[1],own[i],false));layPebbles();
 }
 function nextTurn(){
+ if(mode!=='order'){
+  P.forEach(pl=>{
+   if(!pl.out&&pl.pile<=0&&!pl.tir&&!B.some(b=>!b.shot&&b.o===pl.i)){pl.out=true;pl.elimR=true;}
+  });
+  const alive=P.filter(pl=>!pl.out);
+  if(alive.length===1){
+   const w=alive[0];
+   B.filter(b=>!b.shot).forEach(b=>w.pile++);
+   GID++;B=[];
+   return over(w,w.i===0?'<b>Victoire !</b> Votre adversaire n\'a plus de billes.':`<b>${w.name} remporte la partie !</b> Les autres joueurs n\'ont plus de billes.`);
+  }
+ }
  if(cfg.fmt!=='tournoi'&&mode!=='order'&&P[0]&&!P[0].out&&P[0].elimR){P[0].out=true;GID++;B=[];return over(null,'<b>Vous n\'avez plus de billes</b> : la partie s\'arrête.')}
  if(cfg.prog&&PG.lim&&shotCnt>=PG.lim){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Limite de tirs atteinte : billes rendues.')}
  if(!B.some(b=>!b.shot))return endRound('Cadre vidé !');
  let p=null,note='';
- for(let k=0;k<order.length;k++){qi=(qi+1)%order.length;const q=order[qi];if(q.elimR)continue;
-  if(!q.tir){if(q.pile>0){q.pile--;q.tir=true;note=' (bille de réserve)'}else{q.elimR=true;say(`${q.name} n'a plus de réserve : éliminé de la manche`);continue}}
+ for(let k=0;k<order.length;k++){qi=(qi+1)%order.length;const q=order[qi];if(q.elimR||q.out)continue;
+  if(!q.tir){if(q.pile>0){q.pile--;q.tir=true;note=' (bille de réserve)'}else{q.elimR=true;if(!B.some(b=>!b.shot&&b.o===q.i))q.out=true;say(`${q.name} n'a plus de réserve : éliminé de la manche`);continue}}
   p=q;break}
+ const aliveAfter=P.filter(pl=>!pl.out);
+ if(mode!=='order'&&aliveAfter.length===1){
+  const w=aliveAfter[0];
+  B.filter(b=>!b.shot).forEach(b=>w.pile++);
+  GID++;B=[];
+  return over(w,w.i===0?'<b>Victoire !</b> Votre adversaire n\'a plus de billes.':`<b>${w.name} remporte la partie !</b> Les autres joueurs n\'ont plus de billes.`);
+ }
  if(!p){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Plus personne ne peut jouer : billes rendues.')}
  shotCnt++;p.ch=0;cur=p;const l=p.last;shooter=mk(l?l.x:25+Math.random()*20,l?l.y:100,p.i,true);B.push(shooter);
  canPlace=!l;phase='ready';
