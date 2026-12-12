@@ -4595,6 +4595,7 @@ function setAmbMenu(){
   try{ECO=JSON.parse(localStorage.getItem(EK))}catch(e){}
   if(!ECO||typeof ECO!=='object')ECO={};
   ECO.coins=typeof ECO.coins==='number'?ECO.coins:150;
+  ECO.marbles=typeof ECO.marbles==='number'?ECO.marbles:30;
   ECO.done=ECO.done||{};ECO.sp=ECO.sp||{big:0,gold:0};
   ECO.own=ECO.own||{m_classique:1,t_std:1,f_bois:1};
   ECO.eq=ECO.eq||{marble:'m_classique',trail:'t_std',frame:'f_bois'};
@@ -5069,7 +5070,7 @@ function setAmbMenu(){
    if(p0.pile<cfg.mise+1)p0.pile=cfg.start;
    if(p1&&p1.pile<cfg.mise+1)p1.pile=cfg.start;
   }
-  _origEndRound(t);
+  _origEndRound(t+rareWonTxt);
  };
 
  const _origStartGame=startGame;
@@ -5280,6 +5281,10 @@ function setAmbMenu(){
  colOv.onclick=e=>{if(e.target===colOv)colOv.classList.add('h')};
  window.__bacEco={
   ld:ldEco,sv:svEco,add:addCoins,sync:syncWalletUI,
+  shopMarbles:()=>SHOP.marble.filter(m=>m.cost>0),
+  unlockRare(id){const e=ldEco();e.own=e.own||{};e.own[id]=1;svEco()},
+  addMarbles(n){const e=ldEco();e.marbles=Math.max(0,(e.marbles||0)+n);svEco();return e.marbles},
+  rareVal(){const e=ldEco();return SHOP.marble.reduce((s,m)=>s+(m.cost>0&&e.own&&e.own[m.id]?m.cost:0),0)},
   win(kind){const e=ldEco(),n=kind==='gold'?300:120;e.sp[kind]=(e.sp[kind]||0)+1;svEco();addCoins(n);return n}
  };
 
@@ -5313,34 +5318,89 @@ function setAmbMenu(){
  `;
  document.head.appendChild(st);
 
- const LB_KEY='bac_dakoumbe_online_lb_v1';
- const STAKES=[0,100,250,500];
+ const LB_KEY='bac_dakoumbe_online_lb_v2';
+ const STAKES=[2,5,10,20];
 
  const RIVAL_POOL=[
-  {name:'Moussa_237',ping:24,pts:1480,w:18,earned:4650},
-  {name:'Amina_Dakar',ping:38,pts:1360,w:15,earned:3900},
-  {name:'Kofi_Accra',ping:31,pts:1290,w:14,earned:3420},
-  {name:'Sènami_Cotonou',ping:29,pts:1185,w:12,earned:2950},
-  {name:'Yaovi_Lomé',ping:42,pts:1090,w:11,earned:2480},
-  {name:'Rokhaya_Thiès',ping:35,pts:980,w:10,earned:2110},
-  {name:'Ngono_Yaoundé',ping:22,pts:890,w:9,earned:1840},
-  {name:'Kwame_Kumasi',ping:46,pts:770,w:7,earned:1420},
-  {name:'Aïssatou_Bamako',ping:39,pts:660,w:6,earned:1150},
-  {name:'Tchoumi_Douala',ping:27,pts:540,w:5,earned:890}
+  {name:'Moussa_237',ping:24,marbles:142,rareVal:1500,w:18},
+  {name:'Amina_Dakar',ping:38,marbles:128,rareVal:1250,w:15},
+  {name:'Kofi_Accra',ping:31,marbles:115,rareVal:1050,w:14},
+  {name:'Sènami_Cotonou',ping:29,marbles:96,rareVal:950,w:12},
+  {name:'Yaovi_Lomé',ping:42,marbles:84,rareVal:850,w:11},
+  {name:'Rokhaya_Thiès',ping:35,marbles:75,rareVal:650,w:10},
+  {name:'Ngono_Yaoundé',ping:22,marbles:62,rareVal:550,w:9},
+  {name:'Kwame_Kumasi',ping:46,marbles:54,rareVal:400,w:7},
+  {name:'Aïssatou_Bamako',ping:39,marbles:44,rareVal:350,w:6},
+  {name:'Tchoumi_Douala',ping:27,marbles:36,rareVal:200,w:5}
  ];
+
+ const ONL_VAULT_KEY='bac_onl_vault_v1';
+ function ldOnlVault(){
+  try{
+   const v=JSON.parse(localStorage.getItem(ONL_VAULT_KEY)||'null');
+   if(v&&typeof v==='object'){
+    v.coins=typeof v.coins==='number'?v.coins:200;
+    v.marbles=typeof v.marbles==='number'?v.marbles:30;
+    v.rareOwn=v.rareOwn||{};
+    return v;
+   }
+  }catch(e){}
+  return {coins:200,marbles:30,rareOwn:{}};
+ }
+ function svOnlVault(v){
+  try{localStorage.setItem(ONL_VAULT_KEY,JSON.stringify(v))}catch(e){}
+ }
+ function addOnlCoins(n){
+  const v=ldOnlVault();v.coins=Math.max(0,(v.coins||0)+n);svOnlVault(v);return v.coins;
+ }
+ function addMarbles(n){
+  const v=ldOnlVault();v.marbles=Math.max(0,(v.marbles||0)+n);svOnlVault(v);return v.marbles;
+ }
+ function getRareCatalogue(){
+  return (window.__bacEco&&typeof window.__bacEco.shopMarbles==='function')?window.__bacEco.shopMarbles():[];
+ }
+ function winRareMarbleOnline(m){
+  if(!m||!m.id)return;
+  const v=ldOnlVault();
+  v.rareOwn=v.rareOwn||{};
+  v.rareOwn[m.id]=(v.rareOwn[m.id]||0)+1;
+  svOnlVault(v);
+  if(window.__bacEco&&typeof window.__bacEco.unlockRare==='function')window.__bacEco.unlockRare(m.id);
+ }
+ function getMyRareVal(){
+  const v=ldOnlVault();
+  const cat=getRareCatalogue();
+  const ecoOwn=(ldEco()&&ldEco().own)||{};
+  return cat.reduce((s,m)=>{
+   const owned=(v.rareOwn&&v.rareOwn[m.id])||ecoOwn[m.id];
+   return s+(owned?m.cost:0);
+  },0);
+ }
+ function getMyRareCount(){
+  const v=ldOnlVault();
+  const cat=getRareCatalogue();
+  const ecoOwn=(ldEco()&&ldEco().own)||{};
+  return cat.filter(m=>(v.rareOwn&&v.rareOwn[m.id])||ecoOwn[m.id]).length;
+ }
+
+ function calcRankScore(r){
+  return Math.round((r.marbles||0)*10 + (r.rareVal||0));
+ }
 
  function ldOnlLb(){
   const myName=cleanName($('pname')?.value)||'Joueur';
+  const myMarbles=ldOnlVault().marbles||0;
+  const myRare=getMyRareVal();
   try{
    const raw=JSON.parse(localStorage.getItem(LB_KEY)||'null');
    if(Array.isArray(raw)&&raw.length){
     const me=raw.find(x=>x.isMe);
-    if(me)me.name=myName;
+    if(me){me.name=myName;me.marbles=myMarbles;me.rareVal=myRare}
     return raw;
    }
   }catch(e){}
-  const base=RIVAL_POOL.map(r=>({name:r.name,pts:r.pts,w:r.w,earned:r.earned,isMe:false}));
-  base.push({name:myName,pts:600,w:2,earned:0,isMe:true});
+  const base=RIVAL_POOL.map(r=>({name:r.name,marbles:r.marbles,rareVal:r.rareVal,w:r.w,isMe:false}));
+  base.push({name:myName,marbles:myMarbles,rareVal:myRare,w:0,isMe:true});
   return base;
  }
 
@@ -5348,24 +5408,26 @@ function setAmbMenu(){
   try{localStorage.setItem(LB_KEY,JSON.stringify(list))}catch(e){}
  }
 
- function recordOnlineResult(deltaPts,wonMatch,deltaEarned){
+ function recordOnlineResult(deltaMarbles,wonMatch){
   const list=ldOnlLb();
   const myName=cleanName($('pname')?.value)||'Joueur';
+  const myMarbles=ldOnlVault().marbles||0;
+  const myRare=getMyRareVal();
   let me=list.find(x=>x.isMe);
   if(!me){
-   me={name:myName,pts:600,w:0,earned:0,isMe:true};
+   me={name:myName,marbles:myMarbles,rareVal:myRare,w:0,isMe:true};
    list.push(me);
   }
   me.name=myName;
-  me.pts=Math.max(0,(me.pts||0)+deltaPts);
+  me.marbles=myMarbles;
+  me.rareVal=myRare;
   if(wonMatch)me.w=(me.w||0)+1;
-  me.earned=Math.max(0,(me.earned||0)+(deltaEarned||0));
 
   list.forEach(row=>{
-   if(!row.isMe&&Math.random()<.45){
-    const bump=Math.floor(Math.random()*35);
-    row.pts+=bump;
-    if(bump>18){row.w=(row.w||0)+1;row.earned=(row.earned||0)+bump*4}
+   if(!row.isMe&&Math.random()<.4){
+    const bump=Math.floor(Math.random()*6);
+    row.marbles=(row.marbles||0)+bump;
+    if(bump>3)row.w=(row.w||0)+1;
    }
   });
   svOnlLb(list);
@@ -5384,9 +5446,9 @@ function setAmbMenu(){
 
  const ONL={
   active:false,
-  kind:'match', // 'match' | 'tournoi'
+  kind:'tournoi', // 'match' | 'tournoi'
   tab:'lobby', // 'lobby' | 'ranking'
-  entryFee:100, // 0, 100, 250, 500 FCFA
+  entryFee:5, // nombre de billes misées en tournoi
   roomCode:'',
   isHost:true,
   players:[],
@@ -5394,12 +5456,17 @@ function setAmbMenu(){
   bc:null,
   ws:null,
   netMode:'local', // 'cf' | 'connecting' | 'local' | 'error'
-  serverUrl:(_urlWsParam||_savedWs||'wss://dakoumbe-mp.wakibareads.workers.dev').trim(),
+  serverUrl:(_urlWsParam||'wss://dakoumbe-mp.wakibareads.workers.dev').trim(),
   pingTimer:null,
+  duelWs:null,
+  duelTimer:null,
+  hostCheckTimer:null,
+  pendingDuelRoom:null,
+  rareInPlay:null,
   tWins:0,
   tStage:0,
   tStages:['8es en ligne','Quarts en ligne','Demi-finale en ligne','Finale en ligne'],
-  tBasePrizes:[250,450,750,1400]
+  tBasePrizes:[4,8,14,25]
  };
 
  function normalizeWsUrl(raw){
@@ -5433,14 +5500,47 @@ function setAmbMenu(){
    return;
   }
   if(msg.type==='join'&&ONL.isHost){
+   const reqName=cleanName(msg.name)||'Invité';
+   if(ONL.active){
+    if(ONL.players.some(p=>p.id===msg.sender))return;
+    if(ONL.bc){try{ONL.bc.postMessage({type:'join_pending',target:msg.sender,sender:ONL.myId})}catch(e){}}
+    showJoinRequestPopup(msg.sender,reqName,msg.ping||24);
+    return;
+   }
    if(ONL.players.length<4&&!ONL.players.some(p=>p.id===msg.sender)){
-    ONL.players.push({id:msg.sender,name:cleanName(msg.name)||'Invité',remote:true,isHuman:true,ping:msg.ping||24});
+    ONL.players.push({id:msg.sender,name:reqName,remote:true,isHuman:true,ping:msg.ping||24});
     broadcastRoomState();
     renderOnlineLobby();
     sfx('ok');
    }else{
     broadcastRoomState();
    }
+   return;
+  }
+  if(msg.type==='join_pending'&&msg.target===ONL.myId){
+   const jm=$('onl-join-msg');
+   if(jm)jm.innerHTML='<span style="color:#ffd36b">⏳ Partie en cours : en attente de validation par l’hôte…</span>';
+   return;
+  }
+  if(msg.type==='join_refused'&&msg.target===ONL.myId){
+   closeChannel();
+   ONL.roomCode='';
+   ONL.isHost=true;
+   const jm=$('onl-join-msg');
+   if(jm)jm.innerHTML='<span style="color:#ff9a8a">❌ Votre demande a été refusée par l’hôte.</span>';
+   showOnlToast('❌ Demande refusée par l’hôte',true);
+   sfx('miss');
+   renderOnlineLobby();
+   return;
+  }
+  if(msg.type==='join_accepted'&&msg.target===ONL.myId){
+   if(Array.isArray(msg.players)&&msg.players.length){
+    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
+   }
+   if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
+   showOnlToast('✅ Demande acceptée ! Entrée dans la partie…',false);
+   launchOnlineSession(msg.kind,true,msg);
+   setTimeout(()=>applyAuthoritativeSync(msg),150);
    return;
   }
   if(msg.type==='leave'&&ONL.isHost){
@@ -5582,7 +5682,7 @@ function setAmbMenu(){
 
  async function openOnlineRoom(kind){
   ac();ambInit();
-  ONL.kind=kind||ONL.kind||'match';
+  ONL.kind='tournoi';
   const myName=cleanName($('pname').value)||'Joueur';
   const wsBase=normalizeWsUrl(ONL.serverUrl);
   if(wsBase&&!ONL.roomCode){
@@ -5607,6 +5707,7 @@ function setAmbMenu(){
    if(me)me.name=myName;
   }
   ensureChannel(ONL.roomCode);
+  ensureDuelChannel();
   if(ONL.bc&&!ONL.isHost&&ONL.netMode==='local'){
    try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName})}catch(e){}
   }
@@ -5620,6 +5721,7 @@ function setAmbMenu(){
  function joinOnlineRoom(rawCode){
   const code=(rawCode||'').trim().toUpperCase();
   if(!code||code.length<4){sfx('miss');return}
+  if($('onl-join-msg'))$('onl-join-msg').innerHTML='<span style="color:#ffd36b">⏳ Connexion au salon '+code+'…</span>';
   ONL.roomCode=code;
   ONL.isHost=false;
   const myName=cleanName($('pname').value)||'Joueur';
@@ -5647,23 +5749,185 @@ function setAmbMenu(){
   broadcastRoomState();
  }
 
+ function getMyOnlineStats(){
+  const sorted=ldOnlLb().sort((a,b)=>calcRankScore(b)-calcRankScore(a));
+  const idx=sorted.findIndex(r=>r.isMe);
+  const vlt=ldOnlVault();
+  return {
+   rank:idx>=0?(idx+1):sorted.length,
+   marbles:vlt.marbles||0,
+   rareCount:getMyRareCount(),
+   rareVal:getMyRareVal(),
+   score:calcRankScore({marbles:vlt.marbles||0,rareVal:getMyRareVal()})
+  };
+ }
+
+ function cancelPendingDuel(){
+  if(!ONL.pendingDuelRoom)return;
+  const room=ONL.pendingDuelRoom;
+  ONL.pendingDuelRoom=null;
+  if(ONL.duelWs&&ONL.duelWs.readyState===1){
+   try{ONL.duelWs.send(JSON.stringify({type:'duel_cancel',sender:ONL.myId,room}))}catch(e){}
+  }
+ }
+
+ function ensureDuelChannel(){
+  if(ONL.duelWs&&(ONL.duelWs.readyState===0||ONL.duelWs.readyState===1))return;
+  const wsBase=normalizeWsUrl(ONL.serverUrl);
+  if(!wsBase)return;
+  try{
+   const ws=new WebSocket(`${wsBase}?room=__DUEL_LOBBY__&uid=${encodeURIComponent(ONL.myId)}`);
+   ONL.duelWs=ws;
+   ws.onmessage=(ev)=>{
+    let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
+    if(!msg||msg.sender===ONL.myId)return;
+    const myName=(cleanName($('pname')?.value)||'Joueur').toLowerCase();
+    if(msg.type==='duel_invite'&&msg.toName&&msg.toName.toLowerCase()===myName){
+     showDuelInvitePopup(msg);
+    }else if(msg.type==='duel_cancel'&&onlReqBox.dataset.room===msg.room){
+     if(ONL.duelTimer){clearInterval(ONL.duelTimer);ONL.duelTimer=null}
+     onlReqBox.style.display='none';
+     onlReqBox.dataset.room='';
+     showOnlToast('⏳ Le défi a été annulé par son auteur.',true);
+    }else if(msg.type==='duel_refuse'&&msg.target===ONL.myId){
+     ONL.pendingDuelRoom=null;
+     showOnlToast(`❌ ${msg.fromName||'Le joueur'} a refusé votre duel.`,true);
+     sfx('miss');
+    }else if(msg.type==='duel_accept'&&msg.target===ONL.myId){
+     showOnlToast(`⚔️ ${msg.fromName||'Le joueur'} a accepté votre duel !`,false);
+     sfx('ok');
+    }
+   };
+   ws.onclose=()=>{
+    if(ONL.duelWs===ws)ONL.duelWs=null;
+    setTimeout(()=>{if(!ONL.duelWs)ensureDuelChannel()},5000);
+   };
+  }catch(e){}
+ }
+
+ function sendDuelInvite(targetName){
+  ensureDuelChannel();
+  const code=genCode();
+  const myName=cleanName($('pname')?.value)||'Joueur';
+  const stats=getMyOnlineStats();
+  ONL.kind='tournoi';
+  ONL.tab='lobby';
+  ONL.roomCode=code;
+  ONL.isHost=true;
+  ONL.pendingDuelRoom=code;
+  ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
+  ensureChannel(code);
+  const payload=JSON.stringify({
+   type:'duel_invite',sender:ONL.myId,fromName:myName,toName:targetName,room:code,
+   stats,expiresAt:Date.now()+60000
+  });
+  if(ONL.duelWs&&ONL.duelWs.readyState===1){
+   try{ONL.duelWs.send(payload)}catch(e){}
+  }else if(ONL.duelWs){
+   ONL.duelWs.addEventListener('open',()=>{try{ONL.duelWs.send(payload)}catch(e){}},{once:true});
+  }
+  document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='lobby'));
+  renderOnlineLobby();
+  showOnlToast(`⚔️ Défi envoyé à ${targetName} (salon ${code})`,false);
+  sfx('ok');
+ }
+
+ function showDuelInvitePopup(msg){
+  const fromUid=msg.sender,fromName=msg.fromName||'Joueur',roomCode=msg.room;
+  const st=msg.stats||{rank:'?',marbles:0,rareCount:0,rareVal:0};
+  const exp=msg.expiresAt||(Date.now()+60000);
+  if(ONL.duelTimer){clearInterval(ONL.duelTimer);ONL.duelTimer=null}
+  sfx('ping');
+  onlReqBox.dataset.room=roomCode;
+  onlReqBox.innerHTML=`
+   <div style="font-size:13.5px;line-height:1.45">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+     <span>⚔️ <b style="color:#ffd36b">${fromName}</b> vous défie !</span>
+     <small id="onl-duel-cd" style="color:#ffbe76;font-weight:700">60s</small>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px">
+     <span style="padding:2px 7px;border-radius:6px;background:rgba(255,211,107,.14);color:#ffd36b">🏅 Rang #${st.rank}</span>
+     <span style="padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.1);color:#fff2d6">⚪ ${st.marbles} billes</span>
+     <span style="padding:2px 7px;border-radius:6px;background:rgba(124,208,255,.15);color:#7cd0ff">💎 ${st.rareCount} spéciales (${st.rareVal} FCFA)</span>
+    </div>
+    <div style="margin-top:5px;font-size:12px;color:#8fe6a8">Code du salon : <b>${roomCode}</b></div>
+   </div>
+   <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button id="onl-duel-no" type="button" style="padding:8px 14px;border-radius:9px;border:1px solid rgba(255,130,110,.55);background:rgba(229,72,59,.22);color:#ffb4a8;font-weight:700;cursor:pointer">✕ Refuser</button>
+    <button id="onl-duel-yes" type="button" style="padding:8px 14px;border-radius:9px;border:1px solid rgba(143,230,168,.6);background:rgba(45,189,110,.28);color:#c8f7d6;font-weight:700;cursor:pointer">✓ Accepter</button>
+   </div>`;
+  onlReqBox.style.display='flex';
+  const updCd=()=>{
+   const left=Math.max(0,Math.ceil((exp-Date.now())/1000));
+   const el=$('onl-duel-cd');
+   if(el)el.textContent=left+'s';
+   if(left<=0){
+    clearInterval(ONL.duelTimer);ONL.duelTimer=null;
+    onlReqBox.style.display='none';onlReqBox.dataset.room='';
+   }
+  };
+  updCd();
+  ONL.duelTimer=setInterval(updCd,1000);
+  const myName=cleanName($('pname')?.value)||'Joueur';
+  $('onl-duel-no').onclick=()=>{
+   if(ONL.duelTimer){clearInterval(ONL.duelTimer);ONL.duelTimer=null}
+   onlReqBox.style.display='none';onlReqBox.dataset.room='';
+   if(ONL.duelWs&&ONL.duelWs.readyState===1){
+    try{ONL.duelWs.send(JSON.stringify({type:'duel_refuse',sender:ONL.myId,target:fromUid,fromName:myName}))}catch(e){}
+   }
+   sfx('ping');
+  };
+  $('onl-duel-yes').onclick=()=>{
+   if(ONL.duelTimer){clearInterval(ONL.duelTimer);ONL.duelTimer=null}
+   onlReqBox.style.display='none';onlReqBox.dataset.room='';
+   if(ONL.duelWs&&ONL.duelWs.readyState===1){
+    try{ONL.duelWs.send(JSON.stringify({type:'duel_accept',sender:ONL.myId,target:fromUid,fromName:myName,room:roomCode}))}catch(e){}
+   }
+   ONL.tab='lobby';
+   document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='lobby'));
+   $('onl-ov').classList.remove('h');
+   joinOnlineRoom(roomCode);
+   showOnlToast(`⚔️ Duel accepté ! Connexion au salon ${roomCode}…`,false);
+   if(ONL.hostCheckTimer)clearTimeout(ONL.hostCheckTimer);
+   ONL.hostCheckTimer=setTimeout(()=>{
+    ONL.hostCheckTimer=null;
+    if(!ONL.isHost&&ONL.roomCode===roomCode&&ONL.players.length<=1){
+     if($('onl-join-msg'))$('onl-join-msg').innerHTML=`<span style="color:#ff9a8a">⚠️ <b>${fromName}</b> n’est plus dans le salon (défi expiré).</span>`;
+     if($('onl-info'))$('onl-info').innerHTML=`<span style="color:#ff9a8a"><b>${fromName}</b> a quitté le salon ${roomCode}.</span> <button id="onl-counter-duel" class="sec" type="button" style="margin-left:6px;padding:3px 9px;font-size:11.5px;border-color:rgba(255,211,107,.5);color:#ffd36b">⚔️ Renvoyer un défi</button>`;
+     if($('onl-counter-duel'))$('onl-counter-duel').onclick=()=>sendDuelInvite(fromName);
+     sfx('miss');
+    }
+   },3500);
+  };
+ }
+
  function renderRanking(){
-  const sorted=ldOnlLb().sort((a,b)=>(b.pts||0)-(a.pts||0));
+  const sorted=ldOnlLb().sort((a,b)=>calcRankScore(b)-calcRankScore(a));
   const medals=['🥇','🥈','🥉'];
   $('onl-lb-list').innerHTML=sorted.map((r,idx)=>`
-   <div class="onl-lb-row ${r.isMe?'me':''}">
+   <div class="onl-lb-row ${r.isMe?'me':''}" style="gap:6px;flex-wrap:wrap">
     <span><b>${medals[idx]||'#'+(idx+1)}</b> ${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''}</span>
-    <span>
-     <small style="opacity:.8;margin-right:8px">${r.w||0}V</small>
-     <small style="color:#8fe6a8;margin-right:8px">${r.earned||0} FCFA</small>
-     <b style="color:var(--gold)">${r.pts||0} pts</b>
+    <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+     <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
+     <small style="color:#7cd0ff">💎 ${r.rareVal||0}</small>
+     <b style="color:#8fe6a8">${calcRankScore(r)} pts</b>
+     ${!r.isMe?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
     </span>
    </div>`).join('');
+  $('onl-lb-list').querySelectorAll('button[data-duel]').forEach(b=>{
+   b.onclick=()=>sendDuelInvite(b.dataset.duel);
+  });
  }
 
  function renderOnlineLobby(){
-  const eco=ldEco();
-  if($('onl-wallet'))$('onl-wallet').textContent=eco.coins+' FCFA';
+  const vlt=ldOnlVault();
+  const st=getMyOnlineStats();
+  const myNm=cleanName($('pname')?.value)||'Joueur';
+  if($('onl-prof-name'))$('onl-prof-name').textContent=myNm;
+  if($('onl-prof-rank'))$('onl-prof-rank').textContent=`🏅 Rang #${st.rank} (${st.score} pts)`;
+  if($('onl-prof-norm'))$('onl-prof-norm').textContent=`⚪ ${vlt.marbles||0} billes normales`;
+  if($('onl-prof-rare'))$('onl-prof-rare').textContent=`💎 ${st.rareCount} billes rares (${st.rareVal} FCFA)`;
+  if($('onl-prof-coins'))$('onl-prof-coins').textContent=`🪙 ${vlt.coins||0} FCFA`;
   if($('onl-code'))$('onl-code').textContent=ONL.roomCode;
   if($('onl-ws-url')&&document.activeElement!==$('onl-ws-url'))$('onl-ws-url').value=ONL.serverUrl;
   const stEl=$('onl-net-st');
@@ -5679,9 +5943,17 @@ function setAmbMenu(){
   const isTour=ONL.kind==='tournoi';
   const finalPot=ONL.tBasePrizes[3]+ONL.entryFee*4;
   $('onl-stake-box').style.display=isTour?'flex':'none';
+  if($('onl-stake-host-ctrl'))$('onl-stake-host-ctrl').style.display=ONL.isHost?'flex':'none';
+  if($('onl-stake-guest-info')){
+   $('onl-stake-guest-info').style.display=ONL.isHost?'none':'block';
+   $('onl-stake-guest-info').innerHTML=`Mise imposée par l’hôte : <b style="color:#ffd36b">⚪ ${ONL.entryFee} billes</b> (Pactole final : <b>${finalPot} billes</b>)`;
+  }
+  if($('onl-stake-custom')&&document.activeElement!==$('onl-stake-custom'))$('onl-stake-custom').value=ONL.entryFee;
   document.querySelectorAll('#onl-stake-seg button').forEach(b=>b.classList.toggle('on',+b.dataset.fee===ONL.entryFee));
   $('onl-info').innerHTML=isTour
-   ?`<b>Tournoi en ligne (mise : ${ONL.entryFee} FCFA)</b> : 4 étapes (8es → Quarts → Demi → Finale). Pactole final : <b>${finalPot} FCFA</b> !`
+   ?(ONL.isHost
+     ?`<b>Tournoi en ligne (mise : ⚪ ${ONL.entryFee} billes)</b> : 4 étapes (8es → Quarts → Demi → Finale). Pactole final : <b>${finalPot} billes</b> !`
+     :`<b>Tournoi en ligne (${ONL.roomCode})</b> : mise de <b style="color:#ffd36b">⚪ ${ONL.entryFee} billes</b> · Pactole final : <b>${finalPot} billes</b>. En attente de l’hôte…`)
    :(ONL.isHost
      ?'<b>Hôte du salon (2 à 4 joueurs)</b> : partagez le code du salon ou ajoutez des bots, puis lancez.'
      :'<b>Connecté au salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
@@ -5720,7 +5992,7 @@ function setAmbMenu(){
 
  const _origFireOnl=fire;
  fire=function(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
-  if(ONL.active&&!_suppressNetFire&&cur&&!cur.remote&&ONL.bc&&shooter){
+  if(ONL.active&&!_suppressNetFire&&cur&&(!cur.remote||(ONL.isHost&&!cur.isHuman))&&ONL.bc&&shooter){
    try{
     const hSend=hitOpt||(window.HIT?{x:window.HIT.x||0,y:window.HIT.y||0}:{x:0,y:0});
     const eSend=elevOpt!=null?elevOpt:(window.VOLEE_ELEV?window.VOLEE_ELEV.deg:4);
@@ -5742,77 +6014,52 @@ function setAmbMenu(){
  const _origAiAct=aiAct;
  aiAct=function(){
   if(ONL.active&&cur&&cur.remote){
-   // Si c'est un vrai joueur humain connecté à distance, on attend son message WebSocket 'fire'
    if(cur.isHuman){
     say(`🌐 En attente du tir de <b>${cur.name}</b>…`);
     return;
    }
-   // Si c'est un bot : seul l'hôte calcule le tir et le diffuse aux autres appareils
    if(!ONL.isHost){
     say(`🌐 Tour de <b>${cur.name}</b>…`);
     return;
    }
-   const gid=GID;
-   setTimeout(()=>{
-    if(gid!==GID||phase!=='ready'||!cur||!cur.remote||!shooter)return;
-    if(mode==='order'){
-     const sa=[3.5,2.0,1.0][cfg.diff]*Math.PI/180;
-     const d=shooter.y-LY-.5;
-     const v=Math.min(VMAX,Math.sqrt(Math.max(0,2*AR*TECHS.roule.roll*(TER.fr*WX.fr)*d))*(1+(Math.random()-.5)*.12));
-     const ang=-Math.PI/2+(Math.random()-.5)*sa;
-     if(ONL.bc){try{ONL.bc.postMessage({type:'fire',sender:ONL.myId,ang,v,eff:-.1,tech:'roule',px:shooter.x,py:shooter.y})}catch(e){}}
-     executeRemoteFire(ang,v,-.1,'roule',shooter.x,shooter.y);
-     return;
-    }
-    const T0=B.filter(b=>!b.shot);
-    const tg=T0.length?T0[Math.floor(Math.random()*T0.length)]:null;
-    let bestPx=shooter.x,bestPy=shooter.y;
-    if(canPlace){
-     for(let k=0;k<24;k++){
-      const a=k/24*6.2832;
-      const tx=FR.cx+Math.cos(a)*20,ty=FR.cy+Math.sin(a)*20;
-      if(valid(tx,ty)){bestPx=tx;bestPy=ty;break}
-     }
-    }
-    const targetX=tg?tg.x:FR.cx,targetY=tg?tg.y:FR.cy;
-    const dx=targetX-bestPx,dy=targetY-bestPy,dist=Math.hypot(dx,dy)||1;
-    const ang=Math.atan2(dy,dx)+(Math.random()-.5)*.06;
-    const chosen=dist<20?'pichenette':'volee';
-    const v=Math.max(45,Math.min(VMAX*TECHS[chosen].spd,Math.sqrt(Math.max(0,2*AR*(TER.fr*WX.fr)*(dist+14)))*(1+(Math.random()-.5)*.16)));
-    if(ONL.bc){try{ONL.bc.postMessage({type:'fire',sender:ONL.myId,ang,v,eff:-.2,tech:chosen,px:bestPx,py:bestPy})}catch(e){}}
-    executeRemoteFire(ang,v,-.2,chosen,bestPx,bestPy);
-   },700);
-   return;
+   return _origAiAct();
   }
-  _origAiAct();
+  return _origAiAct();
  };
 
  function launchOnlineSession(kind,fromNet,netCfg){
   if(!ONL.players||!ONL.players.length)return;
   ONL.kind=kind||ONL.kind;
   if(ONL.kind==='tournoi'&&ONL.entryFee>0){
-   const eco=ldEco();
-   if(eco.coins<ONL.entryFee){
+   const vlt=ldOnlVault();
+   if((vlt.marbles||0)<ONL.entryFee){
     sfx('miss');
-    $('onl-info').innerHTML=`<span style="color:#ff9a8a">Solde insuffisant (${eco.coins} FCFA) pour la mise de <b>${ONL.entryFee} FCFA</b>. Choisissez une mise plus basse ou un tournoi gratuit.</span>`;
+    $('onl-info').innerHTML=`<span style="color:#ff9a8a">Trésor en ligne insuffisant (⚪ ${vlt.marbles||0} billes) pour miser <b>${ONL.entryFee} billes</b>.</span>`;
     return;
    }
-   eco.coins-=ONL.entryFee;
-   svEco();
-   if(typeof syncWalletUI==='function')syncWalletUI();
+   addMarbles(-ONL.entryFee);
   }
   ONL.active=true;
   ONL.tStage=0;
   ONL.tWins=0;
+  const cat=getRareCatalogue();
+  let rareId=(netCfg&&typeof netCfg.rareId==='string')?netCfg.rareId:'';
+  if(!fromNet&&cat.length&&Math.random()<0.25){
+   rareId=cat[Math.floor(Math.random()*cat.length)].id;
+  }
+  ONL.rareInPlay=rareId?(cat.find(m=>m.id===rareId)||null):null;
   const ters=['terre','sable','allee','paves','mouille'];
   const terId=(netCfg&&netCfg.terId&&TERS[netCfg.terId])?netCfg.terId:ters[Math.floor(Math.random()*ters.length)];
   const wxData=(netCfg&&Array.isArray(netCfg.wx))?netCfg.wx:[0,0];
   if(!fromNet&&ONL.bc){
-   try{ONL.bc.postMessage({type:'start',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,players:ONL.players,terId,wx:wxData})}catch(e){}
+   try{ONL.bc.postMessage({type:'start',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,players:ONL.players,terId,wx:wxData,rareId})}catch(e){}
   }
   $('onl-ov').classList.add('h');
   $('menu').classList.add('h');
   startOnlineMatchRound(0,terId,wxData);
+  if(ONL.rareInPlay){
+   showOnlToast(`✨ Bille rare en jeu : ${ONL.rareInPlay.nm} (💎 ${ONL.rareInPlay.cost} FCFA) ! Raflez la mise pour la gagner !`,false);
+  }
  }
 
  function startOnlineMatchRound(stageIdx,fixedTerId,fixedWx){
@@ -5842,20 +6089,33 @@ function setAmbMenu(){
 
  function updOnlineHud(extra){
   if(!ONL.active){$('onl-hud').style.display='none';return}
-  const tag=ONL.kind==='tournoi'?`🌐 Tournoi (${ONL.entryFee} FCFA) · ${ONL.tStages[Math.min(3,ONL.tStage)]}`:`🌐 Salon ${ONL.roomCode} (${P.length} joueurs)`;
-  $('onl-hud').innerHTML=`<b>${tag}</b>${extra?` · <span>${extra}</span>`:''}`;
+  const tag=ONL.kind==='tournoi'?`🌐 Tournoi (⚪ ${ONL.entryFee} billes) · ${ONL.tStages[Math.min(3,ONL.tStage)]}`:`🌐 Salon ${ONL.roomCode} (${P.length} joueurs)`;
+  const rareTag=ONL.rareInPlay?` · <span style="color:#ffd36b">✨ Bille rare : ${ONL.rareInPlay.nm}</span>`:'';
+  $('onl-hud').innerHTML=`<b>${tag}</b>${rareTag}${extra?` · <span>${extra}</span>`:''}`;
  }
 
  const _origEndRound=endRound;
  endRound=function(t){
   if(!ONL.active)return _origEndRound(t);
   const p0=P.find(x=>!x.remote)||P[0];
+  let rareWonTxt='';
   if(p0&&!p0.out&&p0.r0!=null){
    const net=p0.pile-p0.r0;
+   const others=P.filter(x=>x!==p0);
+   const topPile=others.length?Math.max(...others.map(x=>x.pile)):0;
+   const clearedPot=net>0&&(p0.pile>=topPile||/SANS-DAM/i.test(t));
    if(net>0){
+    addMarbles(net);
     const bonus=net*10+(/SANS-DAM/i.test(t)?45:15);
-    addCoins(bonus);
-    recordOnlineResult(net*12+(/SANS-DAM/i.test(t)?60:20),false,bonus);
+    addOnlCoins(bonus);
+    if(ONL.rareInPlay&&clearedPot){
+     const rm=ONL.rareInPlay;
+     winRareMarbleOnline(rm);
+     ONL.rareInPlay=null;
+     rareWonTxt=`<br><b style="color:#ffd36b">✨ Bille rare remportée : ${rm.nm} (💎 ${rm.cost} FCFA) ajoutée à votre catalogue !</b>`;
+     showOnlToast(`💎 Vous avez gagné la bille rare : ${rm.nm} !`,false);
+    }
+    recordOnlineResult(net,false);
    }
   }
   if(ONL.kind==='tournoi'){
@@ -5866,30 +6126,30 @@ function setAmbMenu(){
     ONL.tWins++;
     const prize=getTournamentPayout(ONL.tStage);
     if(ONL.tStage<ONL.tStages.length-1){
-     const stepGain=Math.round(prize*.35);
-     addCoins(stepGain);
-     recordOnlineResult(95,true,stepGain);
+     const stepGain=Math.max(1,Math.round(prize*.35));
+     addMarbles(stepGain);
+     recordOnlineResult(stepGain,true);
      ONL.tStage++;
      updOnlineHud(`Qualifié ! Prochaine étape : ${ONL.tStages[ONL.tStage]}`);
-     _origEndRound(t+`<br><b>${p0.name} se qualifie</b> pour <em>${ONL.tStages[ONL.tStage]}</em> !`);
+     _origEndRound(t+`<br><b>${p0.name} se qualifie</b> pour <em>${ONL.tStages[ONL.tStage]}</em> (+${stepGain} billes) !`);
      return;
     }else{
-     addCoins(prize);
-     recordOnlineResult(220,true,prize);
+     addMarbles(prize);
+     recordOnlineResult(prize,true);
      ONL.active=false;$('onl-hud').style.display='none';
      sfx('sansdam');confetti(220);
      phase='menu';B=[];
-     $('res').innerHTML=`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>${ONL.entryFee} FCFA</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} FCFA</b> · Solde : <b>${ldEco().coins} FCFA</b>`;
+     $('res').innerHTML=`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
      $('menu').classList.remove('h');resize();
      return;
     }
    }else{
-    const cons=ONL.entryFee>0?Math.round(ONL.entryFee*.4):80;
-    addCoins(cons);
-    recordOnlineResult(25,false,cons);
+    const cons=Math.max(1,Math.round(ONL.entryFee*.25));
+    addMarbles(cons);
+    recordOnlineResult(cons,false);
     ONL.active=false;$('onl-hud').style.display='none';
     phase='menu';B=[];
-    $('res').innerHTML=`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Prime : <b style="color:#ffd36b">+${cons} FCFA</b>`;
+    $('res').innerHTML=`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
     $('menu').classList.remove('h');resize();
     return;
    }
@@ -5920,42 +6180,61 @@ function setAmbMenu(){
  onlOv.innerHTML=`
   <div class="card onl-card">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-    <div><h1>Jeu en ligne</h1><p class="s">Solde : <b id="onl-wallet" style="color:var(--gold)">0 FCFA</b> · <span id="onl-net-st"></span></p></div>
+    <div><h1 style="margin:0">🏆 Tournoi en ligne</h1><p class="s" style="margin:2px 0 0"><span id="onl-net-st"></span></p></div>
     <button class="sec" id="onl-close" type="button">✕</button>
    </div>
+   <div class="onl-box" id="onl-profile-card" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:rgba(255,211,107,.08);border:1px solid rgba(255,211,107,.28);border-radius:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+     <span style="font-size:15px;font-weight:800;color:#fff6e5">👤 <span id="onl-prof-name">Joueur</span></span>
+     <span id="onl-prof-rank" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,211,107,.18);color:#ffd36b;border:1px solid rgba(255,211,107,.35)">🏅 Rang #—</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px">
+     <span id="onl-prof-norm" style="padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6">⚪ 0 billes normales</span>
+     <span id="onl-prof-rare" style="padding:3px 8px;border-radius:8px;background:rgba(124,208,255,.14);color:#7cd0ff">💎 0 billes rares</span>
+     <span id="onl-prof-coins" style="padding:3px 8px;border-radius:8px;background:rgba(143,230,168,.12);color:#8fe6a8">🪙 0 FCFA</span>
+    </div>
+   </div>
    <div class="pills" id="onl-view-seg">
-    <button type="button" data-v="lobby" class="on">🎮 Salon &amp; Tournoi</button>
+    <button type="button" data-v="lobby" class="on">🏆 Tournoi en ligne</button>
     <button type="button" data-v="ranking">🏅 Classement</button>
    </div>
    <div id="onl-lobby-pane" style="display:flex;flex-direction:column;gap:8px">
-    <div class="pills" id="onl-kind-seg">
-     <button type="button" data-k="match" class="on">⚡ Partie en ligne</button>
-     <button type="button" data-k="tournoi">🏆 Tournoi en ligne</button>
-    </div>
-    <div class="onl-box" id="onl-stake-box">
-     <span class="cfg-lbl">Mise d’entrée du tournoi (FCFA)</span>
-     <div class="pills" id="onl-stake-seg">
-      ${STAKES.map(s=>`<button type="button" data-fee="${s}" ${s===ONL.entryFee?'class="on"':''}>${s===0?'Gratuit':s+' FCFA'}</button>`).join('')}
+    <div class="onl-box" id="onl-stake-box" style="flex-direction:column;gap:8px">
+     <span class="cfg-lbl">⚪ Mise d’entrée du tournoi (nombre de billes)</span>
+     <div id="onl-stake-host-ctrl" style="display:flex;flex-direction:column;gap:6px">
+      <div class="pills" id="onl-stake-seg">
+       ${STAKES.map(s=>`<button type="button" data-fee="${s}" ${s===ONL.entryFee?'class="on"':''}>${s} billes</button>`).join('')}
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+       <span style="font-size:12px;color:#ead7b5">Autre mise :</span>
+       <input id="onl-stake-custom" type="number" min="1" max="500" value="${ONL.entryFee}" style="width:76px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,211,107,.35);background:rgba(0,0,0,.35);color:#ffd36b;font-weight:700;font-size:13px;text-align:center">
+       <span style="font-size:12px;color:#ead7b5">billes</span>
+      </div>
      </div>
+     <div id="onl-stake-guest-info" style="display:none;font-size:13px;color:#ead7b5;padding:6px 10px;border-radius:8px;background:rgba(255,211,107,.1);border:1px solid rgba(255,211,107,.3)"></div>
     </div>
-    <div class="onl-box">
+    <div class="onl-box" style="display:none">
      <span class="cfg-lbl">Serveur Cloudflare Worker (WebSocket)</span>
      <div style="display:flex;gap:6px;align-items:center">
       <input id="onl-ws-url" type="text" placeholder="wss://dakoumbe-mp.xxx.workers.dev" style="flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,211,107,.28);background:rgba(0,0,0,.35);color:#fff;font-size:12px">
       <button class="sec" id="onl-ws-save" type="button" style="padding:6px 10px;font-size:11.5px">Connecter</button>
      </div>
     </div>
-    <div class="onl-box">
-     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span class="cfg-lbl">Code du salon :</span>
-      <span class="onl-room-code" id="onl-code">DK-0000</span>
-      <button class="sec" id="onl-new-code" type="button" style="padding:5px 10px;font-size:11.5px">🎲 Créer</button>
+    <div class="onl-box" style="border:1px solid rgba(255,211,107,.35);gap:8px">
+     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span class="cfg-lbl" style="font-size:13px;color:#ffd36b">🎲 Créer une partie</span>
+      <button class="sec" id="onl-new-code" type="button" style="padding:6px 12px;font-size:12px">Nouveau code</button>
      </div>
-     <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
-      <input id="onl-join-code" type="text" maxlength="10" placeholder="Rejoindre un code (ex: DK-48A9)" style="flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,211,107,.22);background:rgba(0,0,0,.3);color:#fff;font-size:12px;text-transform:uppercase">
-      <button class="sec" id="onl-join-btn" type="button" style="padding:6px 10px;font-size:11.5px">Rejoindre</button>
-     </div>
+     <div id="onl-code" class="onl-room-code" title="Cliquez pour copier" style="display:block;width:100%;box-sizing:border-box;text-align:center;font-size:28px;font-weight:900;letter-spacing:5px;padding:12px 14px;border-radius:12px;background:rgba(255,211,107,.12);border:2px dashed rgba(255,211,107,.55);color:#ffd36b;cursor:pointer;user-select:all">DK-0000</div>
      <div id="onl-info" style="font-size:12.5px;color:#ead7b5;line-height:1.38"></div>
+    </div>
+    <div class="onl-box" style="border:1px solid rgba(143,230,168,.3);gap:8px">
+     <span class="cfg-lbl" style="font-size:13px;color:#8fe6a8">🔑 Rejoindre une partie</span>
+     <div style="display:flex;gap:8px;align-items:center">
+      <input id="onl-join-code" type="text" maxlength="10" placeholder="Code du salon (ex: DK-48A9)" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(143,230,168,.35);background:rgba(0,0,0,.38);color:#fff;font-size:15px;font-weight:700;letter-spacing:2px;text-transform:uppercase">
+      <button class="sec" id="onl-join-btn" type="button" style="padding:10px 14px;font-size:13px;font-weight:700;background:rgba(45,189,110,.22);border-color:rgba(143,230,168,.5);color:#c8f7d6">Rejoindre</button>
+     </div>
+     <div id="onl-join-msg" style="font-size:12.5px;min-height:16px"></div>
     </div>
     <div class="onl-box">
      <div style="display:flex;justify-content:space-between;align-items:center">
@@ -5967,7 +6246,7 @@ function setAmbMenu(){
    </div>
    <div id="onl-lb-pane" style="display:none;flex-direction:column;gap:8px">
     <div class="onl-box">
-     <span class="cfg-lbl">Classement en ligne (points · victoires · gains FCFA)</span>
+     <span class="cfg-lbl">Classement en ligne (⚪ billes + 💎 valeur des billes rares du catalogue)</span>
      <div class="onl-plist" id="onl-lb-list"></div>
     </div>
    </div>
@@ -5975,18 +6254,104 @@ function setAmbMenu(){
   </div>`;
  document.body.appendChild(onlOv);
 
- $('card-online').onclick=()=>openOnlineRoom('match');
- $('onl-close').onclick=()=>{$('onl-ov').classList.add('h');sfx('ping')};
- onlOv.onclick=e=>{if(e.target===$('onl-ov'))$('onl-ov').classList.add('h')};
+ const onlToast=document.createElement('div');
+ onlToast.id='onl-toast';
+ onlToast.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 18px;border-radius:12px;font-size:13.5px;font-weight:700;color:#fff;background:rgba(20,28,24,.94);border:1px solid rgba(255,211,107,.5);box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;max-width:90vw;text-align:center';
+ document.body.appendChild(onlToast);
+
+ let _toastT=null;
+ function showOnlToast(txt,isErr){
+  onlToast.textContent=txt;
+  onlToast.style.borderColor=isErr?'rgba(255,120,100,.7)':'rgba(143,230,168,.65)';
+  onlToast.style.color=isErr?'#ffb4a8':'#c8f7d6';
+  onlToast.style.display='block';
+  if(_toastT)clearTimeout(_toastT);
+  _toastT=setTimeout(()=>{onlToast.style.display='none'},3800);
+ }
+
+ const onlReqBox=document.createElement('div');
+ onlReqBox.id='onl-req-box';
+ onlReqBox.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9998;width:min(360px,92vw);padding:14px 16px;border-radius:14px;background:rgba(24,18,12,.96);border:2px solid rgba(255,211,107,.65);box-shadow:0 10px 30px rgba(0,0,0,.6);color:#fff;display:none;flex-direction:column;gap:10px';
+ document.body.appendChild(onlReqBox);
+
+ function showJoinRequestPopup(uid,name,ping){
+  sfx('ping');
+  onlReqBox.innerHTML=`
+   <div style="font-size:13.5px;line-height:1.4">🔔 <b style="color:#ffd36b">${name}</b> demande à rejoindre votre partie en cours.</div>
+   <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button id="onl-req-no" type="button" style="padding:8px 14px;border-radius:9px;border:1px solid rgba(255,130,110,.55);background:rgba(229,72,59,.22);color:#ffb4a8;font-weight:700;cursor:pointer">✕ Refuser</button>
+    <button id="onl-req-yes" type="button" style="padding:8px 14px;border-radius:9px;border:1px solid rgba(143,230,168,.6);background:rgba(45,189,110,.28);color:#c8f7d6;font-weight:700;cursor:pointer">✓ Accepter</button>
+   </div>`;
+  onlReqBox.style.display='flex';
+  $('onl-req-no').onclick=()=>{
+   onlReqBox.style.display='none';
+   if(ONL.bc){try{ONL.bc.postMessage({type:'join_refused',target:uid,sender:ONL.myId})}catch(e){}}
+   sfx('ping');
+  };
+  $('onl-req-yes').onclick=()=>{
+   onlReqBox.style.display='none';
+   if(ONL.players.length>=4){
+    if(ONL.bc){try{ONL.bc.postMessage({type:'join_refused',target:uid,sender:ONL.myId})}catch(e){}}
+    showOnlToast('Salon déjà complet (4 joueurs max)',true);
+    return;
+   }
+   if(!ONL.players.some(p=>p.id===uid)){
+    ONL.players.push({id:uid,name,remote:true,isHuman:true,ping:ping||24});
+   }
+   if(ONL.active&&!P.some(p=>p.id===uid)){
+    const ni=P.length;
+    NAMES[ni]=name;
+    P.push({i:ni,id:uid,name,ai:true,remote:true,isHuman:true,pile:15,r0:15,tir:true,out:false,elimR:false,last:null});
+    cfg.n=P.length;
+    updOnlineHud();
+    hud();
+   }
+   if(ONL.bc){
+    try{
+     ONL.bc.postMessage({
+      type:'join_accepted',
+      target:uid,
+      sender:ONL.myId,
+      kind:ONL.kind,
+      entryFee:ONL.entryFee,
+      players:ONL.players,
+      terId:TER&&TER.id?TER.id:'terre',
+      wx:[WX.ax||0,WX.ay||0],
+      balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
+      piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
+     });
+    }catch(e){}
+   }
+   broadcastRoomState();
+   showOnlToast(`✅ ${name} a rejoint la partie !`,false);
+   sfx('ok');
+  };
+ }
+
+ $('onl-code').onclick=()=>{
+  if(navigator.clipboard&&ONL.roomCode){
+   navigator.clipboard.writeText(ONL.roomCode).then(()=>showOnlToast('📋 Code copié : '+ONL.roomCode,false)).catch(()=>{});
+  }
+ };
+
+ $('card-online').onclick=()=>openOnlineRoom('tournoi');
+ $('onl-close').onclick=()=>{cancelPendingDuel();$('onl-ov').classList.add('h');sfx('ping')};
+ onlOv.onclick=e=>{if(e.target===$('onl-ov')){cancelPendingDuel();$('onl-ov').classList.add('h')}};
+ ensureDuelChannel();
  document.querySelectorAll('#onl-view-seg button').forEach(b=>{
   b.onclick=()=>{ONL.tab=b.dataset.v;renderOnlineLobby();sfx('ping')};
  });
- document.querySelectorAll('#onl-kind-seg button').forEach(b=>{
-  b.onclick=()=>{ONL.kind=b.dataset.k;broadcastRoomState();renderOnlineLobby();sfx('ping')};
- });
+
  document.querySelectorAll('#onl-stake-seg button').forEach(b=>{
-  b.onclick=()=>{ONL.entryFee=+b.dataset.fee;broadcastRoomState();renderOnlineLobby();sfx('ping')};
+  b.onclick=()=>{if(!ONL.isHost)return;ONL.entryFee=+b.dataset.fee;broadcastRoomState();renderOnlineLobby();sfx('ping')};
  });
+ $('onl-stake-custom').oninput=()=>{
+  if(!ONL.isHost)return;
+  const v=Math.max(1,Math.min(500,parseInt($('onl-stake-custom').value,10)||1));
+  ONL.entryFee=v;
+  broadcastRoomState();
+  renderOnlineLobby();
+ };
  $('onl-ws-save').onclick=async ()=>{
   ONL.serverUrl=normalizeWsUrl($('onl-ws-url').value);
   try{localStorage.setItem(_WS_STORE_KEY,ONL.serverUrl)}catch(e){}
