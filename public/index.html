@@ -5431,6 +5431,24 @@ function setAmbMenu(){
   return raw;
  }
 
+ function cleanLbDuplicates(list){
+  const blocked=new Set(['felix005']);
+  const byName=new Map();
+  for(const item of list){
+   const key=(item&&item.name?String(item.name):'').trim().toLowerCase();
+   if(!key||blocked.has(key))continue;
+   const prev=byName.get(key);
+   if(!prev){
+    byName.set(key,item);
+   }else if(item.isMe&&!prev.isMe){
+    byName.set(key,item);
+   }else if(!prev.isMe&&!item.isMe&&calcRankScore(item)>calcRankScore(prev)){
+    byName.set(key,item);
+   }
+  }
+  return Array.from(byName.values());
+ }
+
  function ldOnlLb(){
   const myName=getMyPlayerName();
   const myMarbles=ldOnlVault().marbles||0;
@@ -5441,19 +5459,19 @@ function setAmbMenu(){
    const me=list.find(x=>x.isMe);
    if(me){me.name=myName;me.marbles=myMarbles;me.rareVal=myRare;me.rareCount=myRareCnt;me.online=true}
    else{list.push({uid:ONL.myId,name:myName,marbles:myMarbles,rareCount:myRareCnt,rareVal:myRare,w:0,online:true,isMe:true})}
-   return list;
+   return cleanLbDuplicates(list);
   }
   try{
    const raw=JSON.parse(localStorage.getItem(LB_KEY)||'null');
    if(Array.isArray(raw)&&raw.length){
     const me=raw.find(x=>x.isMe||(x.uid&&x.uid===ONL.myId));
     if(me){me.isMe=true;me.name=myName;me.marbles=myMarbles;me.rareVal=myRare;me.rareCount=myRareCnt}
-    return raw;
+    return cleanLbDuplicates(raw);
    }
   }catch(e){}
   const base=RIVAL_POOL.map(r=>({name:r.name,marbles:r.marbles,rareCount:0,rareVal:r.rareVal,w:r.w,isMe:false,online:false}));
   base.push({uid:ONL.myId,name:myName,marbles:myMarbles,rareCount:myRareCnt,rareVal:myRare,w:0,isMe:true,online:true});
-  return base;
+  return cleanLbDuplicates(base);
  }
 
  function svOnlLb(list){
@@ -6109,7 +6127,113 @@ function setAmbMenu(){
   }catch(e){}
  }
 
- function sendDuelInvite(targetName){
+ function pickOnlineTerrain(){
+  const fav=['terre','sable','allee','paves'];
+  if(Math.random()<0.04)return 'mouille';
+  return fav[Math.floor(Math.random()*fav.length)];
+ }
+ function pickOnlineWeather(pref){
+  if(pref==='soleil')return [0,0];
+  if(pref==='vent')return [0,2];
+  if(pref==='pluie')return [1,Math.random()<.4?1:0];
+  if(pref==='brume')return [0,Math.random()<.3?1:0,1];
+  const r=Math.random();
+  if(r<0.65)return [0,0];
+  if(r<0.88)return [0,1];
+  if(r<0.95)return [0,2];
+  if(r<0.98)return [0,0,1];
+  return [1,0];
+ }
+ function openDuelConfigModal(targetName){
+  let ov=$('onl-duel-cfg-ov');
+  if(!ov){
+   ov=document.createElement('div');
+   ov.id='onl-duel-cfg-ov';
+   ov.className='ov h';
+   ov.style.cssText='z-index:89;background:rgba(10,5,2,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:center;justify-content:center';
+   ov.innerHTML=`
+    <div class="card" style="max-width:410px;width:92vw;display:flex;flex-direction:column;gap:10px">
+     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2 id="odc-title" style="margin:0;font-size:17px;color:#ffd36b">⚔️ Configurer le duel</h2>
+      <button id="odc-close" class="sec" type="button" style="padding:5px 10px;font-size:12px">✕</button>
+     </div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px">
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Terrain</span>
+       <select id="odc-ter" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="auto">Aléatoire (favorable)</option>
+        <option value="terre">Terre battue</option>
+        <option value="sable">Sable fin</option>
+        <option value="allee">Allée de cour</option>
+        <option value="paves">Pavés</option>
+        <option value="mouille">Terre mouillée (boue)</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Météo</span>
+       <select id="odc-wx" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="auto">Favorable (Soleil)</option>
+        <option value="soleil">☀️ Soleil</option>
+        <option value="vent">💨 Vent</option>
+        <option value="pluie">🌧️ Pluie</option>
+        <option value="brume">🌫️ Brume</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Capital de départ</span>
+       <select id="odc-start" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="10">10 billes</option>
+        <option value="15" selected>15 billes</option>
+        <option value="20">20 billes</option>
+        <option value="25">25 billes</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Mise / manche</span>
+       <select id="odc-mise" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="2">2 billes</option>
+        <option value="3">3 billes</option>
+        <option value="4" selected>4 billes</option>
+        <option value="5">5 billes</option>
+        <option value="6">6 billes</option>
+       </select>
+      </label>
+      <label style="grid-column:1 / -1;display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Disposition du cadre</span>
+       <select id="odc-lay" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="ligne" selected>Ligne</option>
+        <option value="tas">Tas</option>
+        <option value="cercle">Cercle</option>
+       </select>
+      </label>
+     </div>
+     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+      <button id="odc-cancel" class="sec" type="button" style="padding:8px 14px">Annuler</button>
+      <button id="odc-send" class="act" type="button" style="padding:8px 16px">⚔️ Envoyer le duel</button>
+     </div>
+    </div>`;
+   document.body.appendChild(ov);
+   ov.onclick=e=>{if(e.target===ov)ov.classList.add('h')};
+   $('odc-close').onclick=()=>ov.classList.add('h');
+   $('odc-cancel').onclick=()=>ov.classList.add('h');
+  }
+  $('odc-title').textContent=`⚔️ Duel contre ${targetName}`;
+  ov.classList.remove('h');
+  sfx('ping');
+  $('odc-send').onclick=()=>{
+   const duelCfg={
+    ter:$('odc-ter').value,
+    wx:$('odc-wx').value,
+    start:+$('odc-start').value||15,
+    mise:+$('odc-mise').value||4,
+    lay:$('odc-lay').value||'ligne'
+   };
+   ov.classList.add('h');
+   sendDuelInvite(targetName,duelCfg);
+  };
+ }
+
+ function sendDuelInvite(targetName,duelCfg){
   ensureDuelChannel();
   const code=genCode();
   const myName=getMyPlayerName();
@@ -6119,11 +6243,12 @@ function setAmbMenu(){
   ONL.roomCode=code;
   ONL.isHost=true;
   ONL.pendingDuelRoom=code;
+  ONL.duelCfg=duelCfg||null;
   ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
   ensureChannel(code);
   const payload=JSON.stringify({
    type:'duel_invite',sender:ONL.myId,fromName:myName,toName:targetName,room:code,
-   stats,expiresAt:Date.now()+60000
+   stats,duelCfg:ONL.duelCfg,expiresAt:Date.now()+60000
   });
   if(ONL.duelWs&&ONL.duelWs.readyState===1){
    try{ONL.duelWs.send(payload)}catch(e){}
@@ -6154,6 +6279,7 @@ function setAmbMenu(){
      <span style="padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.1);color:#fff2d6">⚪ ${st.marbles} billes</span>
      <span style="padding:2px 7px;border-radius:6px;background:rgba(124,208,255,.15);color:#7cd0ff">💎 ${st.rareCount} spéciales (${st.rareVal} FCFA)</span>
     </div>
+    ${msg.duelCfg?`<div style="margin-top:5px;font-size:11.5px;color:#ffd36b">⚙️ ${msg.duelCfg.ter==='auto'?'Terrain favorable':(TERS[msg.duelCfg.ter]?.nom||msg.duelCfg.ter)} · Mise ${msg.duelCfg.mise} · Capital ${msg.duelCfg.start} · ${msg.duelCfg.lay}</div>`:''}
     <div style="margin-top:5px;font-size:12px;color:#8fe6a8">Code du salon : <b>${roomCode}</b></div>
    </div>
    <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -6198,7 +6324,7 @@ function setAmbMenu(){
     if(!ONL.isHost&&ONL.roomCode===roomCode&&ONL.players.length<=1){
      if($('onl-join-msg'))$('onl-join-msg').innerHTML=`<span style="color:#ff9a8a">⚠️ <b>${fromName}</b> n’est plus dans le salon (défi expiré).</span>`;
      if($('onl-info'))$('onl-info').innerHTML=`<span style="color:#ff9a8a"><b>${fromName}</b> a quitté le salon ${roomCode}.</span> <button id="onl-counter-duel" class="sec" type="button" style="margin-left:6px;padding:3px 9px;font-size:11.5px;border-color:rgba(255,211,107,.5);color:#ffd36b">⚔️ Renvoyer un défi</button>`;
-     if($('onl-counter-duel'))$('onl-counter-duel').onclick=()=>sendDuelInvite(fromName);
+     if($('onl-counter-duel'))$('onl-counter-duel').onclick=()=>openDuelConfigModal(fromName);
      sfx('miss');
     }
    },3500);
@@ -6290,7 +6416,7 @@ function setAmbMenu(){
     </span>
    </div>`).join('');
   $('onl-lb-list').querySelectorAll('button[data-duel]').forEach(b=>{
-   b.onclick=()=>sendDuelInvite(b.dataset.duel);
+   b.onclick=()=>openDuelConfigModal(b.dataset.duel);
   });
   $('onl-lb-list').querySelectorAll('button[data-rare-idx]').forEach(b=>{
    b.onclick=()=>{
@@ -6333,14 +6459,24 @@ function setAmbMenu(){
   document.querySelectorAll('#onl-stake-seg button').forEach(b=>b.classList.toggle('on',+b.dataset.fee===ONL.entryFee));
   $('onl-info').innerHTML=isTour
    ?(ONL.isHost
-     ?`<b>Tournoi en ligne (mise : ⚪ ${ONL.entryFee} billes)</b> : 4 étapes (8es → Quarts → Demi → Finale). Pactole final : <b>${finalPot} billes</b> !`
-     :`<b>Tournoi en ligne (${ONL.roomCode})</b> : mise de <b style="color:#ffd36b">⚪ ${ONL.entryFee} billes</b> · Pactole final : <b>${finalPot} billes</b>. En attente de l’hôte…`)
+     ?`<b>Partie en ligne (mise : ⚪ ${ONL.entryFee} billes)</b> : 4 étapes (8es → Quarts → Demi → Finale). Pactole final : <b>${finalPot} billes</b> !`
+     :`<b>Partie en ligne (${ONL.roomCode})</b> : mise de <b style="color:#ffd36b">⚪ ${ONL.entryFee} billes</b> · Pactole final : <b>${finalPot} billes</b>. En attente de l’hôte…`)
    :(ONL.isHost
      ?'<b>Hôte du salon (2 à 4 joueurs)</b> : partagez le code du salon ou ajoutez des bots, puis lancez.'
      :'<b>Connecté au salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
 
   $('onl-lobby-pane').style.display=ONL.tab==='lobby'?'flex':'none';
   $('onl-lb-pane').style.display=ONL.tab==='ranking'?'flex':'none';
+  if($('onl-cfg-box')){
+   $('onl-cfg-box').style.display=(ONL.tab==='lobby'&&ONL.isHost)?'flex':'none';
+   if(ONL.duelCfg){
+    if($('onl-cfg-ter'))$('onl-cfg-ter').value=ONL.duelCfg.ter||'auto';
+    if($('onl-cfg-wx'))$('onl-cfg-wx').value=ONL.duelCfg.wx||'auto';
+    if($('onl-cfg-start'))$('onl-cfg-start').value=String(ONL.duelCfg.start||15);
+    if($('onl-cfg-mise'))$('onl-cfg-mise').value=String(ONL.duelCfg.mise||4);
+    if($('onl-cfg-lay'))$('onl-cfg-lay').value=ONL.duelCfg.lay||'ligne';
+   }
+  }
   $('onl-start').style.display=ONL.tab==='lobby'?'block':'none';
   $('onl-start').disabled=!ONL.isHost||ONL.players.length<2;
   $('onl-start').style.opacity=($('onl-start').disabled)?.5:1;
@@ -6429,11 +6565,12 @@ function setAmbMenu(){
    rareId=cat[Math.floor(Math.random()*cat.length)].id;
   }
   ONL.rareInPlay=rareId?(cat.find(m=>m.id===rareId)||null):null;
-  const ters=['terre','sable','allee','paves','mouille'];
-  const terId=(netCfg&&netCfg.terId&&TERS[netCfg.terId])?netCfg.terId:ters[Math.floor(Math.random()*ters.length)];
-  const wxData=(netCfg&&Array.isArray(netCfg.wx))?netCfg.wx:[0,0];
+  if(netCfg&&netCfg.duelCfg)ONL.duelCfg=netCfg.duelCfg;
+  const dCfg=ONL.duelCfg;
+  const terId=(netCfg&&netCfg.terId&&TERS[netCfg.terId])?netCfg.terId:((dCfg&&dCfg.ter&&dCfg.ter!=='auto'&&TERS[dCfg.ter])?dCfg.ter:pickOnlineTerrain());
+  const wxData=(netCfg&&Array.isArray(netCfg.wx))?netCfg.wx:pickOnlineWeather(dCfg&&dCfg.wx);
   if(!fromNet&&ONL.bc){
-   try{ONL.bc.postMessage({type:'start',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,players:ONL.players,terId,wx:wxData,rareId})}catch(e){}
+   try{ONL.bc.postMessage({type:'start',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,players:ONL.players,terId,wx:wxData,rareId,duelCfg:dCfg})}catch(e){}
   }
   $('onl-ov').classList.add('h');
   $('menu').classList.add('h');
@@ -6445,22 +6582,27 @@ function setAmbMenu(){
 
  function startOnlineMatchRound(stageIdx,fixedTerId,fixedWx){
   GID++;setAmbMenu();
-  const ters=['terre','sable','allee','paves','mouille'];
-  TER=TERS[fixedTerId||ters[(stageIdx+Math.floor(Math.random()*ters.length))%ters.length]];
-  if(fixedWx&&typeof wxSet==='function'){wxSet(fixedWx);WX.set=0}
+  const dCfg=ONL.duelCfg;
+  const chosenTerId=fixedTerId||((dCfg&&dCfg.ter&&dCfg.ter!=='auto'&&TERS[dCfg.ter])?dCfg.ter:pickOnlineTerrain());
+  TER=TERS[chosenTerId];
+  const chosenWx=fixedWx||pickOnlineWeather(dCfg&&dCfg.wx);
+  if(chosenWx&&typeof wxSet==='function'){wxSet(chosenWx);WX.set=1}
   makeTerrain();setFrame(30,30,'rect');LY=14;HZ=Math.min(.65,stageIdx*.18);setSlope();layPebbles();clearTrails();resize();
 
   const list=ONL.kind==='tournoi'
    ?[ONL.players[0],ONL.players[1]||{id:'bot_opp',name:'Champion_Afri',remote:true,isHuman:false,ping:28}]
    :ONL.players.slice(0,4);
 
-  cfg={n:list.length,start:15,mise:4,lay:'ligne',diff:+$('diff').value,prog:false,fmt:'libre'};
+  const stCap=(dCfg&&dCfg.start)||15;
+  const miseVal=(dCfg&&dCfg.mise)||4;
+  const layVal=(dCfg&&dCfg.lay)||'ligne';
+  cfg={n:list.length,start:stCap,mise:miseVal,lay:layVal,diff:+$('diff').value,prog:false,fmt:'libre'};
   GS={shots:0,hits:0,won:0,gain:0,lost:0,sans:0,prison:0,miss:0,rounds:0,rw:0,tech:{},saved:1};
   P=list.map((pl,i)=>{
    const isMe=pl.id===ONL.myId;
    const nm=isMe?(cleanName($('pname').value)||pl.name||'Joueur'):(pl.name||NAMES[i]||'Rival');
    NAMES[i]=nm;
-   return {i,id:pl.id,name:nm,ai:!isMe,remote:!isMe,isHuman:!!pl.isHuman,pile:15,r0:15,tir:true,out:false,elimR:false,last:null};
+   return {i,id:pl.id,name:nm,ai:!isMe,remote:!isMe,isHuman:!!pl.isHuman,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null};
   });
   roundNo=0;(tbarE.style.display='none',tbarE.dataset.active='');annE.style.opacity=0;
   $('onl-hud').style.display='block';
@@ -6561,7 +6703,7 @@ function setAmbMenu(){
  onlOv.innerHTML=`
   <div class="card onl-card">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-    <div><h1 style="margin:0">🏆 Tournoi en ligne</h1><p class="s" style="margin:2px 0 0"><span id="onl-net-st"></span></p></div>
+    <div><h1 style="margin:0">🏆 Partie en ligne</h1><p class="s" style="margin:2px 0 0"><span id="onl-net-st"></span></p></div>
     <button class="sec" id="onl-close" type="button">✕</button>
    </div>
    <div class="onl-box" id="onl-profile-card" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:rgba(255,211,107,.08);border:1px solid rgba(255,211,107,.28);border-radius:12px">
@@ -6575,7 +6717,7 @@ function setAmbMenu(){
     </div>
    </div>
    <div class="pills" id="onl-view-seg">
-    <button type="button" data-v="lobby" class="on">🏆 Tournoi en ligne</button>
+    <button type="button" data-v="lobby" class="on">🏆 Partie en ligne</button>
     <button type="button" data-v="ranking">🏅 Classement</button>
    </div>
    <div id="onl-lobby-pane" style="display:flex;flex-direction:column;gap:8px">
@@ -6592,6 +6734,59 @@ function setAmbMenu(){
       </div>
      </div>
      <div id="onl-stake-guest-info" style="display:none;font-size:13px;color:#ead7b5;padding:6px 10px;border-radius:8px;background:rgba(255,211,107,.1);border:1px solid rgba(255,211,107,.3)"></div>
+    </div>
+    <div class="onl-box" id="onl-cfg-box" style="flex-direction:column;gap:8px">
+     <span class="cfg-lbl">⚙️ Paramètres de la partie</span>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px">
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Terrain</span>
+       <select id="onl-cfg-ter" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="auto">Aléatoire (favorable)</option>
+        <option value="terre">Terre battue</option>
+        <option value="sable">Sable fin</option>
+        <option value="allee">Allée de cour</option>
+        <option value="paves">Pavés</option>
+        <option value="mouille">Terre mouillée (boue)</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Météo</span>
+       <select id="onl-cfg-wx" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="auto">Favorable (Soleil)</option>
+        <option value="soleil">☀️ Soleil</option>
+        <option value="vent">💨 Vent</option>
+        <option value="pluie">🌧️ Pluie</option>
+        <option value="brume">🌫️ Brume</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Capital de départ</span>
+       <select id="onl-cfg-start" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="10">10 billes</option>
+        <option value="15" selected>15 billes</option>
+        <option value="20">20 billes</option>
+        <option value="25">25 billes</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Mise / manche</span>
+       <select id="onl-cfg-mise" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="2">2 billes</option>
+        <option value="3">3 billes</option>
+        <option value="4" selected>4 billes</option>
+        <option value="5">5 billes</option>
+        <option value="6">6 billes</option>
+       </select>
+      </label>
+      <label style="grid-column:1 / -1;display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Disposition du cadre</span>
+       <select id="onl-cfg-lay" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="ligne" selected>Ligne</option>
+        <option value="tas">Tas</option>
+        <option value="cercle">Cercle</option>
+       </select>
+      </label>
+     </div>
     </div>
     <div class="onl-box" style="display:none">
      <span class="cfg-lbl">Serveur Cloudflare Worker (WebSocket)</span>
@@ -6757,7 +6952,21 @@ function setAmbMenu(){
  };
  $('onl-join-btn').onclick=()=>joinOnlineRoom($('onl-join-code').value);
  $('onl-add-bot').onclick=()=>{addRivalPlayer();renderOnlineLobby();sfx('ok')};
- $('onl-start').onclick=()=>launchOnlineSession(ONL.kind,false);
+ const syncOnlCfgFromUI=()=>{
+  if($('onl-cfg-ter')){
+   ONL.duelCfg={
+    ter:$('onl-cfg-ter').value||'auto',
+    wx:$('onl-cfg-wx').value||'auto',
+    start:+$('onl-cfg-start').value||15,
+    mise:+$('onl-cfg-mise').value||4,
+    lay:$('onl-cfg-lay').value||'ligne'
+   };
+  }
+ };
+ ['onl-cfg-ter','onl-cfg-wx','onl-cfg-start','onl-cfg-mise','onl-cfg-lay'].forEach(id=>{
+  if($(id))$(id).onchange=syncOnlCfgFromUI;
+ });
+ $('onl-start').onclick=()=>{syncOnlCfgFromUI();launchOnlineSession(ONL.kind,false)};
 
  window.addEventListener('beforeunload',()=>{
   if(ONL.bc&&!ONL.isHost){try{ONL.bc.postMessage({type:'leave',sender:ONL.myId})}catch(e){}}
@@ -8514,8 +8723,8 @@ function wxFx(dt,tm,top){
     },
     {
       id: 'card-online',
-      title: 'En ligne',
-      desc: 'Salons & Tournois',
+      title: 'Partie en ligne',
+      desc: 'Salons & Défis',
       svg: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#175c6d" stroke="#53c8d8" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="5.2" ry="11" fill="none" stroke="#6ee0ec" stroke-width="1.4"/><line x1="5" y1="16" x2="27" y2="16" stroke="#6ee0ec" stroke-width="1.4"/><path d="M7.2 10.5h17.6M7.2 21.5h17.6" fill="none" stroke="#6ee0ec" stroke-width="1.2"/></svg>'
     },
     {
