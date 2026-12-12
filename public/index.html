@@ -5349,6 +5349,7 @@ function setAmbMenu(){
  }
  function svOnlVault(v){
   try{localStorage.setItem(ONL_VAULT_KEY,JSON.stringify(v))}catch(e){}
+  if(typeof syncMyProfile==='function')syncMyProfile();
  }
  function addOnlCoins(n){
   const v=ldOnlVault();v.coins=Math.max(0,(v.coins||0)+n);svOnlVault(v);return v.coins;
@@ -5391,16 +5392,24 @@ function setAmbMenu(){
   const myName=cleanName($('pname')?.value)||'Joueur';
   const myMarbles=ldOnlVault().marbles||0;
   const myRare=getMyRareVal();
+  const myRareCnt=getMyRareCount();
+  if(Array.isArray(ONL.liveLb)&&ONL.liveLb.length){
+   const list=ONL.liveLb.map(x=>({...x,isMe:(x.uid&&x.uid===ONL.myId)}));
+   const me=list.find(x=>x.isMe);
+   if(me){me.name=myName;me.marbles=myMarbles;me.rareVal=myRare;me.rareCount=myRareCnt;me.online=true}
+   else{list.push({uid:ONL.myId,name:myName,marbles:myMarbles,rareCount:myRareCnt,rareVal:myRare,w:0,online:true,isMe:true})}
+   return list;
+  }
   try{
    const raw=JSON.parse(localStorage.getItem(LB_KEY)||'null');
    if(Array.isArray(raw)&&raw.length){
-    const me=raw.find(x=>x.isMe);
-    if(me){me.name=myName;me.marbles=myMarbles;me.rareVal=myRare}
+    const me=raw.find(x=>x.isMe||(x.uid&&x.uid===ONL.myId));
+    if(me){me.isMe=true;me.name=myName;me.marbles=myMarbles;me.rareVal=myRare;me.rareCount=myRareCnt}
     return raw;
    }
   }catch(e){}
-  const base=RIVAL_POOL.map(r=>({name:r.name,marbles:r.marbles,rareVal:r.rareVal,w:r.w,isMe:false}));
-  base.push({name:myName,marbles:myMarbles,rareVal:myRare,w:0,isMe:true});
+  const base=RIVAL_POOL.map(r=>({name:r.name,marbles:r.marbles,rareCount:0,rareVal:r.rareVal,w:r.w,isMe:false,online:false}));
+  base.push({uid:ONL.myId,name:myName,marbles:myMarbles,rareCount:myRareCnt,rareVal:myRare,w:0,isMe:true,online:true});
   return base;
  }
 
@@ -5462,6 +5471,8 @@ function setAmbMenu(){
   duelTimer:null,
   hostCheckTimer:null,
   pendingDuelRoom:null,
+  liveLb:null,
+  syncTimer:null,
   rareInPlay:null,
   tWins:0,
   tStage:0,
@@ -5708,6 +5719,10 @@ function setAmbMenu(){
   }
   ensureChannel(ONL.roomCode);
   ensureDuelChannel();
+ if($('pname'))$('pname').addEventListener('input',()=>{
+  if(ONL.syncTimer)clearTimeout(ONL.syncTimer);
+  ONL.syncTimer=setTimeout(()=>{syncMyProfile();renderOnlineLobby()},600);
+ });
   if(ONL.bc&&!ONL.isHost&&ONL.netMode==='local'){
    try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName})}catch(e){}
   }
@@ -5771,6 +5786,24 @@ function setAmbMenu(){
   }
  }
 
+ function syncMyProfile(){
+  if(!ONL.duelWs||ONL.duelWs.readyState!==1)return;
+  const vlt=ldOnlVault();
+  const myName=cleanName($('pname')?.value)||'Joueur';
+  const me=(ldOnlLb().find(x=>x.isMe))||{};
+  try{
+   ONL.duelWs.send(JSON.stringify({
+    type:'profile_sync',
+    sender:ONL.myId,
+    name:myName,
+    marbles:vlt.marbles||0,
+    rareCount:getMyRareCount(),
+    rareVal:getMyRareVal(),
+    w:me.w||0
+   }));
+  }catch(e){}
+ }
+
  function ensureDuelChannel(){
   if(ONL.duelWs&&(ONL.duelWs.readyState===0||ONL.duelWs.readyState===1))return;
   const wsBase=normalizeWsUrl(ONL.serverUrl);
@@ -5778,9 +5811,18 @@ function setAmbMenu(){
   try{
    const ws=new WebSocket(`${wsBase}?room=__DUEL_LOBBY__&uid=${encodeURIComponent(ONL.myId)}`);
    ONL.duelWs=ws;
+   ws.onopen=()=>{syncMyProfile()};
    ws.onmessage=(ev)=>{
     let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
-    if(!msg||msg.sender===ONL.myId)return;
+    if(!msg)return;
+    if(msg.type==='lb_update'&&Array.isArray(msg.list)){
+     ONL.liveLb=msg.list;
+     svOnlLb(msg.list.map(x=>({...x,isMe:(x.uid&&x.uid===ONL.myId)})));
+     renderRanking();
+     renderOnlineLobby();
+     return;
+    }
+    if(msg.sender===ONL.myId)return;
     const myName=(cleanName($('pname')?.value)||'Joueur').toLowerCase();
     if(msg.type==='duel_invite'&&msg.toName&&msg.toName.toLowerCase()===myName){
      showDuelInvitePopup(msg);
@@ -5906,10 +5948,10 @@ function setAmbMenu(){
   const medals=['🥇','🥈','🥉'];
   $('onl-lb-list').innerHTML=sorted.map((r,idx)=>`
    <div class="onl-lb-row ${r.isMe?'me':''}" style="gap:6px;flex-wrap:wrap">
-    <span><b>${medals[idx]||'#'+(idx+1)}</b> ${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''}</span>
+    <span><b>${medals[idx]||'#'+(idx+1)}</b> ${r.online?'<span title="En ligne" style="color:#4cd97b">●</span> ':''}${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''}</span>
     <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
      <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
-     <small style="color:#7cd0ff">💎 ${r.rareVal||0}</small>
+     <small style="color:#7cd0ff">💎 ${r.rareCount||0} (${r.rareVal||0})</small>
      <b style="color:#8fe6a8">${calcRankScore(r)} pts</b>
      ${!r.isMe?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
     </span>
