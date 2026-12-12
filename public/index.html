@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Billes au cadre – Dakoumbé</title>
 <meta name="claude:search" content="Jeu de billes Dakoumbé (Bénin) jouable au doigt : on éjecte les billes adverses d’un cadre de sable. Quatre techniques de tir, IA à trois niveaux, sons synthétisés, particules et vues dessus ou debout. Proche des jeux de billes et de pétanque en 2D.">
 <style>
@@ -18,8 +18,8 @@ html,body{height:100%;background:#1a0f07;color:#f8edd8;font:14.5px/1.38 system-u
 
 /* ===== 1. ÉCRAN TITRE (SPLASH TRÈS SIMPLE) ===== */
 #splash{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,16px) + 28px) 24px calc(env(safe-area-inset-bottom,16px) + 38px);overflow:hidden;cursor:pointer;background:#120a04;transition:opacity .55s ease,transform .55s ease}
-#splash.out{opacity:0;pointer-events:none;transform:scale(1.04)}
-#splash::before{content:'';position:absolute;inset:-4%;background:var(--img-cour) center 42%/cover no-repeat;animation:kb 18s ease-in-out infinite alternate;filter:saturate(1.08) contrast(1.03)}
+#splash.out{opacity:0;pointer-events:none}
+#splash::before{content:'';position:absolute;inset:0;background:var(--img-cour) center 42%/cover no-repeat;filter:saturate(1.08) contrast(1.03)}
 #splash::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,8,3,.68) 0%,rgba(15,8,3,.10) 38%,rgba(15,8,3,.22) 62%,rgba(12,6,2,.92) 100%)}
 @keyframes kb{0%{transform:scale(1) translateY(0)}100%{transform:scale(1.07) translateY(-1.5%)}}
 .sp-top,.sp-bot{position:relative;z-index:2;text-align:center;width:100%;max-width:460px}
@@ -33,7 +33,7 @@ html,body{height:100%;background:#1a0f07;color:#f8edd8;font:14.5px/1.38 system-u
 /* ===== 2. ACCUEIL / LOBBY CHALEUREUX, AÉRÉ & UX-FRIENDLY ===== */
 .ov{position:fixed;inset:0;background:rgba(24,14,7,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto;z-index:10}
 .ov.h{display:none!important}
-#menu{padding:0;align-items:stretch;justify-content:center;background:#261509}
+#menu{padding:0;align-items:stretch;justify-content:center;background:#261509;touch-action:manipulation}
 #menu::before{content:'';position:fixed;inset:0;background:var(--img-cour) center 40%/cover no-repeat;opacity:.52;filter:saturate(1.18) brightness(1.05);pointer-events:none}
 #menu::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(255,196,92,.30) 0%,rgba(52,28,12,.72) 52%,rgba(22,12,5,.92) 100%);pointer-events:none}
 
