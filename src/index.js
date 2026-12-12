@@ -25,6 +25,15 @@ function cleanName(raw) {
   return String(raw || "").trim().replace(/[<>]/g, "").slice(0, 16);
 }
 
+function generateUniquePin(accounts) {
+  const used = new Set(Object.values(accounts || {}).map((a) => a && a.pin).filter(Boolean));
+  for (let i = 0; i < 50; i++) {
+    const pin = String(100000 + Math.floor(Math.random() * 900000));
+    if (!used.has(pin)) return pin;
+  }
+  return String(Date.now()).slice(-6);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -138,12 +147,8 @@ export class RoomDO extends DurableObject {
       let body;
       try { body = await request.json(); } catch { return jsonResp({ ok: false, error: "JSON invalide" }, 400); }
       const name = cleanName(body.name);
-      const pin = String(body.pin || "").trim();
       if (name.length < 2 || name.toLowerCase() === "joueur" || /^joueur-\d{4}$/i.test(name)) {
         return jsonResp({ ok: false, error: "Choisissez un pseudo personnel (2 à 16 caractères)." }, 400);
-      }
-      if (!/^\d{4}$/.test(pin)) {
-        return jsonResp({ ok: false, error: "Le code PIN doit contenir exactement 4 chiffres." }, 400);
       }
 
       const key = name.toLowerCase();
@@ -161,6 +166,7 @@ export class RoomDO extends DurableObject {
         return jsonResp({ ok: false, error: `Le pseudo « ${name} » est déjà utilisé.` }, 409);
       }
 
+      const pin = (accounts[key] && accounts[key].pin) || generateUniquePin(accounts);
       const pinHash = await hashPin(pin);
       const marbles = Math.max(0, Math.min(1000000, parseInt(body.marbles, 10) || 30));
       const coins = Math.max(0, Math.min(10000000, parseInt(body.coins, 10) || 200));
@@ -169,7 +175,7 @@ export class RoomDO extends DurableObject {
       const rareVal = Math.max(0, Math.min(10000000, parseInt(body.rareVal, 10) || 0));
       const w = Math.max(0, Math.min(100000, parseInt(body.w, 10) || 0));
 
-      const acc = { uid: reqUid, name, pinHash, marbles, coins, rareOwn, rareCount, rareVal, w, updatedAt: Date.now() };
+      const acc = { uid: reqUid, name, pin, pinHash, marbles, coins, rareOwn, rareCount, rareVal, w, updatedAt: Date.now() };
       accounts[key] = acc;
       lb[reqUid] = { uid: reqUid, name, marbles, rareCount, rareVal, w, updatedAt: Date.now() };
 
@@ -185,16 +191,37 @@ export class RoomDO extends DurableObject {
       let body;
       try { body = await request.json(); } catch { return jsonResp({ ok: false, error: "JSON invalide" }, 400); }
       const name = cleanName(body.name);
-      const pin = String(body.pin || "").trim();
       const key = name.toLowerCase();
       const accounts = await this.getAccountsMap();
-      const acc = accounts[key];
+      let acc = accounts[key];
       if (!acc) {
-        return jsonResp({ ok: false, error: `Aucun compte trouvé pour « ${name} ».` }, 404);
-      }
-      const pinHash = await hashPin(pin);
-      if (acc.pinHash !== pinHash) {
-        return jsonResp({ ok: false, error: "Code PIN incorrect." }, 401);
+        // Fallback : retrouve aussi un joueur déjà présent dans le classement
+        const lb = await this.getLbMap();
+        const lbEntry = Object.values(lb).find((p) => cleanName(p.name).toLowerCase() === key);
+        if (!lbEntry) {
+          return jsonResp({ ok: false, error: `Aucun compte trouvé pour « ${name} ».` }, 404);
+        }
+        const pin = generateUniquePin(accounts);
+        const pinHash = await hashPin(pin);
+        acc = {
+          uid: lbEntry.uid,
+          name: lbEntry.name,
+          pin,
+          pinHash,
+          marbles: lbEntry.marbles || 30,
+          coins: 200,
+          rareOwn: {},
+          rareCount: lbEntry.rareCount || 0,
+          rareVal: lbEntry.rareVal || 0,
+          w: lbEntry.w || 0,
+          updatedAt: Date.now()
+        };
+        accounts[key] = acc;
+        await this.ctx.storage.put("accounts", accounts);
+      } else if (!acc.pin) {
+        acc.pin = generateUniquePin(accounts);
+        acc.pinHash = await hashPin(acc.pin);
+        await this.ctx.storage.put("accounts", accounts);
       }
       const { pinHash: _ignored, ...safeProfile } = acc;
       return jsonResp({ ok: true, profile: safeProfile });
