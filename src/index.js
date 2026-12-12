@@ -14,14 +14,12 @@ export default {
       return new Response(null, { status: 204, headers: CORS });
     }
 
-    // Matchmaking automatique : attribue un salon public existant ou en crée un
     if (url.pathname === "/match") {
       const id = env.ROOMS.idFromName("__MATCHMAKER__");
       return env.ROOMS.get(id).fetch(request);
     }
 
-    // Page de test classique
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+    if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
       return new Response("Serveur multijoueur Dakoumbé opérationnel.", {
         status: 200,
         headers: { "content-type": "text/plain; charset=utf-8", ...CORS }
@@ -42,12 +40,10 @@ export class RoomDO extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
 
-    // Logique du Matchmaker (instance __MATCHMAKER__)
     if (url.pathname === "/match") {
       const now = Date.now();
       const uid = url.searchParams.get("uid") || "";
 
-      // Si un salon public attend des joueurs (moins de 90s et moins de 4 joueurs)
       if (
         this.openRoom &&
         now - this.openRoom.updatedAt < 90000 &&
@@ -63,10 +59,11 @@ export class RoomDO extends DurableObject {
         });
       }
 
-      // Sinon, créer un nouveau salon public
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       let code = "DK-";
-      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
       this.openRoom = { code, players: [uid], updatedAt: now };
 
       return new Response(JSON.stringify({ room: code, isHost: true }), {
@@ -74,7 +71,6 @@ export class RoomDO extends DurableObject {
       });
     }
 
-    // Logique WebSocket d'un salon de jeu
     const uid = (url.searchParams.get("uid") || crypto.randomUUID()).slice(0, 64);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -88,7 +84,8 @@ export class RoomDO extends DurableObject {
   async webSocketMessage(ws, message) {
     let data;
     try {
-      data = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message));
+      const raw = typeof message === "string" ? message : new TextDecoder().decode(message);
+      data = JSON.parse(raw);
     } catch {
       return;
     }
