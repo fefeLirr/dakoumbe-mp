@@ -2,9 +2,28 @@ import { DurableObject } from "cloudflare:workers";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type"
 };
+
+const ADMIN_KEY = "dakoumbe2026";
+
+function jsonResp(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "content-type": "application/json", ...CORS }
+  });
+}
+
+async function hashPin(pin) {
+  const data = new TextEncoder().encode("dk_pin_v1:" + String(pin));
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function cleanName(raw) {
+  return String(raw || "").trim().replace(/[<>]/g, "").slice(0, 16);
+}
 
 export default {
   async fetch(request, env) {
@@ -19,7 +38,13 @@ export default {
       return env.ROOMS.get(id).fetch(request);
     }
 
-    if (url.pathname === "/leaderboard") {
+    if (
+      url.pathname === "/leaderboard" ||
+      url.pathname === "/account/register" ||
+      url.pathname === "/account/login" ||
+      url.pathname === "/account/rename" ||
+      url.pathname === "/admin/clean-joueurs"
+    ) {
       const id = env.ROOMS.idFromName("__DUEL_LOBBY__");
       return env.ROOMS.get(id).fetch(request);
     }
@@ -53,6 +78,13 @@ export class RoomDO extends DurableObject {
     return this.lbCache;
   }
 
+  async getAccountsMap() {
+    if (!this.accCache) {
+      this.accCache = (await this.ctx.storage.get("accounts")) || {};
+    }
+    return this.accCache;
+  }
+
   async buildSortedLb() {
     const map = await this.getLbMap();
     const onlineSet = new Set();
@@ -81,9 +113,128 @@ export class RoomDO extends DurableObject {
 
     if (url.pathname === "/leaderboard") {
       const list = await this.buildSortedLb();
-      return new Response(JSON.stringify({ list }), {
-        headers: { "content-type": "application/json", ...CORS }
-      });
+      return jsonResp({ list });
+    }
+
+    if (url.pathname === "/admin/clean-joueurs") {
+      if (url.searchParams.get("key") !== ADMIN_KEY) {
+        return jsonResp({ ok: false, error: "Clé invalide" }, 403);
+      }
+      const map = await this.getLbMap();
+      let removed = 0;
+      for (const [uid, entry] of Object.entries(map)) {
+        const nm = String(entry?.name || "").trim().toLowerCase();
+        if (!nm || nm === "joueur" || /^joueur-\d{4}$/.test(nm)) {
+          delete map[uid];
+          removed++;
+        }
+      }
+      await this.ctx.storage.put("lb", map);
+      await this.broadcastLb();
+      return jsonResp({ ok: true, removed, remaining: Object.keys(map).length });
+    }
+
+    if (url.pathname === "/account/register" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return jsonResp({ ok: false, error: "JSON invalide" }, 400); }
+      const name = cleanName(body.name);
+      const pin = String(body.pin || "").trim();
+      if (name.length < 2 || name.toLowerCase() === "joueur" || /^joueur-\d{4}$/i.test(name)) {
+        return jsonResp({ ok: false, error: "Choisissez un pseudo personnel (2 à 16 caractères)." }, 400);
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        return jsonResp({ ok: false, error: "Le code PIN doit contenir exactement 4 chiffres." }, 400);
+      }
+
+      const key = name.toLowerCase();
+      const accounts = await this.getAccountsMap();
+      const lb = await this.getLbMap();
+      const reqUid = String(body.uid || crypto.randomUUID()).slice(0, 64);
+
+      if (accounts[key] && accounts[key].uid !== reqUid) {
+        return jsonResp({ ok: false, error: `Le pseudo « ${name} » est déjà pris.` }, 409);
+      }
+      const lbConflict = Object.values(lb).some(
+        (p) => p.uid !== reqUid && cleanName(p.name).toLowerCase() === key
+      );
+      if (lbConflict) {
+        return jsonResp({ ok: false, error: `Le pseudo « ${name} » est déjà utilisé.` }, 409);
+      }
+
+      const pinHash = await hashPin(pin);
+      const marbles = Math.max(0, Math.min(1000000, parseInt(body.marbles, 10) || 30));
+      const coins = Math.max(0, Math.min(10000000, parseInt(body.coins, 10) || 200));
+      const rareOwn = body.rareOwn && typeof body.rareOwn === "object" ? body.rareOwn : {};
+      const rareCount = Math.max(0, Math.min(100000, parseInt(body.rareCount, 10) || 0));
+      const rareVal = Math.max(0, Math.min(10000000, parseInt(body.rareVal, 10) || 0));
+      const w = Math.max(0, Math.min(100000, parseInt(body.w, 10) || 0));
+
+      const acc = { uid: reqUid, name, pinHash, marbles, coins, rareOwn, rareCount, rareVal, w, updatedAt: Date.now() };
+      accounts[key] = acc;
+      lb[reqUid] = { uid: reqUid, name, marbles, rareCount, rareVal, w, updatedAt: Date.now() };
+
+      await this.ctx.storage.put("accounts", accounts);
+      await this.ctx.storage.put("lb", lb);
+      await this.broadcastLb();
+
+      const { pinHash: _ignored, ...safeProfile } = acc;
+      return jsonResp({ ok: true, profile: safeProfile });
+    }
+
+    if (url.pathname === "/account/login" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return jsonResp({ ok: false, error: "JSON invalide" }, 400); }
+      const name = cleanName(body.name);
+      const pin = String(body.pin || "").trim();
+      const key = name.toLowerCase();
+      const accounts = await this.getAccountsMap();
+      const acc = accounts[key];
+      if (!acc) {
+        return jsonResp({ ok: false, error: `Aucun compte trouvé pour « ${name} ».` }, 404);
+      }
+      const pinHash = await hashPin(pin);
+      if (acc.pinHash !== pinHash) {
+        return jsonResp({ ok: false, error: "Code PIN incorrect." }, 401);
+      }
+      const { pinHash: _ignored, ...safeProfile } = acc;
+      return jsonResp({ ok: true, profile: safeProfile });
+    }
+
+    if (url.pathname === "/account/rename" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return jsonResp({ ok: false, error: "JSON invalide" }, 400); }
+      const uid = String(body.uid || "").slice(0, 64);
+      const newName = cleanName(body.newName);
+      if (!uid || newName.length < 2 || newName.toLowerCase() === "joueur" || /^joueur-\d{4}$/i.test(newName)) {
+        return jsonResp({ ok: false, error: "Pseudo invalide." }, 400);
+      }
+      const newKey = newName.toLowerCase();
+      const accounts = await this.getAccountsMap();
+      const lb = await this.getLbMap();
+
+      if (accounts[newKey] && accounts[newKey].uid !== uid) {
+        return jsonResp({ ok: false, error: `Le pseudo « ${newName} » existe déjà.` }, 409);
+      }
+      if (Object.values(lb).some((p) => p.uid !== uid && cleanName(p.name).toLowerCase() === newKey)) {
+        return jsonResp({ ok: false, error: `Le pseudo « ${newName} » existe déjà.` }, 409);
+      }
+
+      const oldKey = Object.keys(accounts).find((k) => accounts[k].uid === uid);
+      if (oldKey && oldKey !== newKey) {
+        accounts[newKey] = { ...accounts[oldKey], name: newName, updatedAt: Date.now() };
+        delete accounts[oldKey];
+        await this.ctx.storage.put("accounts", accounts);
+      } else if (oldKey) {
+        accounts[oldKey].name = newName;
+        await this.ctx.storage.put("accounts", accounts);
+      }
+      if (lb[uid]) {
+        lb[uid].name = newName;
+        lb[uid].updatedAt = Date.now();
+        await this.ctx.storage.put("lb", lb);
+      }
+      await this.broadcastLb();
+      return jsonResp({ ok: true, name: newName });
     }
 
     if (url.pathname === "/match") {
@@ -100,9 +251,7 @@ export class RoomDO extends DurableObject {
         this.openRoom.updatedAt = now;
         const code = this.openRoom.code;
         if (this.openRoom.players.length >= 4) this.openRoom = null;
-        return new Response(JSON.stringify({ room: code, isHost: false }), {
-          headers: { "content-type": "application/json", ...CORS }
-        });
+        return jsonResp({ room: code, isHost: false });
       }
 
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -112,9 +261,7 @@ export class RoomDO extends DurableObject {
       }
       this.openRoom = { code, players: [uid], updatedAt: now };
 
-      return new Response(JSON.stringify({ room: code, isHost: true }), {
-        headers: { "content-type": "application/json", ...CORS }
-      });
+      return jsonResp({ room: code, isHost: true });
     }
 
     const uid = (url.searchParams.get("uid") || crypto.randomUUID()).slice(0, 64);
@@ -148,7 +295,7 @@ export class RoomDO extends DurableObject {
     }
 
     if (meta.isLobby && data.type === "profile_sync") {
-      const name = String(data.name || "Joueur").trim().replace(/[<>]/g, "").slice(0, 24) || "Joueur";
+      const name = cleanName(data.name) || "Joueur";
       const marbles = Math.max(0, Math.min(1000000, parseInt(data.marbles, 10) || 0));
       const rareCount = Math.max(0, Math.min(100000, parseInt(data.rareCount, 10) || 0));
       const rareVal = Math.max(0, Math.min(10000000, parseInt(data.rareVal, 10) || 0));
@@ -165,6 +312,21 @@ export class RoomDO extends DurableObject {
         updatedAt: Date.now()
       };
       await this.ctx.storage.put("lb", map);
+
+      // Met aussi à jour le compte enregistré (pour restauration multi-appareils)
+      const accounts = await this.getAccountsMap();
+      const accKey = Object.keys(accounts).find((k) => accounts[k].uid === sender);
+      if (accKey) {
+        accounts[accKey].marbles = marbles;
+        accounts[accKey].rareCount = rareCount;
+        accounts[accKey].rareVal = rareVal;
+        accounts[accKey].w = w;
+        if (typeof data.coins === "number") accounts[accKey].coins = Math.max(0, Math.min(10000000, parseInt(data.coins, 10) || 0));
+        if (data.rareOwn && typeof data.rareOwn === "object") accounts[accKey].rareOwn = data.rareOwn;
+        accounts[accKey].updatedAt = Date.now();
+        await this.ctx.storage.put("accounts", accounts);
+      }
+
       await this.broadcastLb();
       return;
     }
