@@ -52,7 +52,8 @@ export default {
       url.pathname === "/account/register" ||
       url.pathname === "/account/login" ||
       url.pathname === "/account/rename" ||
-      url.pathname === "/admin/clean-joueurs"
+      url.pathname === "/admin/clean-joueurs" ||
+      url.pathname === "/admin/delete-account"
     ) {
       const id = env.ROOMS.idFromName("__DUEL_LOBBY__");
       return env.ROOMS.get(id).fetch(request);
@@ -143,6 +144,43 @@ export class RoomDO extends DurableObject {
       return jsonResp({ ok: true, removed, remaining: Object.keys(map).length });
     }
 
+    if (url.pathname === "/admin/delete-account") {
+      if (url.searchParams.get("key") !== ADMIN_KEY) {
+        return jsonResp({ ok: false, error: "Clé invalide" }, 403);
+      }
+      const target = String(url.searchParams.get("name") || "").trim().toLowerCase();
+      if (!target) {
+        return jsonResp({ ok: false, error: "Paramètre name manquant" }, 400);
+      }
+      const accounts = await this.getAccountsMap();
+      let removedAcc = 0;
+      const uidsToRemove = new Set();
+      for (const [k, acc] of Object.entries(accounts)) {
+        if (k === target || String(acc?.name || "").trim().toLowerCase() === target) {
+          if (acc?.uid) uidsToRemove.add(acc.uid);
+          delete accounts[k];
+          removedAcc++;
+        }
+      }
+      if (removedAcc > 0) {
+        await this.ctx.storage.put("accounts", accounts);
+      }
+      const map = await this.getLbMap();
+      let removedLb = 0;
+      for (const [uid, entry] of Object.entries(map)) {
+        const nm = String(entry?.name || "").trim().toLowerCase();
+        if (nm === target || uidsToRemove.has(uid)) {
+          delete map[uid];
+          removedLb++;
+        }
+      }
+      if (removedLb > 0) {
+        await this.ctx.storage.put("lb", map);
+        await this.broadcastLb();
+      }
+      return jsonResp({ ok: true, name: target, removedAcc, removedLb });
+    }
+
     if (url.pathname === "/account/register" && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return jsonResp({ ok: false, error: "JSON invalide" }, 400); }
@@ -177,7 +215,7 @@ export class RoomDO extends DurableObject {
 
       const acc = { uid: reqUid, name, pin, pinHash, marbles, coins, rareOwn, rareCount, rareVal, w, updatedAt: Date.now() };
       accounts[key] = acc;
-      lb[reqUid] = { uid: reqUid, name, marbles, rareCount, rareVal, w, updatedAt: Date.now() };
+      lb[reqUid] = { uid: reqUid, name, marbles, rareCount, rareVal, rareOwn, w, updatedAt: Date.now() };
 
       await this.ctx.storage.put("accounts", accounts);
       await this.ctx.storage.put("lb", lb);
@@ -328,6 +366,7 @@ export class RoomDO extends DurableObject {
       const rareVal = Math.max(0, Math.min(10000000, parseInt(data.rareVal, 10) || 0));
       const w = Math.max(0, Math.min(100000, parseInt(data.w, 10) || 0));
 
+      const rareOwn = data.rareOwn && typeof data.rareOwn === "object" ? data.rareOwn : undefined;
       const map = await this.getLbMap();
       map[sender] = {
         uid: sender,
@@ -335,6 +374,7 @@ export class RoomDO extends DurableObject {
         marbles,
         rareCount,
         rareVal,
+        rareOwn: rareOwn || (map[sender] && map[sender].rareOwn) || {},
         w,
         updatedAt: Date.now()
       };
