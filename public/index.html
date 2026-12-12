@@ -5407,8 +5407,32 @@ function setAmbMenu(){
   return Math.round((r.marbles||0)*10 + (r.rareVal||0));
  }
 
+ function getDefaultPlayerName(){
+  let tag='';
+  try{
+   tag=localStorage.getItem('bac_player_tag')||'';
+   if(!/^\d{4}$/.test(tag)){
+    tag=String(1000+Math.floor(Math.random()*9000));
+    localStorage.setItem('bac_player_tag',tag);
+   }
+  }catch(e){
+   tag=String(1000+(Math.abs((ONL.myId||'1234').split('').reduce((a,c)=>a*31+c.charCodeAt(0),7))%9000));
+  }
+  return 'Joueur-'+tag;
+ }
+
+ function getMyPlayerName(){
+  const raw=cleanName($('pname')?.value||'');
+  if(!raw||raw.toLowerCase()==='joueur'){
+   const def=getDefaultPlayerName();
+   if($('pname')&&(!$('pname').value||$('pname').value.trim().toLowerCase()==='joueur'))$('pname').value=def;
+   return def;
+  }
+  return raw;
+ }
+
  function ldOnlLb(){
-  const myName=cleanName($('pname')?.value)||'Joueur';
+  const myName=getMyPlayerName();
   const myMarbles=ldOnlVault().marbles||0;
   const myRare=getMyRareVal();
   const myRareCnt=getMyRareCount();
@@ -5438,7 +5462,7 @@ function setAmbMenu(){
 
  function recordOnlineResult(deltaMarbles,wonMatch){
   const list=ldOnlLb();
-  const myName=cleanName($('pname')?.value)||'Joueur';
+  const myName=getMyPlayerName();
   const myMarbles=ldOnlVault().marbles||0;
   const myRare=getMyRareVal();
   let me=list.find(x=>x.isMe);
@@ -5738,10 +5762,136 @@ function setAmbMenu(){
   }
   ensureChannel(ONL.roomCode);
   ensureDuelChannel();
+ function hasCustomOnlinePseudo(){
+  try{
+   const saved=cleanName(localStorage.getItem('bac_pname')||'');
+   const flag=localStorage.getItem('bac_pname_set')==='1';
+   return flag&&saved.length>=2&&saved.toLowerCase()!=='joueur'&&!/^joueur-\d{4}$/i.test(saved);
+  }catch(e){return false}
+ }
+
+ function isPseudoTaken(candidate){
+  const low=(cleanName(candidate)||'').toLowerCase();
+  if(!low)return false;
+  try{
+   const lb=ldOnlLb()||[];
+   if(lb.some(x=>!x.isMe&&x.uid!==ONL.myId&&(cleanName(x.name)||'').toLowerCase()===low))return true;
+  }catch(e){}
+  try{
+   if(Array.isArray(ONL.players)&&ONL.players.some(p=>p.id!==ONL.myId&&p.remote&&(cleanName(p.name)||'').toLowerCase()===low))return true;
+  }catch(e){}
+  return false;
+ }
+
+ function ensureMandatoryPseudoModal(){
+  let ov=$('onl-pseudo-ov');
+  if(ov)return ov;
+  ov=document.createElement('div');
+  ov.id='onl-pseudo-ov';
+  ov.className='ov h';
+  ov.style.cssText='z-index:85;background:rgba(10,5,2,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);align-items:center;justify-content:center;position:fixed;inset:0';
+  ov.innerHTML=`
+   <div class="card" style="max-width:340px;width:92%;text-align:center;gap:12px;border-color:rgba(255,211,107,.65);box-shadow:0 20px 60px rgba(0,0,0,.85)">
+    <div style="font-size:18px;font-weight:900;color:#ffd36b">👤 Choisissez votre pseudo</div>
+    <p style="margin:0;font-size:13px;color:rgba(255,244,224,.82);line-height:1.4">Un pseudo unique est obligatoire pour apparaître dans le classement et défier d'autres joueurs en ligne.</p>
+    <input id="onl-pseudo-inp" maxlength="16" placeholder="Ex : Kofi229, Amina…" autocomplete="nickname" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,211,107,.5);border-radius:10px;color:#fff6e5;font-weight:800;font-size:15px;padding:10px 12px;text-align:center;outline:none">
+    <div id="onl-pseudo-err" style="min-height:18px;font-size:12.5px;font-weight:700;color:#ff8f7a"></div>
+    <button id="onl-pseudo-ok" type="button" style="width:100%;padding:11px 14px;font-size:14px;font-weight:800">✓ Valider mon pseudo</button>
+   </div>`;
+  document.body.appendChild(ov);
+  const submit=()=>{
+   const inp=$('onl-pseudo-inp'),err=$('onl-pseudo-err');
+   const nm=cleanName(inp?.value||'');
+   if(nm.length<2){
+    if(err)err.textContent='Entrez un pseudo d\'au moins 2 caractères.';
+    if(inp)inp.focus();
+    return;
+   }
+   if(nm.toLowerCase()==='joueur'||/^joueur-\d{4}$/i.test(nm)){
+    if(err)err.textContent='Choisissez un pseudo personnel (pas « Joueur »).';
+    if(inp)inp.focus();
+    return;
+   }
+   if(isPseudoTaken(nm)){
+    if(err)err.textContent=`Le pseudo « ${nm} » est déjà utilisé. Choisissez-en un autre.`;
+    sfx('prison');
+    if(inp)inp.focus();
+    return;
+   }
+   if(err)err.textContent='';
+   if(applyOnlinePseudo(nm,true)){
+    ov.classList.add('h');
+   }
+  };
+  $('onl-pseudo-ok').onclick=submit;
+  $('onl-pseudo-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
+  return ov;
+ }
+
+ function openMandatoryPseudoModal(){
+  const ov=ensureMandatoryPseudoModal();
+  const inp=$('onl-pseudo-inp'),err=$('onl-pseudo-err');
+  if(err)err.textContent='';
+  if(inp){
+   const cur=cleanName($('pname')?.value||'');
+   inp.value=(cur&&cur.toLowerCase()!=='joueur'&&!/^joueur-\d{4}$/i.test(cur))?cur:'';
+   setTimeout(()=>inp.focus(),60);
+  }
+  ov.classList.remove('h');
+ }
+
+ function applyOnlinePseudo(val,notify){
+  const prev=getMyPlayerName();
+  const nm=cleanName(val||'');
+  if(nm.length<2){
+   if($('onl-prof-name'))$('onl-prof-name').value=prev;
+   if(notify)showOnlToast('⚠️ Le pseudo doit contenir au moins 2 caractères.',true);
+   return false;
+  }
+  if(isPseudoTaken(nm)){
+   if($('onl-prof-name'))$('onl-prof-name').value=prev;
+   if($('pname')&&cleanName($('pname').value||'').toLowerCase()===nm.toLowerCase())$('pname').value=prev;
+   sfx('prison');
+   showOnlToast(`❌ Le pseudo « ${nm} » existe déjà. Choisissez-en un autre.`,true);
+   return false;
+  }
+  if($('pname'))$('pname').value=nm;
+  if($('onl-prof-name')&&document.activeElement!==$('onl-prof-name'))$('onl-prof-name').value=nm;
+  try{
+   localStorage.setItem('bac_pname',nm);
+   if(nm.toLowerCase()!=='joueur'&&!/^joueur-\d{4}$/i.test(nm))localStorage.setItem('bac_pname_set','1');
+  }catch(e){}
+  if(ONL.players&&ONL.players.length){
+   const meP=ONL.players.find(p=>p.id===ONL.myId||!p.remote);
+   if(meP)meP.name=nm;
+  }
+  syncMyProfile();
+  renderRanking();
+  renderOnlineLobby();
+  if(notify)showOnlToast(`✅ Pseudo mis à jour : ${nm}`,false);
+  return true;
+ }
+ // Initialise un pseudo numéroté par défaut si vide ou "Joueur"
+ getMyPlayerName();
  if($('pname'))$('pname').addEventListener('input',()=>{
   if(ONL.syncTimer)clearTimeout(ONL.syncTimer);
-  ONL.syncTimer=setTimeout(()=>{syncMyProfile();renderOnlineLobby()},600);
+  ONL.syncTimer=setTimeout(()=>{
+   const nm=getMyPlayerName();
+   if($('onl-prof-name')&&document.activeElement!==$('onl-prof-name'))$('onl-prof-name').value=nm;
+   syncMyProfile();renderRanking();renderOnlineLobby();
+  },600);
  });
+ if($('onl-prof-name')){
+  $('onl-prof-name').addEventListener('keydown',(e)=>{
+   if(e.key==='Enter'){e.preventDefault();$('onl-prof-name').blur();applyOnlinePseudo($('onl-prof-name').value,true);}
+  });
+  $('onl-prof-name').addEventListener('change',()=>{
+   applyOnlinePseudo($('onl-prof-name').value,false);
+  });
+ }
+ if($('onl-prof-save')){
+  $('onl-prof-save').onclick=()=>applyOnlinePseudo($('onl-prof-name')?.value,true);
+ }
   if(ONL.bc&&!ONL.isHost&&ONL.netMode==='local'){
    try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName})}catch(e){}
   }
@@ -5749,6 +5899,7 @@ function setAmbMenu(){
   document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===ONL.tab));
   renderOnlineLobby();
   $('onl-ov').classList.remove('h');
+  if(!hasCustomOnlinePseudo())openMandatoryPseudoModal();
   sfx('ping');
  }
 
@@ -5808,7 +5959,7 @@ function setAmbMenu(){
  function syncMyProfile(){
   if(!ONL.duelWs||ONL.duelWs.readyState!==1)return;
   const vlt=ldOnlVault();
-  const myName=cleanName($('pname')?.value)||'Joueur';
+  const myName=getMyPlayerName();
   const me=(ldOnlLb().find(x=>x.isMe))||{};
   try{
    ONL.duelWs.send(JSON.stringify({
@@ -5842,7 +5993,7 @@ function setAmbMenu(){
      return;
     }
     if(msg.sender===ONL.myId)return;
-    const myName=(cleanName($('pname')?.value)||'Joueur').toLowerCase();
+    const myName=(getMyPlayerName()).toLowerCase();
     if(msg.type==='duel_invite'&&msg.toName&&msg.toName.toLowerCase()===myName){
      showDuelInvitePopup(msg);
     }else if(msg.type==='duel_cancel'&&onlReqBox.dataset.room===msg.room){
@@ -5869,7 +6020,7 @@ function setAmbMenu(){
  function sendDuelInvite(targetName){
   ensureDuelChannel();
   const code=genCode();
-  const myName=cleanName($('pname')?.value)||'Joueur';
+  const myName=getMyPlayerName();
   const stats=getMyOnlineStats();
   ONL.kind='tournoi';
   ONL.tab='lobby';
@@ -5929,7 +6080,7 @@ function setAmbMenu(){
   };
   updCd();
   ONL.duelTimer=setInterval(updCd,1000);
-  const myName=cleanName($('pname')?.value)||'Joueur';
+  const myName=getMyPlayerName();
   $('onl-duel-no').onclick=()=>{
    if(ONL.duelTimer){clearInterval(ONL.duelTimer);ONL.duelTimer=null}
    onlReqBox.style.display='none';onlReqBox.dataset.room='';
@@ -5983,8 +6134,8 @@ function setAmbMenu(){
  function renderOnlineLobby(){
   const vlt=ldOnlVault();
   const st=getMyOnlineStats();
-  const myNm=cleanName($('pname')?.value)||'Joueur';
-  if($('onl-prof-name'))$('onl-prof-name').textContent=myNm;
+  const myNm=getMyPlayerName();
+  if($('onl-prof-name')&&document.activeElement!==$('onl-prof-name'))$('onl-prof-name').value=myNm;
   if($('onl-prof-rank'))$('onl-prof-rank').textContent=`🏅 Rang #${st.rank} (${st.score} pts)`;
   if($('onl-prof-norm'))$('onl-prof-norm').textContent=`⚪ ${vlt.marbles||0} billes normales`;
   if($('onl-prof-rare'))$('onl-prof-rare').textContent=`💎 ${st.rareCount} billes rares (${st.rareVal} FCFA)`;
@@ -6246,7 +6397,7 @@ function setAmbMenu(){
    </div>
    <div class="onl-box" id="onl-profile-card" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:rgba(255,211,107,.08);border:1px solid rgba(255,211,107,.28);border-radius:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-     <span style="font-size:15px;font-weight:800;color:#fff6e5">👤 <span id="onl-prof-name">Joueur</span></span>
+     <span style="display:flex;align-items:center;gap:6px;font-size:15px;font-weight:800;color:#fff6e5">👤 <input id="onl-prof-name" maxlength="16" placeholder="Ton pseudo…" autocomplete="nickname" style="background:rgba(255,255,255,.10);border:1px solid rgba(255,211,107,.42);border-radius:8px;color:#fff6e5;font-weight:800;font-size:14px;padding:3px 8px;width:136px;outline:none"> <button id="onl-prof-save" type="button" class="sec" style="padding:3px 8px;font-size:11.5px;border-color:rgba(255,211,107,.45);color:#ffd36b">✓ OK</button></span>
      <span id="onl-prof-rank" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,211,107,.18);color:#ffd36b;border:1px solid rgba(255,211,107,.35)">🏅 Rang #—</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px">
