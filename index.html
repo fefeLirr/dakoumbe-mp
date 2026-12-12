@@ -5580,14 +5580,28 @@ function setAmbMenu(){
   hud();
  }
 
- function openOnlineRoom(kind){
+ async function openOnlineRoom(kind){
   ac();ambInit();
   ONL.kind=kind||ONL.kind||'match';
-  if(!ONL.roomCode){ONL.roomCode=genCode();ONL.isHost=true}
   const myName=cleanName($('pname').value)||'Joueur';
+  const wsBase=normalizeWsUrl(ONL.serverUrl);
+  if(wsBase&&!ONL.roomCode){
+   try{
+    const httpBase=wsBase.replace(/^wss:/,'https:').replace(/^ws:/,'http:');
+    const r=await fetch(`${httpBase}/match?uid=${encodeURIComponent(ONL.myId)}`);
+    if(r.ok){
+     const d=await r.json();
+     if(d&&d.room){
+      ONL.roomCode=d.room;
+      ONL.isHost=!!d.isHost;
+      ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
+     }
+    }
+   }catch(e){}
+  }
+  if(!ONL.roomCode){ONL.roomCode=genCode();ONL.isHost=true}
   if(!ONL.players.length){
    ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
-   addRivalPlayer();
   }else{
    const me=ONL.players.find(p=>p.id===ONL.myId)||ONL.players[0];
    if(me)me.name=myName;
@@ -5973,11 +5987,17 @@ function setAmbMenu(){
  document.querySelectorAll('#onl-stake-seg button').forEach(b=>{
   b.onclick=()=>{ONL.entryFee=+b.dataset.fee;broadcastRoomState();renderOnlineLobby();sfx('ping')};
  });
- $('onl-ws-save').onclick=()=>{
+ $('onl-ws-save').onclick=async ()=>{
   ONL.serverUrl=normalizeWsUrl($('onl-ws-url').value);
   try{localStorage.setItem(_WS_STORE_KEY,ONL.serverUrl)}catch(e){}
-  ensureChannel(ONL.roomCode||genCode());
-  renderOnlineLobby();sfx('ok');
+  if(ONL.serverUrl){
+   ONL.roomCode='';
+   await openOnlineRoom(ONL.kind);
+  }else{
+   ensureChannel(ONL.roomCode||genCode());
+   renderOnlineLobby();
+  }
+  sfx('ok');
  };
  $('onl-new-code').onclick=()=>{
   ONL.roomCode=genCode();ONL.isHost=true;
