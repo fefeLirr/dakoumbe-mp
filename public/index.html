@@ -726,7 +726,7 @@ const FR={x0:20,y0:43,x1:50,y1:73,cx:35,cy:58,w:30,h:30};
 const COLS=['#e5483b','#2f8fe0','#2dbd6e','#f2b01e'],NAMES=['Vous','Adèm','Kofi','Sènami'];
 const Z0_VOLEE=3.2,G_VOLEE=G*.45,TER_RND=1.62;
 const TECHS={
- volee:{label:'À la volée',spd:.8856,vz:0,damp:1,wobble:.0007,maxRange:1.05,err:1.5,hit:1.1,roll:1,verr:.035,tip:'Tir quasi rectiligne lancé depuis la paume : légère perte de puissance à l’impact au sol (plus marquée si elle retombe tôt), et impact en l’air moins précis avec perte d’énergie.'},
+ volee:{label:'À la volée',spd:1.1956,vz:0,damp:1,wobble:.0007,maxRange:1.05,err:1.5,hit:1.1,roll:1,verr:.035,tip:'Tir quasi rectiligne lancé depuis la paume : légère perte de puissance à l’impact au sol (plus marquée si elle retombe tôt), et impact en l’air moins précis avec perte d’énergie.'},
  bombe:{label:'Bombé',spd:.88,vz:0,damp:.06,wobble:0,maxRange:.72,err:2.28,hit:1.55,roll:1,verr:.068,tip:'Lobé : tombe d’en haut, gros choc et bille sur place, précision modérée.'},
  pichenette:{label:'Pichenette',spd:.68,vz:0,damp:.96,wobble:.00015,maxRange:.40,err:.22,hit:1.05,roll:1.32,verr:.010,tip:'Précis à courte distance avec une poussée modérée, sa vitesse s’épuise vite.'},
  roule:{label:'Roulé dosé',spd:1.05,vz:0,damp:.88,wobble:.00105,maxRange:.98,err:1.25,hit:1.02,roll:.42,verr:.030,tip:'Si trop fort, la bille décolle légèrement au début (imprécise à courte distance) puis se stabilise plus loin.'}
@@ -5653,37 +5653,20 @@ function setAmbMenu(){
  }
 
  function closeChannel(){
-  ONL._reconnCode=null;
-  if(ONL.reconnTimer){clearTimeout(ONL.reconnTimer);ONL.reconnTimer=null}
   if(ONL.pingTimer){clearInterval(ONL.pingTimer);ONL.pingTimer=null}
   if(ONL.bc){try{ONL.bc.close()}catch(e){}ONL.bc=null}
-  if(ONL.ws){const oldWs=ONL.ws;ONL.ws=null;try{oldWs.close()}catch(e){}}
+  if(ONL.ws){try{ONL.ws.close()}catch(e){}ONL.ws=null}
  }
 
- function ensureChannel(code,isRetry){
-  const prevTries=isRetry?(ONL._reconnTries||0):0;
+ function ensureChannel(code){
   closeChannel();
-  ONL._reconnCode=code;
-  ONL._reconnTries=prevTries;
   const wsBase=normalizeWsUrl(ONL.serverUrl);
-  const scheduleReconn=()=>{
-   if(ONL._reconnCode!==code)return;
-   if(ONL.reconnTimer){clearTimeout(ONL.reconnTimer);ONL.reconnTimer=null}
-   const delay=Math.min(5000,Math.round(1000*Math.pow(1.5,Math.min(ONL._reconnTries||0,5))));
-   ONL._reconnTries=(ONL._reconnTries||0)+1;
-   ONL.netMode='connecting';
-   renderOnlineLobby();
-   ONL.reconnTimer=setTimeout(()=>{
-    ONL.reconnTimer=null;
-    if(ONL._reconnCode===code)ensureChannel(code,true);
-   },delay);
-  };
   if(wsBase){
    ONL.netMode='connecting';
    const url=`${wsBase}?room=${encodeURIComponent(code)}&uid=${encodeURIComponent(ONL.myId)}`;
    const queue=[];
    let ws;
-   try{ws=new WebSocket(url)}catch(e){scheduleReconn();return}
+   try{ws=new WebSocket(url)}catch(e){ONL.netMode='error';renderOnlineLobby();return}
    ONL.ws=ws;
    ONL.bc={
     postMessage(data){
@@ -5694,8 +5677,6 @@ function setAmbMenu(){
     close(){try{ws.close()}catch(e){}}
    };
    ws.onopen=()=>{
-    if(ONL.ws!==ws)return;
-    ONL._reconnTries=0;
     ONL.netMode='cf';
     while(queue.length&&ws.readyState===1){try{ws.send(queue.shift())}catch(e){}}
     if(!ONL.isHost){
@@ -5713,17 +5694,12 @@ function setAmbMenu(){
     let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
     onlHandleMsg(msg);
    };
-   ws.onerror=()=>{try{ws.close()}catch(e){}};
+   ws.onerror=()=>{ONL.netMode='error';renderOnlineLobby()};
    ws.onclose=()=>{
     if(ONL.ws===ws){
-     ONL.ws=null;
      if(ONL.pingTimer){clearInterval(ONL.pingTimer);ONL.pingTimer=null}
-     if(ONL._reconnCode===code){
-      scheduleReconn();
-     }else{
-      if(ONL.netMode==='cf')ONL.netMode='error';
-      renderOnlineLobby();
-     }
+     if(ONL.netMode==='cf')ONL.netMode='error';
+     renderOnlineLobby();
     }
    };
    return;
@@ -6110,33 +6086,14 @@ function setAmbMenu(){
   }catch(e){}
  }
 
- function scheduleDuelReconnect(){
-  if(ONL.duelReconnTimer)return;
-  const delay=Math.min(5000,1500+(ONL._duelReconnTries||0)*1000);
-  ONL._duelReconnTries=(ONL._duelReconnTries||0)+1;
-  ONL.duelReconnTimer=setTimeout(()=>{
-   ONL.duelReconnTimer=null;
-   ensureDuelChannel();
-  },delay);
- }
-
  function ensureDuelChannel(){
   if(ONL.duelWs&&(ONL.duelWs.readyState===0||ONL.duelWs.readyState===1))return;
-  if(ONL.duelReconnTimer){clearTimeout(ONL.duelReconnTimer);ONL.duelReconnTimer=null}
   const wsBase=normalizeWsUrl(ONL.serverUrl);
   if(!wsBase)return;
   try{
    const ws=new WebSocket(`${wsBase}?room=__DUEL_LOBBY__&uid=${encodeURIComponent(ONL.myId)}`);
    ONL.duelWs=ws;
-   ws.onopen=()=>{
-    if(ONL.duelWs!==ws)return;
-    ONL._duelReconnTries=0;
-    syncMyProfile();
-    if(ONL.duelPingTimer){clearInterval(ONL.duelPingTimer);ONL.duelPingTimer=null}
-    ONL.duelPingTimer=setInterval(()=>{
-     if(ws.readyState===1)try{ws.send(JSON.stringify({type:'ping',sender:ONL.myId,t:performance.now()}))}catch(e){}
-    },15000);
-   };
+   ws.onopen=()=>{syncMyProfile()};
    ws.onmessage=(ev)=>{
     let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
     if(!msg)return;
@@ -6165,26 +6122,11 @@ function setAmbMenu(){
      sfx('ok');
     }
    };
-   ws.onerror=()=>{try{ws.close()}catch(e){}};
    ws.onclose=()=>{
-    if(ONL.duelWs===ws){
-     ONL.duelWs=null;
-     if(ONL.duelPingTimer){clearInterval(ONL.duelPingTimer);ONL.duelPingTimer=null}
-    }
-    scheduleDuelReconnect();
+    if(ONL.duelWs===ws)ONL.duelWs=null;
+    setTimeout(()=>{if(!ONL.duelWs)ensureDuelChannel()},5000);
    };
-  }catch(e){
-   scheduleDuelReconnect();
-  }
- }
- if(!window._onlNetListeners){
-  window._onlNetListeners=true;
-  const _tryAutoReconn=()=>{
-   if(!ONL.duelWs||ONL.duelWs.readyState>1){ONL._duelReconnTries=0;ensureDuelChannel()}
-   if(ONL._reconnCode&&(!ONL.ws||ONL.ws.readyState>1)){ONL._reconnTries=0;ensureChannel(ONL._reconnCode,true)}
-  };
-  window.addEventListener('online',_tryAutoReconn);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)_tryAutoReconn()});
+  }catch(e){}
  }
 
  function pickOnlineTerrain(){
