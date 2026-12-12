@@ -721,7 +721,7 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
  </div>
 </div>
 <script>
-const W=70,H=110,MX=10,MY=12,WT=W+2*MX,HT=H+2*MY,R=1.4,G=981,E=.92,MUS=.096,MUR=.056,VMAX=170,DT=1/300,AR=MUR*G,INERT=1.171875;let LY=14;
+const W=70,H=110,MX=10,MY=12,WT=W+2*MX,HT=H+2*MY,R=1.4,G=981,E=.92,MUS=.096,MUR=.056,VMAX=170,DT=1/300,AR=MUR*G,INERT=0.99609375;let LY=14;
 const FR={x0:20,y0:43,x1:50,y1:73,cx:35,cy:58,w:30,h:30};
 const COLS=['#e5483b','#2f8fe0','#2dbd6e','#f2b01e'],NAMES=['Vous','Adèm','Kofi','Sènami'];
 const Z0_VOLEE=3.2,G_VOLEE=G*.45,TER_RND=1.62;
@@ -1755,7 +1755,7 @@ function nextTurn(){
    if(!pl.out&&pl.pile<=0&&!pl.tir&&!B.some(b=>!b.shot&&b.o===pl.i)){pl.out=true;pl.elimR=true;}
   });
   const alive=P.filter(pl=>!pl.out);
-  if(alive.length===1){
+  if(P.length>1&&alive.length===1){
    const w=alive[0];
    B.filter(b=>!b.shot).forEach(b=>w.pile++);
    GID++;B=[];
@@ -1770,7 +1770,7 @@ function nextTurn(){
   if(!q.tir){if(q.pile>0){q.pile--;q.tir=true;note=' (bille de réserve)'}else{q.elimR=true;if(!B.some(b=>!b.shot&&b.o===q.i))q.out=true;say(`${q.name} n'a plus de réserve : éliminé de la manche`);continue}}
   p=q;break}
  const aliveAfter=P.filter(pl=>!pl.out);
- if(mode!=='order'&&aliveAfter.length===1){
+ if(P.length>1&&mode!=='order'&&aliveAfter.length===1){
   const w=aliveAfter[0];
   B.filter(b=>!b.shot).forEach(b=>w.pile++);
   GID++;B=[];
@@ -5870,7 +5870,7 @@ function setAmbMenu(){
     const me=(ldOnlLb().find(x=>x.isMe))||{};
     const endpoint=authMode==='register'?'/account/register':'/account/login';
     const payload=authMode==='register'
-     ?{name:nm,uid:ONL.myId,marbles:vlt.marbles||30,coins:vlt.coins||200,rareOwn:vlt.rareOwn||{},rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
+     ?{name:nm,uid:ONL.myId,marbles:vlt.marbles||30,coins:vlt.coins||200,rareOwn:getMyMergedRareOwn(),rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
      :{name:nm};
     const r=await fetch(httpBase+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json().catch(()=>({ok:false,error:'Réponse serveur invalide.'}));
@@ -5979,6 +5979,9 @@ function setAmbMenu(){
  if($('onl-prof-acct')){
   $('onl-prof-acct').onclick=()=>openMandatoryPseudoModal(true);
  }
+ if($('onl-prof-rare')){
+  $('onl-prof-rare').onclick=()=>openRareCollectionModal(getMyPlayerName(),getMyMergedRareOwn(),true,getMyRareCount());
+ }
   if(ONL.bc&&!ONL.isHost&&ONL.netMode==='local'){
    try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName})}catch(e){}
   }
@@ -6055,7 +6058,7 @@ function setAmbMenu(){
     name:myName,
     marbles:vlt.marbles||0,
     coins:vlt.coins||0,
-    rareOwn:vlt.rareOwn||{},
+    rareOwn:getMyMergedRareOwn(),
     rareCount:getMyRareCount(),
     rareVal:getMyRareVal(),
     w:me.w||0
@@ -6202,6 +6205,77 @@ function setAmbMenu(){
   };
  }
 
+ function getMyMergedRareOwn(){
+  const v=ldOnlVault();
+  const ecoOwn=(typeof ldEco==='function'&&ldEco()&&ldEco().own)||{};
+  const out={};
+  getRareCatalogue().forEach(m=>{
+   const q=Math.max((v.rareOwn&&v.rareOwn[m.id])||0,ecoOwn[m.id]?1:0);
+   if(q>0)out[m.id]=q;
+  });
+  return out;
+ }
+
+ function ensureRareModal(){
+  let ov=$('onl-rare-ov');
+  if(ov)return ov;
+  ov=document.createElement('div');
+  ov.id='onl-rare-ov';
+  ov.className='ov h';
+  ov.style.cssText='z-index:88;background:rgba(10,5,2,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:center;justify-content:center;position:fixed;inset:0';
+  ov.innerHTML=`
+   <div class="card" style="max-width:380px;width:92%;max-height:82vh;display:flex;flex-direction:column;gap:10px;border-color:rgba(124,208,255,.55);box-shadow:0 20px 60px rgba(0,0,0,.85)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+     <div id="onl-rare-title" style="font-size:16px;font-weight:900;color:#7cd0ff">💎 Billes rares</div>
+     <button id="onl-rare-close" type="button" class="sec" style="padding:4px 10px;font-size:12px">✕</button>
+    </div>
+    <div id="onl-rare-sub" style="font-size:12px;color:rgba(255,244,224,.78)"></div>
+    <div id="onl-rare-list" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-right:2px"></div>
+   </div>`;
+  document.body.appendChild(ov);
+  $('onl-rare-close').onclick=()=>ov.classList.add('h');
+  ov.onclick=(e)=>{if(e.target===ov)ov.classList.add('h')};
+  return ov;
+ }
+
+ function openRareCollectionModal(playerName,rareOwnMap,isMe,fallbackCount){
+  const ov=ensureRareModal();
+  const cat=getRareCatalogue();
+  const own=isMe?getMyMergedRareOwn():(rareOwnMap||{});
+  const ownedItems=cat.filter(m=>own[m.id]>0);
+  $('onl-rare-title').textContent=`💎 Billes rares · ${playerName}`;
+  const totalVal=ownedItems.reduce((s,m)=>s+(m.cost||0),0);
+  $('onl-rare-sub').textContent=ownedItems.length
+   ?`${ownedItems.length} / ${cat.length} billes rares possédées (${totalVal} FCFA)`
+   :(fallbackCount>0?`${fallbackCount} bille(s) rare(s) enregistrée(s) — détails disponibles après reconnexion du joueur.`
+    :'Aucune bille rare possédée pour le moment.');
+  const listEl=$('onl-rare-list');
+  if(!ownedItems.length){
+   listEl.innerHTML=`<div style="padding:18px 12px;text-align:center;font-size:13px;color:rgba(255,244,224,.65);background:rgba(255,255,255,.04);border-radius:10px;border:1px dashed rgba(124,208,255,.25)">${fallbackCount>0?'⏳ En attente de synchronisation des détails du coffre.':'Gagnez des tournois ou visitez la boutique pour débloquer des billes rares !'}</div>`;
+  }else{
+   listEl.innerHTML=ownedItems.map(m=>{
+    const qty=own[m.id]||1;
+    const bg=m.tricol
+     ?`linear-gradient(135deg,${m.tricol[0]} 0 33%,${m.tricol[1]} 33% 66%,${m.tricol[2]} 66% 100%)`
+     :`radial-gradient(circle at 32% 28%,#fff 0%,${m.v2||m.col} 22%,${m.col} 62%,${m.v1||m.col} 100%)`;
+    return `
+     <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(124,208,255,.22)">
+      <span style="width:30px;height:30px;border-radius:50%;flex:0 0 30px;background:${bg};box-shadow:inset -3px -4px 6px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.4)"></span>
+      <div style="flex:1;min-width:0">
+       <div style="font-size:13.5px;font-weight:800;color:#fff6e5;display:flex;align-items:center;gap:6px">
+        <span>${m.nm}</span>
+        ${qty>1?`<span style="font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(255,211,107,.2);color:#ffd36b">×${qty}</span>`:''}
+       </div>
+       <div style="font-size:11.5px;color:rgba(255,244,224,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.ds||''}</div>
+      </div>
+      <span style="font-size:11.5px;font-weight:800;color:#7cd0ff;white-space:nowrap">${m.cost||0} FCFA</span>
+     </div>`;
+   }).join('');
+  }
+  ov.classList.remove('h');
+  sfx('ping');
+ }
+
  function renderRanking(){
   const sorted=ldOnlLb().sort((a,b)=>calcRankScore(b)-calcRankScore(a));
   const medals=['🥇','🥈','🥉'];
@@ -6210,7 +6284,7 @@ function setAmbMenu(){
     <span><b>${medals[idx]||'#'+(idx+1)}</b> ${r.online?'<span title="En ligne" style="color:#4cd97b">●</span> ':''}${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''}</span>
     <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
      <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
-     <small style="color:#7cd0ff">💎 ${r.rareCount||0} (${r.rareVal||0})</small>
+     <button type="button" data-rare-idx="${idx}" title="Voir les billes rares possédées" style="background:rgba(124,208,255,.14);border:1px solid rgba(124,208,255,.35);border-radius:7px;padding:2px 6px;color:#7cd0ff;font-size:11.5px;font-weight:700;cursor:pointer">💎 ${r.rareCount||0} (${r.rareVal||0})</button>
      <b style="color:#8fe6a8">${calcRankScore(r)} pts</b>
      ${!r.isMe?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
     </span>
@@ -6218,9 +6292,16 @@ function setAmbMenu(){
   $('onl-lb-list').querySelectorAll('button[data-duel]').forEach(b=>{
    b.onclick=()=>sendDuelInvite(b.dataset.duel);
   });
+  $('onl-lb-list').querySelectorAll('button[data-rare-idx]').forEach(b=>{
+   b.onclick=()=>{
+    const r=sorted[+b.dataset.rareIdx];
+    if(r)openRareCollectionModal(r.name,r.rareOwn,!!r.isMe,r.rareCount||0);
+   };
+  });
  }
 
  function renderOnlineLobby(){
+  document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===ONL.tab));
   const vlt=ldOnlVault();
   const st=getMyOnlineStats();
   const myNm=getMyPlayerName();
@@ -6228,7 +6309,6 @@ function setAmbMenu(){
   if($('onl-prof-rank'))$('onl-prof-rank').textContent=`🏅 Rang #${st.rank} (${st.score} pts)`;
   if($('onl-prof-norm'))$('onl-prof-norm').textContent=`⚪ ${vlt.marbles||0} billes normales`;
   if($('onl-prof-rare'))$('onl-prof-rare').textContent=`💎 ${st.rareCount} billes rares (${st.rareVal} FCFA)`;
-  if($('onl-prof-coins'))$('onl-prof-coins').textContent=`🪙 ${vlt.coins||0} FCFA`;
   if($('onl-code'))$('onl-code').textContent=ONL.roomCode;
   if($('onl-ws-url')&&document.activeElement!==$('onl-ws-url'))$('onl-ws-url').value=ONL.serverUrl;
   const stEl=$('onl-net-st');
@@ -6491,8 +6571,7 @@ function setAmbMenu(){
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px">
      <span id="onl-prof-norm" style="padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6">⚪ 0 billes normales</span>
-     <span id="onl-prof-rare" style="padding:3px 8px;border-radius:8px;background:rgba(124,208,255,.14);color:#7cd0ff">💎 0 billes rares</span>
-     <span id="onl-prof-coins" style="padding:3px 8px;border-radius:8px;background:rgba(143,230,168,.12);color:#8fe6a8">🪙 0 FCFA</span>
+     <span id="onl-prof-rare" role="button" tabindex="0" title="Voir mes billes rares" style="padding:3px 8px;border-radius:8px;background:rgba(124,208,255,.16);color:#7cd0ff;border:1px solid rgba(124,208,255,.35);cursor:pointer">💎 0 billes rares</span>
     </div>
    </div>
    <div class="pills" id="onl-view-seg">
@@ -6640,7 +6719,12 @@ function setAmbMenu(){
  onlOv.onclick=e=>{if(e.target===$('onl-ov')){cancelPendingDuel();$('onl-ov').classList.add('h')}};
  ensureDuelChannel();
  document.querySelectorAll('#onl-view-seg button').forEach(b=>{
-  b.onclick=()=>{ONL.tab=b.dataset.v;renderOnlineLobby();sfx('ping')};
+  b.onclick=()=>{
+   ONL.tab=b.dataset.v;
+   document.querySelectorAll('#onl-view-seg button').forEach(x=>x.classList.toggle('on',x.dataset.v===ONL.tab));
+   renderOnlineLobby();
+   sfx('ping');
+  };
  });
 
  document.querySelectorAll('#onl-stake-seg button').forEach(b=>{
