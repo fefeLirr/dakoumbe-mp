@@ -5798,6 +5798,7 @@ function setAmbMenu(){
    sessionStorage.setItem('bac_uid',prof.uid);
    localStorage.setItem('bac_pname',prof.name);
    localStorage.setItem('bac_pname_set','1');
+   if(prof.pin)localStorage.setItem('bac_pin',String(prof.pin));
   }catch(e){}
   if($('pname'))$('pname').value=prof.name;
   if($('onl-prof-name'))$('onl-prof-name').value=prof.name;
@@ -5822,16 +5823,15 @@ function setAmbMenu(){
   ov.innerHTML=`
    <div class="card" style="max-width:350px;width:92%;text-align:center;gap:10px;border-color:rgba(255,211,107,.65);box-shadow:0 20px 60px rgba(0,0,0,.85)">
     <div style="display:flex;justify-content:space-between;align-items:center">
-     <div style="font-size:17px;font-weight:900;color:#ffd36b">🔑 Compte en ligne</div>
+     <div style="font-size:17px;font-weight:900;color:#ffd36b">👤 Compte en ligne</div>
      <button id="onl-pseudo-close" type="button" class="sec" style="padding:3px 9px;font-size:12px;display:none">✕</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
      <button id="onl-tab-reg" type="button" style="padding:7px 8px;font-size:12.5px;font-weight:800">✨ Nouveau joueur</button>
      <button id="onl-tab-log" type="button" class="sec" style="padding:7px 8px;font-size:12.5px;font-weight:800">🔄 J'ai un compte</button>
     </div>
-    <p id="onl-pseudo-desc" style="margin:0;font-size:12.5px;color:rgba(255,244,224,.82);line-height:1.4">Choisissez un pseudo unique et un code PIN à 4 chiffres pour retrouver votre compte sur n'importe quel appareil.</p>
+    <p id="onl-pseudo-desc" style="margin:0;font-size:12.5px;color:rgba(255,244,224,.82);line-height:1.4">Choisissez un pseudo unique pour apparaître dans le classement et sauvegarder votre progression.</p>
     <input id="onl-pseudo-inp" maxlength="16" placeholder="Ton pseudo (ex: Kofi229)" autocomplete="username" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,211,107,.5);border-radius:10px;color:#fff6e5;font-weight:800;font-size:15px;padding:10px 12px;text-align:center;outline:none">
-    <input id="onl-pin-inp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Code PIN (4 chiffres)" autocomplete="current-password" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,211,107,.4);border-radius:10px;color:#fff6e5;font-weight:800;font-size:16px;letter-spacing:6px;padding:10px 12px;text-align:center;outline:none">
     <div id="onl-pseudo-err" style="min-height:18px;font-size:12.5px;font-weight:700;color:#ff8f7a"></div>
     <button id="onl-pseudo-ok" type="button" style="width:100%;padding:11px 14px;font-size:14px;font-weight:800">✓ Créer mon compte</button>
    </div>`;
@@ -5842,9 +5842,9 @@ function setAmbMenu(){
    $('onl-tab-reg').classList.toggle('sec',m!=='register');
    $('onl-tab-log').classList.toggle('sec',m!=='login');
    $('onl-pseudo-desc').textContent=m==='register'
-    ?'Choisissez un pseudo unique et un code PIN à 4 chiffres pour retrouver votre compte sur n\'importe quel appareil.'
-    :'Entrez votre pseudo et votre code PIN à 4 chiffres pour restaurer vos billes, pièces et classement.';
-   $('onl-pseudo-ok').textContent=m==='register'?'✓ Créer mon compte':'🔓 Se connecter';
+    ?'Choisissez un pseudo unique pour apparaître dans le classement et sauvegarder votre progression.'
+    :'Entrez simplement votre pseudo pour retrouver vos billes, pièces et classement sur cet appareil.';
+   $('onl-pseudo-ok').textContent=m==='register'?'✓ Créer mon compte':'🔄 Récupérer mon compte';
    $('onl-pseudo-err').textContent='';
   };
   $('onl-tab-reg').onclick=()=>setMode('register');
@@ -5852,14 +5852,12 @@ function setAmbMenu(){
   $('onl-pseudo-close').onclick=()=>ov.classList.add('h');
 
   const submit=async()=>{
-   const inp=$('onl-pseudo-inp'),pinInp=$('onl-pin-inp'),err=$('onl-pseudo-err'),btn=$('onl-pseudo-ok');
+   const inp=$('onl-pseudo-inp'),err=$('onl-pseudo-err'),btn=$('onl-pseudo-ok');
    const nm=cleanName(inp?.value||'');
-   const pin=(pinInp?.value||'').trim();
    if(nm.length<2){err.textContent='Entrez un pseudo d\'au moins 2 caractères.';inp.focus();return;}
    if(authMode==='register'&&(nm.toLowerCase()==='joueur'||/^joueur-\d{4}$/i.test(nm))){
     err.textContent='Choisissez un pseudo personnel (pas « Joueur »).';inp.focus();return;
    }
-   if(!/^\d{4}$/.test(pin)){err.textContent='Le code PIN doit contenir exactement 4 chiffres.';pinInp.focus();return;}
    const httpBase=getOnlHttpBase();
    if(!httpBase){
     if(isPseudoTaken(nm)){err.textContent=`Le pseudo « ${nm} » est déjà utilisé.`;sfx('prison');return;}
@@ -5872,8 +5870,8 @@ function setAmbMenu(){
     const me=(ldOnlLb().find(x=>x.isMe))||{};
     const endpoint=authMode==='register'?'/account/register':'/account/login';
     const payload=authMode==='register'
-     ?{name:nm,pin,uid:ONL.myId,marbles:vlt.marbles||30,coins:vlt.coins||200,rareOwn:vlt.rareOwn||{},rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
-     :{name:nm,pin};
+     ?{name:nm,uid:ONL.myId,marbles:vlt.marbles||30,coins:vlt.coins||200,rareOwn:vlt.rareOwn||{},rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
+     :{name:nm};
     const r=await fetch(httpBase+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json().catch(()=>({ok:false,error:'Réponse serveur invalide.'}));
     if(!r.ok||!d.ok){
@@ -5891,16 +5889,14 @@ function setAmbMenu(){
    btn.disabled=false;
   };
   $('onl-pseudo-ok').onclick=submit;
-  $('onl-pseudo-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('onl-pin-inp').focus()}});
-  $('onl-pin-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
+  $('onl-pseudo-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
   return ov;
  }
 
  function openMandatoryPseudoModal(allowClose){
   const ov=ensureMandatoryPseudoModal();
-  const inp=$('onl-pseudo-inp'),pinInp=$('onl-pin-inp'),err=$('onl-pseudo-err'),cls=$('onl-pseudo-close');
+  const inp=$('onl-pseudo-inp'),err=$('onl-pseudo-err'),cls=$('onl-pseudo-close');
   if(err)err.textContent='';
-  if(pinInp)pinInp.value='';
   if(cls)cls.style.display=allowClose?'inline-block':'none';
   if(inp){
    const cur=cleanName($('pname')?.value||'');
