@@ -5490,8 +5490,10 @@ function setAmbMenu(){
  const _savedWs=(()=>{try{return localStorage.getItem(_WS_STORE_KEY)||''}catch(e){return ''}})();
  const _myUid=(()=>{
   try{
-   let u=sessionStorage.getItem('bac_uid');
-   if(!u){u='p_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);sessionStorage.setItem('bac_uid',u)}
+   let u=localStorage.getItem('bac_uid')||sessionStorage.getItem('bac_uid');
+   if(!u){u='p_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
+   localStorage.setItem('bac_uid',u);
+   sessionStorage.setItem('bac_uid',u);
    return u;
   }catch(e){return 'p_'+Math.random().toString(36).slice(2,9)}
  })();
@@ -5762,6 +5764,11 @@ function setAmbMenu(){
   }
   ensureChannel(ONL.roomCode);
   ensureDuelChannel();
+ function getOnlHttpBase(){
+  const wsBase=normalizeWsUrl(ONL.serverUrl);
+  return wsBase?wsBase.replace(/^wss:/,'https:').replace(/^ws:/,'http:'):'';
+ }
+
  function hasCustomOnlinePseudo(){
   try{
    const saved=cleanName(localStorage.getItem('bac_pname')||'');
@@ -5783,6 +5790,28 @@ function setAmbMenu(){
   return false;
  }
 
+ function restoreOnlineProfile(prof){
+  if(!prof||!prof.uid)return;
+  ONL.myId=prof.uid;
+  try{
+   localStorage.setItem('bac_uid',prof.uid);
+   sessionStorage.setItem('bac_uid',prof.uid);
+   localStorage.setItem('bac_pname',prof.name);
+   localStorage.setItem('bac_pname_set','1');
+  }catch(e){}
+  if($('pname'))$('pname').value=prof.name;
+  if($('onl-prof-name'))$('onl-prof-name').value=prof.name;
+  const vlt=ldOnlVault();
+  if(typeof prof.marbles==='number')vlt.marbles=prof.marbles;
+  if(typeof prof.coins==='number')vlt.coins=prof.coins;
+  if(prof.rareOwn&&typeof prof.rareOwn==='object')vlt.rareOwn=prof.rareOwn;
+  svOnlVault(vlt);
+  if(ONL.duelWs){try{ONL.duelWs.close()}catch(e){} ONL.duelWs=null;}
+  ensureDuelChannel();
+  renderRanking();
+  renderOnlineLobby();
+ }
+
  function ensureMandatoryPseudoModal(){
   let ov=$('onl-pseudo-ov');
   if(ov)return ov;
@@ -5791,47 +5820,88 @@ function setAmbMenu(){
   ov.className='ov h';
   ov.style.cssText='z-index:85;background:rgba(10,5,2,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);align-items:center;justify-content:center;position:fixed;inset:0';
   ov.innerHTML=`
-   <div class="card" style="max-width:340px;width:92%;text-align:center;gap:12px;border-color:rgba(255,211,107,.65);box-shadow:0 20px 60px rgba(0,0,0,.85)">
-    <div style="font-size:18px;font-weight:900;color:#ffd36b">👤 Choisissez votre pseudo</div>
-    <p style="margin:0;font-size:13px;color:rgba(255,244,224,.82);line-height:1.4">Un pseudo unique est obligatoire pour apparaître dans le classement et défier d'autres joueurs en ligne.</p>
-    <input id="onl-pseudo-inp" maxlength="16" placeholder="Ex : Kofi229, Amina…" autocomplete="nickname" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,211,107,.5);border-radius:10px;color:#fff6e5;font-weight:800;font-size:15px;padding:10px 12px;text-align:center;outline:none">
+   <div class="card" style="max-width:350px;width:92%;text-align:center;gap:10px;border-color:rgba(255,211,107,.65);box-shadow:0 20px 60px rgba(0,0,0,.85)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+     <div style="font-size:17px;font-weight:900;color:#ffd36b">🔑 Compte en ligne</div>
+     <button id="onl-pseudo-close" type="button" class="sec" style="padding:3px 9px;font-size:12px;display:none">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+     <button id="onl-tab-reg" type="button" style="padding:7px 8px;font-size:12.5px;font-weight:800">✨ Nouveau joueur</button>
+     <button id="onl-tab-log" type="button" class="sec" style="padding:7px 8px;font-size:12.5px;font-weight:800">🔄 J'ai un compte</button>
+    </div>
+    <p id="onl-pseudo-desc" style="margin:0;font-size:12.5px;color:rgba(255,244,224,.82);line-height:1.4">Choisissez un pseudo unique et un code PIN à 4 chiffres pour retrouver votre compte sur n'importe quel appareil.</p>
+    <input id="onl-pseudo-inp" maxlength="16" placeholder="Ton pseudo (ex: Kofi229)" autocomplete="username" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,211,107,.5);border-radius:10px;color:#fff6e5;font-weight:800;font-size:15px;padding:10px 12px;text-align:center;outline:none">
+    <input id="onl-pin-inp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Code PIN (4 chiffres)" autocomplete="current-password" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,211,107,.4);border-radius:10px;color:#fff6e5;font-weight:800;font-size:16px;letter-spacing:6px;padding:10px 12px;text-align:center;outline:none">
     <div id="onl-pseudo-err" style="min-height:18px;font-size:12.5px;font-weight:700;color:#ff8f7a"></div>
-    <button id="onl-pseudo-ok" type="button" style="width:100%;padding:11px 14px;font-size:14px;font-weight:800">✓ Valider mon pseudo</button>
+    <button id="onl-pseudo-ok" type="button" style="width:100%;padding:11px 14px;font-size:14px;font-weight:800">✓ Créer mon compte</button>
    </div>`;
   document.body.appendChild(ov);
-  const submit=()=>{
-   const inp=$('onl-pseudo-inp'),err=$('onl-pseudo-err');
+  let authMode='register';
+  const setMode=(m)=>{
+   authMode=m;
+   $('onl-tab-reg').classList.toggle('sec',m!=='register');
+   $('onl-tab-log').classList.toggle('sec',m!=='login');
+   $('onl-pseudo-desc').textContent=m==='register'
+    ?'Choisissez un pseudo unique et un code PIN à 4 chiffres pour retrouver votre compte sur n\'importe quel appareil.'
+    :'Entrez votre pseudo et votre code PIN à 4 chiffres pour restaurer vos billes, pièces et classement.';
+   $('onl-pseudo-ok').textContent=m==='register'?'✓ Créer mon compte':'🔓 Se connecter';
+   $('onl-pseudo-err').textContent='';
+  };
+  $('onl-tab-reg').onclick=()=>setMode('register');
+  $('onl-tab-log').onclick=()=>setMode('login');
+  $('onl-pseudo-close').onclick=()=>ov.classList.add('h');
+
+  const submit=async()=>{
+   const inp=$('onl-pseudo-inp'),pinInp=$('onl-pin-inp'),err=$('onl-pseudo-err'),btn=$('onl-pseudo-ok');
    const nm=cleanName(inp?.value||'');
-   if(nm.length<2){
-    if(err)err.textContent='Entrez un pseudo d\'au moins 2 caractères.';
-    if(inp)inp.focus();
+   const pin=(pinInp?.value||'').trim();
+   if(nm.length<2){err.textContent='Entrez un pseudo d\'au moins 2 caractères.';inp.focus();return;}
+   if(authMode==='register'&&(nm.toLowerCase()==='joueur'||/^joueur-\d{4}$/i.test(nm))){
+    err.textContent='Choisissez un pseudo personnel (pas « Joueur »).';inp.focus();return;
+   }
+   if(!/^\d{4}$/.test(pin)){err.textContent='Le code PIN doit contenir exactement 4 chiffres.';pinInp.focus();return;}
+   const httpBase=getOnlHttpBase();
+   if(!httpBase){
+    if(isPseudoTaken(nm)){err.textContent=`Le pseudo « ${nm} » est déjà utilisé.`;sfx('prison');return;}
+    if(await applyOnlinePseudo(nm,true))ov.classList.add('h');
     return;
    }
-   if(nm.toLowerCase()==='joueur'||/^joueur-\d{4}$/i.test(nm)){
-    if(err)err.textContent='Choisissez un pseudo personnel (pas « Joueur »).';
-    if(inp)inp.focus();
-    return;
-   }
-   if(isPseudoTaken(nm)){
-    if(err)err.textContent=`Le pseudo « ${nm} » est déjà utilisé. Choisissez-en un autre.`;
-    sfx('prison');
-    if(inp)inp.focus();
-    return;
-   }
-   if(err)err.textContent='';
-   if(applyOnlinePseudo(nm,true)){
+   btn.disabled=true;err.textContent='Connexion au serveur…';
+   try{
+    const vlt=ldOnlVault();
+    const me=(ldOnlLb().find(x=>x.isMe))||{};
+    const endpoint=authMode==='register'?'/account/register':'/account/login';
+    const payload=authMode==='register'
+     ?{name:nm,pin,uid:ONL.myId,marbles:vlt.marbles||30,coins:vlt.coins||200,rareOwn:vlt.rareOwn||{},rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
+     :{name:nm,pin};
+    const r=await fetch(httpBase+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json().catch(()=>({ok:false,error:'Réponse serveur invalide.'}));
+    if(!r.ok||!d.ok){
+     err.textContent=d.error||'Erreur de connexion.';
+     sfx('prison');
+     btn.disabled=false;
+     return;
+    }
+    restoreOnlineProfile(d.profile);
     ov.classList.add('h');
+    showOnlToast(authMode==='register'?`✅ Compte créé : ${d.profile.name}`:`🔓 Bon retour, ${d.profile.name} !`,false);
+   }catch(e){
+    err.textContent='Impossible de joindre le serveur. Vérifiez votre connexion.';
    }
+   btn.disabled=false;
   };
   $('onl-pseudo-ok').onclick=submit;
-  $('onl-pseudo-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
+  $('onl-pseudo-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('onl-pin-inp').focus()}});
+  $('onl-pin-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
   return ov;
  }
 
- function openMandatoryPseudoModal(){
+ function openMandatoryPseudoModal(allowClose){
   const ov=ensureMandatoryPseudoModal();
-  const inp=$('onl-pseudo-inp'),err=$('onl-pseudo-err');
+  const inp=$('onl-pseudo-inp'),pinInp=$('onl-pin-inp'),err=$('onl-pseudo-err'),cls=$('onl-pseudo-close');
   if(err)err.textContent='';
+  if(pinInp)pinInp.value='';
+  if(cls)cls.style.display=allowClose?'inline-block':'none';
   if(inp){
    const cur=cleanName($('pname')?.value||'');
    inp.value=(cur&&cur.toLowerCase()!=='joueur'&&!/^joueur-\d{4}$/i.test(cur))?cur:'';
@@ -5840,12 +5910,17 @@ function setAmbMenu(){
   ov.classList.remove('h');
  }
 
- function applyOnlinePseudo(val,notify){
+ async function applyOnlinePseudo(val,notify){
   const prev=getMyPlayerName();
   const nm=cleanName(val||'');
   if(nm.length<2){
    if($('onl-prof-name'))$('onl-prof-name').value=prev;
    if(notify)showOnlToast('⚠️ Le pseudo doit contenir au moins 2 caractères.',true);
+   return false;
+  }
+  if(nm.toLowerCase()==='joueur'||/^joueur-\d{4}$/i.test(nm)){
+   if($('onl-prof-name'))$('onl-prof-name').value=prev;
+   if(notify)showOnlToast('⚠️ Choisissez un pseudo personnel.',true);
    return false;
   }
   if(isPseudoTaken(nm)){
@@ -5855,11 +5930,24 @@ function setAmbMenu(){
    showOnlToast(`❌ Le pseudo « ${nm} » existe déjà. Choisissez-en un autre.`,true);
    return false;
   }
+  const httpBase=getOnlHttpBase();
+  if(httpBase&&hasCustomOnlinePseudo()){
+   try{
+    const r=await fetch(httpBase+'/account/rename',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:ONL.myId,newName:nm})});
+    const d=await r.json().catch(()=>({ok:false}));
+    if(!r.ok||!d.ok){
+     if($('onl-prof-name'))$('onl-prof-name').value=prev;
+     sfx('prison');
+     showOnlToast('❌ '+(d.error||'Ce pseudo est déjà pris.'),true);
+     return false;
+    }
+   }catch(e){}
+  }
   if($('pname'))$('pname').value=nm;
   if($('onl-prof-name')&&document.activeElement!==$('onl-prof-name'))$('onl-prof-name').value=nm;
   try{
    localStorage.setItem('bac_pname',nm);
-   if(nm.toLowerCase()!=='joueur'&&!/^joueur-\d{4}$/i.test(nm))localStorage.setItem('bac_pname_set','1');
+   localStorage.setItem('bac_pname_set','1');
   }catch(e){}
   if(ONL.players&&ONL.players.length){
    const meP=ONL.players.find(p=>p.id===ONL.myId||!p.remote);
@@ -5891,6 +5979,9 @@ function setAmbMenu(){
  }
  if($('onl-prof-save')){
   $('onl-prof-save').onclick=()=>applyOnlinePseudo($('onl-prof-name')?.value,true);
+ }
+ if($('onl-prof-acct')){
+  $('onl-prof-acct').onclick=()=>openMandatoryPseudoModal(true);
  }
   if(ONL.bc&&!ONL.isHost&&ONL.netMode==='local'){
    try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName})}catch(e){}
@@ -5967,6 +6058,8 @@ function setAmbMenu(){
     sender:ONL.myId,
     name:myName,
     marbles:vlt.marbles||0,
+    coins:vlt.coins||0,
+    rareOwn:vlt.rareOwn||{},
     rareCount:getMyRareCount(),
     rareVal:getMyRareVal(),
     w:me.w||0
@@ -6397,7 +6490,7 @@ function setAmbMenu(){
    </div>
    <div class="onl-box" id="onl-profile-card" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:rgba(255,211,107,.08);border:1px solid rgba(255,211,107,.28);border-radius:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-     <span style="display:flex;align-items:center;gap:6px;font-size:15px;font-weight:800;color:#fff6e5">👤 <input id="onl-prof-name" maxlength="16" placeholder="Ton pseudo…" autocomplete="nickname" style="background:rgba(255,255,255,.10);border:1px solid rgba(255,211,107,.42);border-radius:8px;color:#fff6e5;font-weight:800;font-size:14px;padding:3px 8px;width:136px;outline:none"> <button id="onl-prof-save" type="button" class="sec" style="padding:3px 8px;font-size:11.5px;border-color:rgba(255,211,107,.45);color:#ffd36b">✓ OK</button></span>
+     <span style="display:flex;align-items:center;gap:6px;font-size:15px;font-weight:800;color:#fff6e5">👤 <input id="onl-prof-name" maxlength="16" placeholder="Ton pseudo…" autocomplete="nickname" style="background:rgba(255,255,255,.10);border:1px solid rgba(255,211,107,.42);border-radius:8px;color:#fff6e5;font-weight:800;font-size:14px;padding:3px 8px;width:136px;outline:none"> <button id="onl-prof-save" type="button" class="sec" style="padding:3px 8px;font-size:11.5px;border-color:rgba(255,211,107,.45);color:#ffd36b">✓ OK</button> <button id="onl-prof-acct" type="button" class="sec" style="padding:3px 8px;font-size:11.5px;border-color:rgba(255,211,107,.35);color:#fff2d6" title="Changer ou restaurer mon compte">🔑</button></span>
      <span id="onl-prof-rank" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,211,107,.18);color:#ffd36b;border:1px solid rgba(255,211,107,.35)">🏅 Rang #—</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px">
