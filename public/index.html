@@ -982,6 +982,7 @@ function tourScore(){if(roundNo<1)return false;const a=P[0],b=P[1];let w;
  TR.lw=w;cfg.lay=TLAY[TR.rd];makeTerrain();resize();
  koTxt=`<b>${P[w].name}</b> gagne le round ${roundNo}.`;
  
+ if(a.pile<=0||b.pile<=0){if(checkZeroMarbleEnd(false))return true;}
  if(a.pile<cfg.mise+1||b.pile<cfg.mise+1)P.forEach(p=>{p.pile=cfg.start;p.out=false;p.tir=true});tbar();return false}
 const annE=document.createElement('div');annE.id='round-ann';annE.style.cssText='position:fixed;left:10px;right:10px;top:15%;max-width:420px;margin:0 auto;background:rgba(28,16,7,.94);border:1.5px solid rgba(255,211,107,.58);border-radius:14px;padding:10px 14px;font-size:13.5px;line-height:1.45;color:#fff6e2;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.55);z-index:9;pointer-events:none;opacity:0;transition:opacity .25s ease';document.body.appendChild(annE);
 let annT=0;function annShow(h,ms){annE.innerHTML=h;annE.style.opacity=1;clearTimeout(annT);annT=setTimeout(()=>annE.style.opacity=0,ms)}
@@ -1752,10 +1753,7 @@ function newRound(){
    if(cfg.fmt==='subite'&&a.length>1&&a[0].pile>a[1].pile)return over(a[0]);
    if(0){if(fin)return over(a[0]);if(a.length>2){const lo=a[a.length-1];lo.out=true;koTxt=`<b>${lo.name}</b> est éliminé du tournoi.<br>`;if(lo.i===0)koMsg='<b>Vous êtes éliminé du tournoi.</b>'}}}
   fin=false}
- if(P.length>0&&P.every(p=>p.pile<=0)){
-  P.forEach(p=>{p.pile=cfg.start;p.out=false});
-  return over(null,`<b>Match nul !</b> Tous les joueurs ont fini à 0 bille : chacun récupère ses <b>${cfg.start}</b> billes de départ.`,true);
- }
+ if(checkZeroMarbleEnd(false))return;
  const lost=P.filter(p=>!p.out&&p.pile<cfg.mise+(p.tir?0:1));
  lost.forEach(p=>p.out=true);
  const act=P.filter(p=>!p.out);
@@ -1765,6 +1763,7 @@ function newRound(){
  if(cfg.fmt!=='tournoi'&&AMB.stage<0){if(roundNo>1){if(AMB.auto){const i=TODORD.indexOf(AMB.tod);if(i>=0&&i<TODORD.length-1)AMB.tod=TODORD[i+1]}AMB.nonce++}decorRebuild()}
 HZ=cfg.fmt==='tournoi'&&TR?Math.min(1,THZ[TR.rd]+(roundNo-1)*.05):Math.min(1,(roundNo-1)/6);setSlope();OB=[];PU=[];B=[];order=act.slice();oi=0;shooter=null;
  order.forEach(p=>{p.r0=p.pile;if(!p.tir){p.pile--;p.tir=true}p.pile-=cfg.mise;p.elimR=false;p.last=null;p._fromLine=false});
+ if(checkZeroMarbleEnd(true))return;
  mode='order';phase='pause';setTech('roule');hud();
  const el=lost.length?`<b>${lost.map(p=>p.name).join(', ')}</b> ${lost.length>1?'sont éliminés':'est éliminé'} : plus assez de billes pour la mise.<br>`:'',
   f1=roundNo===1?`Départ : <b>${cfg.start}</b> billes chacun · mise <b>${cfg.mise}</b> par manche · relief du terrain <b>${RELN}</b>.<br>${venLabel()}<br>${todLab()}${AMB.auto?' · la lumière évolue au fil des manches':''}<br>`:'';
@@ -1806,19 +1805,48 @@ function deposit(){
  const T=order.length*cfg.mise,own=[];order.forEach(p=>{for(let i=0;i<cfg.mise;i++)own.push(p.i)});
  own.sort(()=>Math.random()-.5);B=layout(T).map((q,i)=>mk(q[0],q[1],own[i],false));layPebbles();
 }
-function nextTurn(){
- if(mode!=='order'){
-  P.forEach(pl=>{
-   if(!pl.out&&pl.pile<=0&&!pl.tir&&!B.some(b=>!b.shot&&b.o===pl.i)){pl.out=true;pl.elimR=true;}
-  });
-  const alive=P.filter(pl=>!pl.out);
-  if(P.length>1&&alive.length===1){
-   const w=alive[0];
-   B.filter(b=>!b.shot).forEach(b=>w.pile++);
-   GID++;B=[];
-   return over(w,w.i===0?'<b>Victoire !</b> Votre adversaire n\'a plus de billes.':`<b>${w.name} remporte la partie !</b> Les autres joueurs n\'ont plus de billes.`);
+function checkZeroMarbleEnd(inRound){
+ if(mode==='lab'||(typeof CH!=='undefined'&&CH&&!CH.ended))return false;
+ if(!P||!P.length)return false;
+ const newlyOut=[];
+ P.forEach(pl=>{
+  if(pl.pile<=0){
+   pl.pile=0;
+   if(!pl.out){pl.out=true;pl.elimR=true;newlyOut.push(pl);}
   }
+ });
+ const alive=P.filter(pl=>!pl.out&&pl.pile>0);
+ if(P.length>0&&alive.length===0){
+  GID++;B=[];
+  P.forEach(p=>{p.pile=cfg.start;p.out=false});
+  over(null,`<b>Match nul !</b> Tous les joueurs ont atteint 0 bille : chacun récupère ses <b>${cfg.start}</b> billes de départ.`,true);
+  return true;
  }
+ if(P.length>1&&alive.length===1){
+  const w=alive[0];
+  if(inRound)B.filter(b=>!b.shot).forEach(b=>w.pile++);
+  GID++;B=[];
+  if(P[0].out){
+   over(w,`<b>Vous avez atteint 0 bille</b> : vous perdez la partie. <b>${w.name}</b> remporte la victoire !`);
+  }else{
+   const loserTxt=P.length===2?`${P[1].name} a atteint 0 bille`:`Les autres joueurs ont atteint 0 bille`;
+   over(w,`<b>Victoire !</b> ${loserTxt} : vous remportez la partie !`);
+  }
+  return true;
+ }
+ if(P[0]&&P[0].out&&P[0].pile<=0){
+  GID++;B=[];
+  over(null,'<b>Vous avez atteint 0 bille</b> : vous perdez la partie.');
+  return true;
+ }
+ if(newlyOut.length&&inRound){
+  const names=newlyOut.map(p=>p.name).join(', ');
+  say(`<b>${names}</b> ${newlyOut.length>1?'ont atteint 0 bille et perdent':'a atteint 0 bille et perd'} la partie !`);
+ }
+ return false;
+}
+function nextTurn(){
+ if(checkZeroMarbleEnd(true))return;
  if(cfg.fmt!=='tournoi'&&mode!=='order'&&P[0]&&!P[0].out&&P[0].elimR){P[0].out=true;GID++;B=[];return over(null,'<b>Vous n\'avez plus de billes</b> : la partie s\'arrête.')}
  if(cfg.prog&&PG.lim&&shotCnt>=PG.lim){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Limite de tirs atteinte : billes rendues.')}
  if(!B.some(b=>!b.shot))return endRound('Cadre vidé !');
@@ -1826,24 +1854,18 @@ function nextTurn(){
  for(let k=0;k<order.length;k++){qi=(qi+1)%order.length;const q=order[qi];if(q.elimR||q.out)continue;
   if(!q.tir){if(q.pile>0){q.pile--;q.tir=true;q._fromLine=true;note=' (bille de réserve · depuis la ligne)'}else{q.elimR=true;if(!B.some(b=>!b.shot&&b.o===q.i))q.out=true;say(`${q.name} n'a plus de réserve : éliminé de la manche`);continue}}
   p=q;break}
- const aliveAfter=P.filter(pl=>!pl.out);
- if(P.length>1&&mode!=='order'&&aliveAfter.length===1){
-  const w=aliveAfter[0];
-  B.filter(b=>!b.shot).forEach(b=>w.pile++);
-  GID++;B=[];
-  return over(w,w.i===0?'<b>Victoire !</b> Votre adversaire n\'a plus de billes.':`<b>${w.name} remporte la partie !</b> Les autres joueurs n\'ont plus de billes.`);
- }
+ if(checkZeroMarbleEnd(true))return;
  if(!p){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Plus personne ne peut jouer : billes rendues.')}
  shotCnt++;p.ch=0;cur=p;const l=p.last;const fromLine=!!p._fromLine;p._fromLine=false;
  shooter=fromLine?mk(35,LY,p.i,true):mk(l?l.x:25+Math.random()*20,l?l.y:100,p.i,true);B.push(shooter);
  canPlace=fromLine?false:!l;phase='ready';
  const sug=suggestTech();setTech(sug);hud();if(!p.ai)sfx('ping');
- say(p.ai?`Tour de ${p.name} (${TECHS[sug].label}${note})${canPlace?'':' · position imposée'}…`:`<b>À vous</b>${note} · <em>${TECHS[sug].label} suggéré</em> : visez et tirez depuis votre position`);
+ say(p.ai?(()=>{const pr=aiProfileOf(p);return `Tour de ${p.name} <span style="opacity:.85">${pr.ico} ${pr.nom}</span> (${TECHS[sug].label}${note})${canPlace?'':' · position imposée'}…`})():`<b>À vous</b>${note} · <em>${TECHS[sug].label} suggéré</em> : visez et tirez depuis votre position`);
  if(!p.ai&&cfg.prog&&PG.chr)chrStart(PG.chr,p);
  if(p.ai)aiAct();
 }
 let GID=0;function endTurn(){shooter=null;phase='pause';const gid=GID;setTimeout(()=>{if(gid===GID)nextTurn()},cfg.fmt==='tournoi'?180:240)}
-function endRound(t){phase='pause';hud();{const p0=P[0];if(GS&&!p0.out&&p0.r0!=null){const n=p0.pile-p0.r0;GS.rounds++;if(n>0){GS.rw++;GS.gain+=n}else if(n<0)GS.lost-=n}}
+function endRound(t){phase='pause';hud();if(checkZeroMarbleEnd(false))return;{const p0=P[0];if(GS&&!p0.out&&p0.r0!=null){const n=p0.pile-p0.r0;GS.rounds++;if(n>0){GS.rw++;GS.gain+=n}else if(n<0)GS.lost-=n}}
 
  const bil=P.filter(p=>!p.out&&p.r0!=null).map(p=>{const n=p.pile-p.r0;return `${p.name} <b style="color:${n>=0?'#7be08f':'#ff8f7a'}">${n>=0?'+':'−'}${Math.abs(n)}</b> (${p.pile})`}).join(' · ');
  say(t+`<br>${cfg.fmt==='tournoi'?'Bilan du round':'Bilan manche'} ${roundNo} (mise comprise) : ${bil}${cfg.fmt==='tournoi'?'':'<br>Nouvelle manche…'}`);{const gid=GID;setTimeout(()=>{if(gid===GID)newRound()},cfg.fmt==='tournoi'?(/SANS-DAM|Sans-dam/.test(t)?1500:950):/SANS-DAM/.test(t)?2400:1400)}}
@@ -1851,7 +1873,7 @@ function over(w,why,isDraw){
  const lose=!isDraw&&P[0].out;if(lose)w=P.filter(p=>!p.out).sort((a,b)=>b.pile-a.pile)[0]||w;
  sfx(isDraw?'ok':lose?'prison':w&&w.i===0?'sansdam':'prison');phase='menu';hud();const R_=GS&&!GS.saved?(GS.saved=1,saveGame(lose,w)):null;
  const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>{const n=p.pile-cfg.start;return `${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''} (départ ${cfg.start}, ${n>=0?'+':'−'}${Math.abs(n)})${p.out?' · éliminé':''}`}).join('<br>');
- $('res').innerHTML=(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
+ $('res').innerHTML=(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`${why?why+'<br>':''}<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
  $('menu').classList.remove('h');$('menu').querySelector('h1').textContent=isDraw?'Match nul !':lose?'Partie perdue':w&&w.i===0?'Victoire, '+P[0].name+' !':(w?w.name:'Adèm')+' gagne';B=[];refreshBest()}
 function evaluate(){
  if(!cur||!shooter)return;
@@ -1870,30 +1892,85 @@ function evaluate(){
   say(`${st==='line'?'<b>Remplat</b>':'<b>Sortie franche</b>'} (<em>${tName}</em>) : ${cur.name} gagne ${outs.length} bille${outs.length>1?'s':''} et rejoue`);
   cur.last={x:sh.x,y:sh.y};tension();canPlace=false;phase='ready';hud();if(!cur.ai&&cfg.prog&&PG.chr)chrStart(PG.chr,cur);if(cur.ai)aiAct();else say(`<b>${cur.i===0?'Rejouez':'Rejoue'}</b> depuis où votre bille s'est arrêtée (+${outs.length})`);return;
  }
- if(st==='in'){if(GS&&cur.i===0)GS.prison++;ftext(sh.x,sh.y,'Prisonnière','#ffb3a0');sfx('prison');sh.shot=false;sh.tech='volee';cur.tir=false;cur.last=null;cur._fromLine=true;{const pn=cfg.prog?Math.min(PG.pri,cur.pile):0;if(pn){cur.pile-=pn;ftext(sh.x,sh.y-3,'−'+pn,'#ff8f7a')}}say(`<b>Bille prisonnière</b> : ${cur.name} passe son tour, sa bille devient une cible`);hud();return endTurn()}
+ if(st==='in'){if(GS&&cur.i===0)GS.prison++;ftext(sh.x,sh.y,'Prisonnière','#ffb3a0');sfx('prison');sh.shot=false;sh.tech='volee';cur.tir=false;cur.last=null;cur._fromLine=true;{const pn=cfg.prog?Math.min(PG.pri,cur.pile):0;if(pn){cur.pile-=pn;ftext(sh.x,sh.y-3,'−'+pn,'#ff8f7a')}}say(`<b>Bille prisonnière</b> : ${cur.name} passe son tour, sa bille devient une cible`);hud();if(checkZeroMarbleEnd(true))return;return endTurn()}
  if(GS&&cur.i===0)GS.miss++;ftext(sh.x,sh.y,st==='line'?'Toto':'Raté','#e8d8be');sfx(st==='line'?'toto':'miss');cur.last={x:sh.x,y:sh.y};B=B.filter(b=>b!==sh);say(`${st==='line'?'<b>Toto</b> – ':''}Coup raté (<em>${tName}</em>) pour ${cur.name}`);hud();endTurn();
 }
 
 /* ---------- IA ---------- */
-function aiAct(){const gid=GID;setTimeout(()=>{if(gid!==GID||phase!=='ready'||!cur||!cur.ai||!shooter)return;mode==='order'?aiThrow():aiShoot()},240)}
-/* IA : précision +20 % (bruit de visée et de vitesse x0,8). En Coupe du Cadre l'IA se renforce encore de 5 % par round (max 30 %). */
-function aiK(){const r=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi')?Math.min(.3,.05*Math.max(0,roundNo-1)):(cfg.prog&&CAR?Math.min(.27,.03*(CAR.lvl-1)):0);return .8/(1+r)*(cfg.diff>=1?.8:1)*((typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi'&&TAIK[TR.rd])||1)}
+/* 5 profils de jeu distincts pour l'IA */
+const AI_PROFILES={
+ impulsif:{
+  id:'impulsif',nom:'Impulsif',ico:'⚡',
+  desc:'Tire vite et fort, privilégie l\'attaque directe.',
+  delay:140,kMul:1.08,posProbMul:.30,badThreshAdd:10,minGainMul:1.45,
+  bombeMul:1.85,voleeBias:.18,pichenetteMax:16,powerMul:1.07,
+  edgeWeight:1.0,distWeight:.11,spinMul:.75,followBias:.22
+ },
+ tactique:{
+  id:'tactique',nom:'Tactique',ico:'🧠',
+  desc:'Prépare ses angles et se replace souvent pour dominer le cadre.',
+  delay:300,kMul:.95,posProbMul:1.35,badThreshAdd:-4.5,minGainMul:.70,
+  bombeMul:.75,voleeBias:-.10,pichenetteMax:21,powerMul:.98,
+  edgeWeight:.95,distWeight:.16,spinMul:1.25,followBias:-.12
+ },
+ meticuleux:{
+  id:'meticuleux',nom:'Méticuleux',ico:'🎯',
+  desc:'Prend son temps, très précis, privilégie les coups sûrs et dosés.',
+  delay:380,kMul:.84,posProbMul:1.10,badThreshAdd:-2.0,minGainMul:.90,
+  bombeMul:.35,voleeBias:-.15,pichenetteMax:23,powerMul:.96,
+  edgeWeight:1.10,distWeight:.18,spinMul:1.15,followBias:-.18
+ },
+ audacieux:{
+  id:'audacieux',nom:'Audacieux',ico:'💥',
+  desc:'Tente les coups spectaculaires, bombes et rafles profondes.',
+  delay:210,kMul:1.02,posProbMul:.55,badThreshAdd:6.5,minGainMul:1.25,
+  bombeMul:2.60,voleeBias:.28,pichenetteMax:14,powerMul:1.05,
+  edgeWeight:.82,distWeight:.12,spinMul:1.10,followBias:.28
+ },
+ opportuniste:{
+  id:'opportuniste',nom:'Opportuniste',ico:'🦊',
+  desc:'Chasse les sorties faciles près du bord et enchaîne les séries.',
+  delay:230,kMul:.92,posProbMul:1.05,badThreshAdd:-1.0,minGainMul:.85,
+  bombeMul:.95,voleeBias:0,pichenetteMax:22,powerMul:1.0,
+  edgeWeight:1.35,distWeight:.14,spinMul:1.05,followBias:-.05
+ }
+};
+const AI_PROFILE_KEYS=Object.keys(AI_PROFILES);
+function aiProfileOf(pl){
+ if(!pl||!pl.ai)return AI_PROFILES.opportuniste;
+ if(pl.aiProfile&&AI_PROFILES[pl.aiProfile])return AI_PROFILES[pl.aiProfile];
+ const used=new Set((P||[]).filter(x=>x!==pl&&x.ai&&x.aiProfile).map(x=>x.aiProfile));
+ const pool=AI_PROFILE_KEYS.filter(k=>!used.has(k));
+ const pick=(pool.length?pool:AI_PROFILE_KEYS)[Math.floor(Math.random()*(pool.length||AI_PROFILE_KEYS.length))];
+ pl.aiProfile=pick;
+ return AI_PROFILES[pick];
+}
+function aiAct(){
+ const gid=GID,prof=aiProfileOf(cur);
+ setTimeout(()=>{if(gid!==GID||phase!=='ready'||!cur||!cur.ai||!shooter)return;mode==='order'?aiThrow():aiShoot()},prof.delay||240);
+}
+/* IA : niveau augmenté de +15 % (facteur de bruit x0,85) + profil de jeu. En Coupe du Cadre l'IA se renforce encore de 5 % par round (max 30 %). */
+function aiK(pl){
+ const prof=aiProfileOf(pl||cur);
+ const r=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi')?Math.min(.3,.05*Math.max(0,roundNo-1)):(cfg.prog&&CAR?Math.min(.27,.03*(CAR.lvl-1)):0);
+ return .8*.85*(prof.kMul||1)/(1+r)*(cfg.diff>=1?.8:1)*((typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi'&&TAIK[TR.rd])||1);
+}
 /* l’IA corrige la dérive du vent sur les tirs aériens et le roulé */
 function aiAng(best,chosen,v){
  if(!WX.pw)return Math.atan2(best.uy,best.ux);
  if(chosen==='volee'||chosen==='bombe'){
-  const tf=chosen==='bombe'?BT:Math.min(.3,best.d/Math.max(80,v||100)),k=(cfg.diff>=1?.84:.7)*.5*tf*tf;
+  const tf=chosen==='bombe'?BT:Math.min(.3,best.d/Math.max(80,v||100)),k=(cfg.diff>=1?.92:.78)*.5*tf*tf;
   return Math.atan2(best.t.y-WX.ay*k-best.p[1],best.t.x-WX.ax*k-best.p[0]);
  }
  if(chosen==='roule'&&cfg.diff>=1){
-  const tf=Math.min(.75,best.d/Math.max(45,v||70)),k=(cfg.diff>=2?.78:.50)*.5*tf*tf;
+  const tf=Math.min(.75,best.d/Math.max(45,v||70)),k=(cfg.diff>=2?.86:.58)*.5*tf*tf;
   return Math.atan2(best.t.y-WX.gy*2.4*k-best.p[1],best.t.x-WX.gx*2.4*k-best.p[0]);
  }
  return Math.atan2(best.uy,best.ux);
 }
 function aiChooseHit(best,chosen,v){
  if(cfg.diff<1||chosen==='bombe'||chosen==='volee')return{x:0,y:0,eff:0};
- const expert=cfg.diff>=2;
+ const expert=cfg.diff>=2,prof=aiProfileOf(cur);
  let hy=0,hx=0;
  if(best.de<=7){
   // Cible proche du bord : rétro pour freiner la bille tireuse et garder le contrôle
@@ -1905,13 +1982,14 @@ function aiChooseHit(best,chosen,v){
   // Zone intermédiaire : léger rétro maîtrisé
   hy=expert?-.41:-.26;
  }
+ hy=Math.max(-1,Math.min(1,(hy+(prof.followBias||0))*(prof.spinMul||1)));
  // Effet latéral léger en Normal/Expert si un vent latéral ou un angle de dégagement est favorable
  if(WX.pw&&chosen!=='pichenette'){
   const cross=best.ux*WX.ay-best.uy*WX.ax;
-  hx=Math.max(-.42,Math.min(.42,-cross*(expert?.014:.008)));
+  hx=Math.max(-.42,Math.min(.42,-cross*(expert?.014:.008)*(prof.spinMul||1)));
  }else if(expert){
   const toCx=FR.cx-best.t.x,toCy=FR.cy-best.t.y,side=best.ux*toCy-best.uy*toCx;
-  hx=Math.max(-.32,Math.min(.32,(side>=0?-.22:.22)));
+  hx=Math.max(-.32,Math.min(.32,(side>=0?-.22:.22)*(prof.spinMul||1)));
  }
  const t=TECHS[chosen]||TECHS.volee,maxV=VMAX*t.spd||1,pRatio=Math.max(0,Math.min(1,(v||0)/maxV));
  const powerScale=0.30+0.80*Math.pow(pRatio,0.85);
@@ -1933,7 +2011,8 @@ function aiThrow(){
 }
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
 /* Évalue le meilleur tir direct possible depuis une position [px,py] */
-function aiEvalSpot(px,py,targets){
+function aiEvalSpot(px,py,targets,prof){
+ prof=prof||aiProfileOf(cur);
  let best=null;
  for(const t of targets){
   const dx=t.x-px,dy=t.y-py,d=Math.hypot(dx,dy);
@@ -1942,7 +2021,7 @@ function aiEvalSpot(px,py,targets){
   let bad=0;
   for(const o of B)if(o!==t&&o!==shooter&&segDist(o.x,o.y,px,py,t.x,t.y)<2*R+.25){bad=1e3;break;}
   const de=(()=>{let k=0;while(k<60&&sd(t.x+ux*k,t.y+uy*k)<0)k+=.5;return k})();
-  const sc=de+.15*d+bad;
+  const sc=de*(prof.edgeWeight||1)+(prof.distWeight||.15)*d+bad;
   if(!best||sc<best.sc)best={sc,d,ux,uy,de,t,bad};
  }
  return best;
@@ -1950,22 +2029,22 @@ function aiEvalSpot(px,py,targets){
 
 /* Réflexion tactique : pousser sa bille vers un meilleur spot pour la prochaine séance */
 function aiFindPositioning(curBest,T0){
- const diff=cfg.diff||0;
- // Probabilité de réfléchir au placement tactique selon le niveau (Facile -> Normal -> Expert)
- const thinkProb=[.24,.77,.98][diff]||.24;
+ const diff=cfg.diff||0,prof=aiProfileOf(cur);
+ // Probabilité de réfléchir au placement tactique selon le niveau et le profil
+ const thinkProb=Math.min(.99,([.28,.82,.99][diff]||.28)*(prof.posProbMul||1));
  if(Math.random()>thinkProb)return null;
 
  // Seuil à partir duquel le tir direct est jugé trop risqué / peu rentable
- const badThreshold=[34,19.5,14.0][diff]||23;
- const minGain=[12,6.8,4.2][diff]||8.5;
+ const badThreshold=Math.max(9,([32,18.5,13.5][diff]||22)+(prof.badThreshAdd||0));
+ const minGain=Math.max(2.5,([11,6.2,3.8][diff]||8)*(prof.minGainMul||1));
  const isBlocked=curBest.bad>0;
  const isPoorShot=isBlocked||curBest.sc>badThreshold||(diff>=2&&curBest.de>11.0&&curBest.d>21);
  if(!isPoorShot)return null;
 
  // Finesse de recherche selon le niveau (nombre d'angles et distances autour du cadre)
- const nAng=[12,30,48][diff]||12;
+ const nAng=[14,32,48][diff]||14;
  const margins=diff>=2?[4.2,7.2,11.0]:(diff===1?[5.0,8.8]:[6.5]);
- const maxPush=[36,62,86][diff]||45;
+ const maxPush=[38,64,88][diff]||45;
 
  let bestSpot=null;
  for(let k=0;k<nAng;k++){
@@ -1990,12 +2069,12 @@ function aiFindPositioning(curBest,T0){
    if(pathBlocked)continue;
 
    // Évaluer la qualité du prochain tir depuis ce futur spot
-   const fut=aiEvalSpot(sx,sy,T0);
+   const fut=aiEvalSpot(sx,sy,T0,prof);
    if(!fut||fut.bad>0)continue;
 
-   // En Expert, valoriser aussi un deuxième angle de tir disponible (plan B) et une distance idéale
+   // En Expert ou profil Tactique, valoriser aussi un deuxième angle de tir disponible (plan B) et une distance idéale
    let bonus=0;
-   if(diff>=2){
+   if(diff>=2||prof.id==='tactique'){
     if(fut.d>=7&&fut.d<=24)bonus-=1.8;
     let clearCount=0;
     for(const t of T0){
@@ -2019,7 +2098,8 @@ function aiFindPositioning(curBest,T0){
 }
 
 function aiShoot(){
- const T0=B.filter(b=>!b.shot),pos=[],T=T0.length&&Math.random()<[.6,.35,.18][cfg.diff]*aiK()?[T0[Math.floor(Math.random()*T0.length)]]:T0;
+ const prof=aiProfileOf(cur);
+ const T0=B.filter(b=>!b.shot),pos=[],T=T0.length&&Math.random()<[.52,.30,.15][cfg.diff]*aiK()?[T0[Math.floor(Math.random()*T0.length)]]:T0;
  if(canPlace&&!cur.last){for(let k=0;k<48;k++)for(const m of[6.5,10]){const a=k/48*6.2832,c=Math.cos(a),s=Math.sin(a),t=(()=>{let k=1;while(k<90&&sd(FR.cx+c*k,FR.cy+s*k)<m)k+=.5;return k})(),x=FR.cx+c*t,y=FR.cy+s*t;
   if(x>R+1&&x<W-R-1&&y>R+1&&y<H-R-1)pos.push([x,y,m])}}else pos.push([shooter.x,shooter.y,0]);
  let best=null;
@@ -2027,7 +2107,7 @@ function aiShoot(){
   const dx=t.x-p[0],dy=t.y-p[1],d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d;
   let bad=0;for(const o of B)if(o!==t&&o!==shooter&&segDist(o.x,o.y,p[0],p[1],t.x,t.y)<2*R+.2)bad=1e3;
   const de=(()=>{let k=0;while(k<60&&sd(t.x+ux*k,t.y+uy*k)<0)k+=.5;return k})();
-  const sc=de+.15*d+bad+(p[2]>8?2:0);
+  const sc=de*(prof.edgeWeight||1)+(prof.distWeight||.15)*d+bad+(p[2]>8?2:0);
   if(!best||sc<best.sc)best={sc,p,d,ux,uy,de,t,bad};
  }
  if(!best)return endTurn();
@@ -2065,19 +2145,20 @@ function aiShoot(){
 
  if(canPlace&&!cur.last){shooter.x=best.p[0];shooter.y=best.p[1]}
  let chosen='volee';
- if(best.d<20)chosen='pichenette';
- if(best.d<60&&best.d>8&&sd(best.t.x-best.ux*2*R,best.t.y-best.uy*2*R)<-2&&Math.random()<[.02,.06,.12][cfg.diff]*1.2){chosen='bombe'}
- else if(best.de>14){chosen='volee'}
+ if(best.d<(prof.pichenetteMax||20))chosen='pichenette';
+ else if((prof.id==='tactique'||prof.id==='meticuleux')&&best.d<38&&best.de<=11&&best.bad===0&&Math.random()<.55)chosen='roule';
+ if(best.d<60&&best.d>8&&sd(best.t.x-best.ux*2*R,best.t.y-best.uy*2*R)<-2&&Math.random()<[.02,.06,.12][cfg.diff]*1.2*(prof.bombeMul||1)){chosen='bombe'}
+ else if(best.de>14||((prof.voleeBias||0)>0&&best.d>22&&Math.random()<prof.voleeBias)){chosen='volee'}
  setTech(chosen);
  const K=aiK(),sa=[4.4,2.4,1.2][cfg.diff]*K*Math.PI/180,sv=[.16,.10,.06][cfg.diff]*K;
  const ARt=AR*(TER.fr*WX.fr),vt=Math.sqrt(Math.max(0,2*ARt*(best.de+1.5))),vh=vt/.96;
- let v0=Math.sqrt(Math.max(0,vh*vh+2*ARt*best.d*.8))*(1+gs()*sv);
+ let v0=Math.sqrt(Math.max(0,vh*vh+2*ARt*best.d*.8))*(prof.powerMul||1)*(1+gs()*sv);
  if(!techOK(chosen))chosen=TALL.find(techOK)||chosen;
  if((chosen==='roule'||chosen==='volee')&&cfg.diff>=1){
   const headW=WX.pw?Math.max(0,-(best.ux*WX.ax+best.uy*WX.ay)):0;
   v0*=1+(chosen==='volee'?0.11:0.07)+headW*(chosen==='volee'?0.013:0.008);
  }
- const aiElev=chosen==='volee'?(cfg.diff>=1?Math.round(Math.max(2,Math.min(10,2+best.d*.16-(best.de>12?2:0)))):4):0;
+ const aiElev=chosen==='volee'?(cfg.diff>=1?Math.round(Math.max(2,Math.min(10,2+best.d*.16-(best.de>12?2:0)+(prof.id==='audacieux'?1.5:0)))):4):0;
  if(chosen==='volee'&&cfg.diff>=1){v0/=Math.max(.76,voleeElevPowerMul(aiElev))}
  const finalV=chosen==='bombe'?Math.min(VMAX,(best.d-.5)/BT*(1+gs()*sv)):Math.max(25,Math.min(v0,VMAX*TECHS[chosen].spd));
  const aiH=aiChooseHit(best,chosen,finalV);
