@@ -1713,7 +1713,7 @@ function newRound(){
  roundNo++;try{musRound()}catch(e){}if(cfg.prog)applyProg();if(WX.set)wxRoll();clearTrails();
  if(cfg.fmt!=='tournoi'&&AMB.stage<0){if(roundNo>1){if(AMB.auto){const i=TODORD.indexOf(AMB.tod);if(i>=0&&i<TODORD.length-1)AMB.tod=TODORD[i+1]}AMB.nonce++}decorRebuild()}
 HZ=cfg.fmt==='tournoi'&&TR?Math.min(1,THZ[TR.rd]+(roundNo-1)*.05):Math.min(1,(roundNo-1)/6);setSlope();OB=[];PU=[];B=[];order=act.slice();oi=0;shooter=null;
- order.forEach(p=>{p.r0=p.pile;if(!p.tir){p.pile--;p.tir=true}p.pile-=cfg.mise;p.elimR=false;p.last=null});
+ order.forEach(p=>{p.r0=p.pile;if(!p.tir){p.pile--;p.tir=true}p.pile-=cfg.mise;p.elimR=false;p.last=null;p._fromLine=false});
  mode='order';phase='pause';setTech('roule');hud();
  const el=lost.length?`<b>${lost.map(p=>p.name).join(', ')}</b> ${lost.length>1?'sont éliminés':'est éliminé'} : plus assez de billes pour la mise.<br>`:'',
   f1=roundNo===1?`Départ : <b>${cfg.start}</b> billes chacun · mise <b>${cfg.mise}</b> par manche · relief du terrain <b>${RELN}</b>.<br>${venLabel()}<br>${todLab()}${AMB.auto?' · la lumière évolue au fil des manches':''}<br>`:'';
@@ -1773,7 +1773,7 @@ function nextTurn(){
  if(!B.some(b=>!b.shot))return endRound('Cadre vidé !');
  let p=null,note='';
  for(let k=0;k<order.length;k++){qi=(qi+1)%order.length;const q=order[qi];if(q.elimR||q.out)continue;
-  if(!q.tir){if(q.pile>0){q.pile--;q.tir=true;note=' (bille de réserve)'}else{q.elimR=true;if(!B.some(b=>!b.shot&&b.o===q.i))q.out=true;say(`${q.name} n'a plus de réserve : éliminé de la manche`);continue}}
+  if(!q.tir){if(q.pile>0){q.pile--;q.tir=true;q._fromLine=true;note=' (bille de réserve · depuis la ligne)'}else{q.elimR=true;if(!B.some(b=>!b.shot&&b.o===q.i))q.out=true;say(`${q.name} n'a plus de réserve : éliminé de la manche`);continue}}
   p=q;break}
  const aliveAfter=P.filter(pl=>!pl.out);
  if(P.length>1&&mode!=='order'&&aliveAfter.length===1){
@@ -1783,8 +1783,9 @@ function nextTurn(){
   return over(w,w.i===0?'<b>Victoire !</b> Votre adversaire n\'a plus de billes.':`<b>${w.name} remporte la partie !</b> Les autres joueurs n\'ont plus de billes.`);
  }
  if(!p){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Plus personne ne peut jouer : billes rendues.')}
- shotCnt++;p.ch=0;cur=p;const l=p.last;shooter=mk(l?l.x:25+Math.random()*20,l?l.y:100,p.i,true);B.push(shooter);
- canPlace=!l;phase='ready';
+ shotCnt++;p.ch=0;cur=p;const l=p.last;const fromLine=!!p._fromLine;p._fromLine=false;
+ shooter=fromLine?mk(35,LY,p.i,true):mk(l?l.x:25+Math.random()*20,l?l.y:100,p.i,true);B.push(shooter);
+ canPlace=fromLine?false:!l;phase='ready';
  const sug=suggestTech();setTech(sug);hud();if(!p.ai)sfx('ping');
  say(p.ai?`Tour de ${p.name} (${TECHS[sug].label}${note})${canPlace?'':' · position imposée'}…`:`<b>À vous</b>${note} · <em>${TECHS[sug].label} suggéré</em> : visez et tirez depuis votre position`);
  if(!p.ai&&cfg.prog&&PG.chr)chrStart(PG.chr,p);
@@ -1818,7 +1819,7 @@ function evaluate(){
   say(`${st==='line'?'<b>Remplat</b>':'<b>Sortie franche</b>'} (<em>${tName}</em>) : ${cur.name} gagne ${outs.length} bille${outs.length>1?'s':''} et rejoue`);
   cur.last={x:sh.x,y:sh.y};tension();canPlace=false;phase='ready';hud();if(!cur.ai&&cfg.prog&&PG.chr)chrStart(PG.chr,cur);if(cur.ai)aiAct();else say(`<b>${cur.i===0?'Rejouez':'Rejoue'}</b> depuis où votre bille s'est arrêtée (+${outs.length})`);return;
  }
- if(st==='in'){if(GS&&cur.i===0)GS.prison++;ftext(sh.x,sh.y,'Prisonnière','#ffb3a0');sfx('prison');sh.shot=false;sh.tech='volee';cur.tir=false;cur.last=null;{const pn=cfg.prog?Math.min(PG.pri,cur.pile):0;if(pn){cur.pile-=pn;ftext(sh.x,sh.y-3,'−'+pn,'#ff8f7a')}}say(`<b>Bille prisonnière</b> : ${cur.name} passe son tour, sa bille devient une cible`);hud();return endTurn()}
+ if(st==='in'){if(GS&&cur.i===0)GS.prison++;ftext(sh.x,sh.y,'Prisonnière','#ffb3a0');sfx('prison');sh.shot=false;sh.tech='volee';cur.tir=false;cur.last=null;cur._fromLine=true;{const pn=cfg.prog?Math.min(PG.pri,cur.pile):0;if(pn){cur.pile-=pn;ftext(sh.x,sh.y-3,'−'+pn,'#ff8f7a')}}say(`<b>Bille prisonnière</b> : ${cur.name} passe son tour, sa bille devient une cible`);hud();return endTurn()}
  if(GS&&cur.i===0)GS.miss++;ftext(sh.x,sh.y,st==='line'?'Toto':'Raté','#e8d8be');sfx(st==='line'?'toto':'miss');cur.last={x:sh.x,y:sh.y};B=B.filter(b=>b!==sh);say(`${st==='line'?'<b>Toto</b> – ':''}Coup raté (<em>${tName}</em>) pour ${cur.name}`);hud();endTurn();
 }
 
