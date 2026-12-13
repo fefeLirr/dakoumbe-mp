@@ -6090,10 +6090,25 @@ function setAmbMenu(){
   if(ONL.duelWs&&(ONL.duelWs.readyState===0||ONL.duelWs.readyState===1))return;
   const wsBase=normalizeWsUrl(ONL.serverUrl);
   if(!wsBase)return;
+  if(!ONL._duelVisBound){
+   ONL._duelVisBound=true;
+   document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){
+     if(!ONL.duelWs||ONL.duelWs.readyState!==1)ensureDuelChannel();
+     else syncMyProfile();
+    }
+   });
+  }
   try{
    const ws=new WebSocket(`${wsBase}?room=__DUEL_LOBBY__&uid=${encodeURIComponent(ONL.myId)}`);
    ONL.duelWs=ws;
-   ws.onopen=()=>{syncMyProfile()};
+   let pingIv=null;
+   ws.onopen=()=>{
+    syncMyProfile();
+    pingIv=setInterval(()=>{
+     if(ws.readyState===1){try{ws.send(JSON.stringify({type:'ping',t:Date.now()}))}catch(e){}}
+    },25000);
+   };
    ws.onmessage=(ev)=>{
     let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
     if(!msg)return;
@@ -6105,8 +6120,10 @@ function setAmbMenu(){
      return;
     }
     if(msg.sender===ONL.myId)return;
-    const myName=(getMyPlayerName()).toLowerCase();
-    if(msg.type==='duel_invite'&&msg.toName&&msg.toName.toLowerCase()===myName){
+    const myName=(getMyPlayerName()).trim().toLowerCase();
+    const isForMe=(msg.toUid&&msg.toUid===ONL.myId)||(msg.toName&&String(msg.toName).trim().toLowerCase()===myName);
+    if(msg.type==='duel_invite'&&isForMe){
+     if(onlReqBox.dataset.room===msg.room&&onlReqBox.style.display==='flex')return;
      showDuelInvitePopup(msg);
     }else if(msg.type==='duel_cancel'&&onlReqBox.dataset.room===msg.room){
      if(ONL.duelTimer){clearInterval(ONL.duelTimer);ONL.duelTimer=null}
@@ -6123,8 +6140,9 @@ function setAmbMenu(){
     }
    };
    ws.onclose=()=>{
+    if(pingIv){clearInterval(pingIv);pingIv=null}
     if(ONL.duelWs===ws)ONL.duelWs=null;
-    setTimeout(()=>{if(!ONL.duelWs)ensureDuelChannel()},5000);
+    setTimeout(()=>{if(!ONL.duelWs)ensureDuelChannel()},3000);
    };
   }catch(e){}
  }
@@ -6146,7 +6164,7 @@ function setAmbMenu(){
   if(r<0.98)return [0,0,1];
   return [1,0];
  }
- function openDuelConfigModal(targetName){
+ function openDuelConfigModal(targetName,targetUid){
   let ov=$('onl-duel-cfg-ov');
   if(!ov){
    ov=document.createElement('div');
@@ -6231,11 +6249,11 @@ function setAmbMenu(){
     lay:$('odc-lay').value||'ligne'
    };
    ov.classList.add('h');
-   sendDuelInvite(targetName,duelCfg);
+   sendDuelInvite(targetName,duelCfg,targetUid);
   };
  }
 
- function sendDuelInvite(targetName,duelCfg){
+ function sendDuelInvite(targetName,duelCfg,targetUid){
   ensureDuelChannel();
   const code=genCode();
   const myName=getMyPlayerName();
@@ -6249,7 +6267,7 @@ function setAmbMenu(){
   ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
   ensureChannel(code);
   const payload=JSON.stringify({
-   type:'duel_invite',sender:ONL.myId,fromName:myName,toName:targetName,room:code,
+   type:'duel_invite',sender:ONL.myId,fromName:myName,toName:targetName,toUid:targetUid||'',room:code,
    stats,duelCfg:ONL.duelCfg,expiresAt:Date.now()+60000
   });
   if(ONL.duelWs&&ONL.duelWs.readyState===1){
@@ -6414,11 +6432,11 @@ function setAmbMenu(){
      <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
      <button type="button" data-rare-idx="${idx}" title="Voir les billes rares possédées" style="background:rgba(124,208,255,.14);border:1px solid rgba(124,208,255,.35);border-radius:7px;padding:2px 6px;color:#7cd0ff;font-size:11.5px;font-weight:700;cursor:pointer">💎 ${r.rareCount||0} (${r.rareVal||0})</button>
      <b style="color:#8fe6a8">${calcRankScore(r)} pts</b>
-     ${!r.isMe?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
+     ${!r.isMe?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" data-duel-uid="${String(r.uid||'').replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
     </span>
    </div>`).join('');
   $('onl-lb-list').querySelectorAll('button[data-duel]').forEach(b=>{
-   b.onclick=()=>openDuelConfigModal(b.dataset.duel);
+   b.onclick=()=>openDuelConfigModal(b.dataset.duel,b.dataset.duelUid||'');
   });
   $('onl-lb-list').querySelectorAll('button[data-rare-idx]').forEach(b=>{
    b.onclick=()=>{
