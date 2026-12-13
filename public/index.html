@@ -314,6 +314,27 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
 #missed-duel-bar .mdb-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #missed-duel-bar .mdb-badge{flex-shrink:0;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#ffb830;color:#231206;font-size:11.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
 #missed-duel-bar .mdb-ign{flex-shrink:0;padding:5px 10px;border-radius:9px;border:1px solid rgba(255,154,138,.45);background:rgba(255,95,70,.16);color:#ffd5cc;font-size:11.5px;font-weight:700;cursor:pointer}
+
+/* ===== TUTO ENTRAÎNEMENT ===== */
+#lab-tuto-ov .card{max-width:440px;width:92vw;padding:18px 18px 16px;text-align:left;position:relative}
+.lt-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.lt-badge{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#f5c26b;background:rgba(245,194,107,.14);border:1px solid rgba(245,194,107,.32);padding:4px 9px;border-radius:999px}
+.lt-skip{background:transparent;border:1px solid rgba(255,255,255,.22);color:#e8d8c3;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}
+.lt-skip:hover{background:rgba(255,255,255,.1)}
+.lt-title{font-size:19px;margin:2px 0 8px;color:#fff6e8;line-height:1.25}
+.lt-sub{font-size:13.5px;line-height:1.45;color:#e6d5be;margin:0 0 12px}
+.lt-list{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
+.lt-item{display:flex;align-items:flex-start;gap:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:9px 11px}
+.lt-ico{font-size:20px;line-height:1.1;flex:0 0 26px;text-align:center}
+.lt-item b{display:block;font-size:13.5px;color:#fff5e6;margin-bottom:2px}
+.lt-item span{display:block;font-size:12.5px;line-height:1.38;color:#d9c5ab}
+.lt-dots{display:flex;justify-content:center;gap:7px;margin:4px 0 12px}
+.lt-dot{width:8px;height:8px;border-radius:999px;background:rgba(255,255,255,.22);transition:all .2s}
+.lt-dot.on{width:22px;background:#f2b01e}
+.lt-nav{display:flex;gap:8px;justify-content:space-between;align-items:center}
+.lt-nav button{flex:1;padding:10px 12px;border-radius:12px;font-weight:700;font-size:13.5px;cursor:pointer}
+.lt-nav .lt-prev{flex:0 0 auto;min-width:96px}
+
 </style></head><body>
 
 <!-- 1. ÉCRAN TITRE TRÈS SIMPLE -->
@@ -393,7 +414,24 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
    <button class="tbtn" data-tech="pichenette" type="button"><img alt="" id="ic-pichenette"><span>Pichenette</span></button>
    <button class="tbtn" data-tech="roule" type="button"><img alt="" id="ic-roule"><span>Roulé</span></button>
   </div>
-  <div id="lab" class="h"><div class="lab-soils"><button class="sec" data-t="sable" type="button">Sable</button><button class="sec" data-t="terre" type="button">Terre</button><button class="sec" data-t="mouille" type="button">Mouillée</button><button class="sec" data-t="paves" type="button">Pavés</button><button class="sec" data-t="allee" type="button">Allée</button></div><div class="lab-actions"><button class="act" id="lt" type="button">🎯 Lancer</button><button class="sec" id="lc" type="button">Effacer traces</button></div></div>
+  <div id="lab" class="h"><div class="lab-soils"><button class="sec" data-t="sable" type="button">Sable</button><button class="sec" data-t="terre" type="button">Terre</button><button class="sec" data-t="mouille" type="button">Mouillée</button><button class="sec" data-t="paves" type="button">Pavés</button><button class="sec" data-t="allee" type="button">Allée</button></div><div class="lab-actions"><button class="act" id="lt" type="button">🎯 Lancer</button><button class="sec" id="lc" type="button">Effacer traces</button><button class="sec" id="ltuto-btn" type="button">📖 Tuto</button></div></div>
+ </div>
+</div>
+
+
+<!-- TUTO MODE ENTRAÎNEMENT -->
+<div id="lab-tuto-ov" class="ov h">
+ <div class="card">
+  <div class="lt-top">
+   <span class="lt-badge" id="lt-step-lbl">Guide rapide</span>
+   <button class="lt-skip" id="lt-skip" type="button">Passer ✕</button>
+  </div>
+  <div id="lt-body"></div>
+  <div class="lt-dots" id="lt-dots"></div>
+  <div class="lt-nav">
+   <button class="sec lt-prev" id="lt-prev" type="button">← Précédent</button>
+   <button class="act" id="lt-next" type="button">Suivant →</button>
+  </div>
  </div>
 </div>
 
@@ -1348,7 +1386,7 @@ function noise(d,v,fq,q){const a=AC;if(!a||muted||VC>56||document.hidden||![d,v,
  const t=a.currentTime,s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=NB;f.type='bandpass';f.frequency.value=fq;f.Q.value=q||1;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(sbus());s.onended=()=>{VC--};VC++;s.start(t,Math.random()*.5,d+.02)}
 function sfx(k,x){
  const n=performance.now();
- if(k==='clack'){if(n-tClack<35)return;tClack=n;const v=Math.min(.3,.06+x/600),b=1700+Math.random()*600+Math.min(x,150)*4;noise(.02,v*1.5,5000,3);tone(b,.12,'sine',v*.7);tone(b*1.51,.08,'sine',v*.4);tone(b*2.32,.05,'sine',v*.25);tone(b*1.17,.1,'sine',v*.45,0,.007);if(x>90)tone(260,.05,'sine',v*.5,130)}
+ if(k==='clack'){if(n-tClack<30)return;tClack=n;const p=Math.max(.05,Math.min(1,x/155)),v=.025+Math.pow(p,1.15)*.36,b=1650+Math.random()*500+p*680,dur=.06+p*.09;noise(.014+p*.022,v*(1.1+p*.9),4200+p*1800,2.6);tone(b,dur,'sine',v*.72);tone(b*1.51,dur*.72,'sine',v*.42);tone(b*2.32,dur*.48,'sine',v*(.18+p*.18));tone(b*1.17,dur*.85,'sine',v*.42,0,.006);if(p>.28){tone(240+p*70,.045+p*.045,'sine',v*(.25+p*.65),95);if(p>.62)tone(125,.07+p*.05,'triangle',v*.55,52)}}
  else if(k==='thock'){noise(.1,.25,300,1);tone(180,.12,'sine',.3,70)}
  else if(k==='wall'){if(n-tWall<80)return;tWall=n;noise(.07,Math.min(.2,x/700),700);tone(180,.07,'sine',.08,90)}
  else if(k==='launch')noise(.15,.06+.12*x/VMAX,900);
@@ -1372,7 +1410,7 @@ function sparks(x,y,n,col){for(let i=0;i<n;i++){const a=Math.random()*6.283,s=15
 const ftext=(x,y,txt,col)=>fxAdd({k:'t',x,y,z:R+1,vz:9,life:1.6,txt,col});
 const fxRing=(x,y,col)=>fxAdd({k:'r',x,y,life:.4,col});
 function trail(){if(shooter&&Math.hypot(shooter.vx,shooter.vy)>30&&Math.random()<.5)puff(shooter.x,shooter.y,1,0,3)}
-function hitFX(x,y,rel,big){sfx('clack',rel);if(rel>25){grains(x,y,Math.min(14,rel/10|0),10+rel*.25);if(rel>45)addDent(x,y,.7,Math.min(1,rel/150))}if(big){sfx('thock');puff(x,y,10,0,26);fxRing(x,y,'#ffd36b');shake=Math.max(shake,3);buzz(20)}const n=performance.now();if(n-tHit<40)return;tHit=n;sparks(x,y,Math.min(8,2+rel/25|0),'#fff6c8');if(rel>80){fxRing(x,y,'#fff');shake=Math.max(shake,Math.min(4,rel/60));buzz(10)}}
+function hitFX(x,y,rel,big){const p=Math.max(.06,Math.min(1,rel/155));sfx('clack',rel);if(rel>16){grains(x,y,Math.max(2,Math.round(p*16)),8+p*38);if(rel>34)addDent(x,y,.55+p*.45,p)}if(big){sfx('thock');puff(x,y,10,0,26);fxRing(x,y,'#ffd36b');shake=Math.max(shake,3.2);buzz(20)}const n=performance.now();if(n-tHit<32)return;tHit=n;fxAdd({k:'f',x,y,z:R,life:.11+p*.13,r:1.1+p*3.4,col:p>.6?'#fff4c2':'#ffffff',p});fxAdd({k:'w',x,y,z:.12,life:.20+p*.24,r:1.6+p*7.2,lw:.16+p*.42,col:p>.65?'#ffe29a':'#ffffff',p});if(p>.55)fxAdd({k:'w',x,y,z:.14,life:.28+p*.22,r:2.4+p*9.8,lw:.12+p*.26,col:'rgba(255,255,255,.85)',p});const ns=Math.max(1,Math.round(1+p*11));for(let i=0;i<ns;i++){const a=Math.random()*6.283,sp=(10+p*48)*(.55+Math.random()*.75);fxAdd({k:'s',x,y,z:R,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:(6+p*22)*Math.random(),life:.16+p*.24+Math.random()*.12,col:p>.65&&i%2?'#ffd36b':'#fff8d6'})}if(p>.18){shake=Math.max(shake,Math.pow(p,1.35)*5.2);buzz(Math.round(5+p*22))}}
 function wallHit(v){if(Math.abs(v)>25)sfx('wall',Math.abs(v))}
 function exitFX(b){sfx('out');fxRing(b.x,b.y,COLS[b.o]);sparks(b.x,b.y,10,COLS[b.o]);buzz(15)}
 function sansDamFX(){{const s0=shooter||{x:FR.cx,y:FR.cy};grains(s0.x,s0.y,90,60);puff(s0.x,s0.y,24,0,30);addDent(s0.x,s0.y,R*1.4,1)}sfx('sansdam');bannerFX();for(let i=0;i<70;i++)fxAdd({k:'c',x:FR.cx+(Math.random()-.5)*34,y:FR.cy+(Math.random()-.5)*34,z:8+Math.random()*20,vx:(Math.random()-.5)*30,vy:(Math.random()-.5)*30,vz:20+Math.random()*30,life:2.2+Math.random()*.8,col:['#ffd36b','#e5483b','#2f8fe0','#2dbd6e','#fff'][i%5]});for(let i=0;i<5;i++)sparks(FR.x0+Math.random()*FR.w,FR.y0+Math.random()*FR.h,8,['#ffd36b','#fff','#e5483b','#2f8fe0'][i%4]);shake=9;buzz([40,40,80,40,120])}
@@ -1405,7 +1443,7 @@ function drawFX(top){
   else if(p.k==='c'){ctx.save();ctx.translate(X,Y);ctx.rotate(p.t*7+p.x);ctx.fillStyle=p.col;ctx.fillRect(-.5*s,-.3*s,s,.6*s);ctx.restore()}
   else if(p.k==='g'){ctx.fillStyle=`rgb(${TER.gc})`;ctx.beginPath();ctx.arc(X,Y,p.r*s,0,7);ctx.fill()}
   else if(p.k==='s'){ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(X,Y,.3*s,0,7);ctx.fill()}
-  else if(p.k==='r'){const rr=(R+(1-a)*5)*s;ctx.strokeStyle=p.col;ctx.lineWidth=.35*s;ctx.beginPath();ctx.ellipse(X,Y,rr,rr*(top?1:.5),0,0,7);ctx.stroke()}
+  else if(p.k==='f'){const fr=p.r*s*(.45+(1-a)*.85);const g=ctx.createRadialGradient(X,Y,0,X,Y,Math.max(.5,fr));g.addColorStop(0,'rgba(255,255,255,'+Math.min(1,a*1.35)+')');g.addColorStop(.45,p.col);g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(X,Y,fr,0,7);ctx.fill()}else if(p.k==='w'){const rr=(R*.65+(1-a*a)*p.r)*s;ctx.strokeStyle=p.col;ctx.lineWidth=Math.max(.4,p.lw*s*(.35+a*.85));ctx.beginPath();ctx.ellipse(X,Y,rr,rr*(top?1:.52),0,0,7);ctx.stroke()}else if(p.k==='r'){const rr=(R+(1-a)*5)*s;ctx.strokeStyle=p.col;ctx.lineWidth=.35*s;ctx.beginPath();ctx.ellipse(X,Y,rr,rr*(top?1:.5),0,0,7);ctx.stroke()}
   else{ctx.font='bold '+Math.max(top?2:10,2.8*s)+'px Georgia';ctx.textAlign='center';ctx.lineJoin='round';ctx.strokeStyle='rgba(30,18,8,.9)';ctx.lineWidth=.6*s;ctx.strokeText(p.txt,X,Y);ctx.fillStyle=p.col;ctx.fillText(p.txt,X,Y);ctx.textAlign='left'}
  }
  ctx.globalAlpha=1;
@@ -1658,7 +1696,7 @@ function step(){
    }
    const bm=sh_&&sh_.tech==='bombe';
    if(bm){const kk=Math.min(.92,Math.max(.24,(.28+Math.random()*.45)*Math.max(1,TER.stk*.5)));const da=gs()*.483,ca2=Math.cos(da),sa2=Math.sin(da),ox=sh_.vx,oy=sh_.vy;sh_.vx=(ox*ca2-oy*sa2)*kk;sh_.vy=(ox*sa2+oy*ca2)*kk;sh_.wx=sh_.vx;sh_.wy=sh_.vy}
-   if(relH>6)hitFX((a.x+c.x)/2,(a.y+c.y)/2,relH,bm);
+   if(relH>3.5)hitFX((a.x+c.x)/2,(a.y+c.y)/2,relH,bm);
   }
  }
 }
@@ -2570,7 +2608,7 @@ document.addEventListener('visibilitychange',()=>{_docHidden=document.hidden;if(
 function loop(ts){
  if(_docHidden){last=ts;requestAnimationFrame(loop);return}
  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
- if(phase==='run'){acc+=dt;runT+=dt;trail();leaveTracks();let steps=0;while(acc>=DT&&steps<20){step();acc-=DT;steps++}if(acc>DT*4)acc=0;
+ if(phase==='run'){let _ms=0;for(let _i=0;_i<B.length;_i++){const _s=Math.hypot(B[_i].vx,B[_i].vy);if(_s>_ms)_ms=_s;}const _sm=1.22+0.26*Math.min(1,_ms/165);acc+=dt*_sm;runT+=dt*_sm;trail();leaveTracks();let steps=0;while(acc>=DT&&steps<30){step();acc-=DT;steps++}if(acc>DT*5)acc=0;
   const nearRest=B.every(b=>b.z<=.05&&b.vz<=.05&&Math.hypot(b.vx,b.vy)<.45&&Math.hypot(b.wx,b.wy)<.6);
   loop._slowT=nearRest?(loop._slowT||0)+dt:0;
   if(atRest()||loop._slowT>.22||runT>7.5){loop._slowT=0;acc=0;B.forEach(b=>{b.vx=b.vy=b.wx=b.wy=b.vz=0;b.z=0;b._rect=false;b._voleeAir=false});phase='pause';
@@ -3177,7 +3215,77 @@ $('lb').onclick=()=>{
  setTerrain(TER.id);labReset();setTech(tech||'volee');hud();
  requestAnimationFrame(syncLabLayout);
  say('<b>Entraînement</b> : placez votre bille, choisissez un sol ou une main, puis glissez pour tirer.');
+ if(typeof openLabTuto==='function')openLabTuto(0);
 };
+const LAB_TUTO_STEPS=[
+ {
+  badge:'Bienvenue en entraînement',
+  title:'Apprendre à jouer en 30 secondes',
+  sub:'Découvrez rapidement les règles du Dakoumbé et les 4 façons de tirer avant de vous lancer, ou passez directement à la pratique.',
+  items:[
+   {ico:'🎯',t:'Objectif du jeu',d:'Éjectez les billes adverses hors du cadre de sable pour les gagner et garder la main.'},
+   {ico:'🧱',t:'Bille prisonnière',d:'Si votre bille s’arrête dans le cadre, vous la perdez : votre nouvelle bille repart depuis la ligne de référence, sans pouvoir la déplacer.'},
+   {ico:'🧪',t:'Terrain libre',d:'Ici en entraînement, testez tous les sols et toutes les techniques sans limite.'}
+  ],
+  nextLbl:'Voir comment tirer →'
+ },
+ {
+  badge:'Étape 1 / 3 · Les bases',
+  title:'Viser, doser et tirer',
+  sub:'Tout se joue au doigt (ou à la souris) en deux gestes simples.',
+  items:[
+   {ico:'📍',t:'1. Placer votre bille',d:'Quand la position est libre, touchez le terrain pour placer votre bille où vous voulez.'},
+   {ico:'🏹',t:'2. Glisser en arrière',d:'Tirez vers l’arrière depuis votre bille : plus vous étirez, plus le tir est puissant et rapide.'},
+   {ico:'✨',t:'3. Relâcher pour lancer',d:'Relâchez pour tirer. Vous pouvez aussi ajuster le point d’impact sur la bille pour donner de l’effet.'}
+  ],
+  nextLbl:'Les 4 techniques →'
+ },
+ {
+  badge:'Étape 2 / 3 · Techniques',
+  title:'Les 4 façons de tirer',
+  sub:'Choisissez la technique adaptée à la distance et à la position des billes.',
+  items:[
+   {ico:'🕊️',t:'À la volée',d:'Tir aérien tendu : idéal pour frapper une cible précise à moyenne ou longue distance.'},
+   {ico:'🎳',t:'Roulé',d:'La bille roule au sol : très stable et précis pour pousser ou glisser sur un sol lisse.'},
+   {ico:'💣',t:'Bombe',d:'Tir en cloche puissant : parfait pour écraser un paquet de billes au centre du cadre.'},
+   {ico:'👌',t:'Pichenette',d:'Tir court et chirurgical : redoutable de près pour déloger une bille sans s’exposer.'}
+  ],
+  nextLbl:'Dernières astuces →'
+ },
+ {
+  badge:'Étape 3 / 3 · Astuces',
+  title:'Règles clés & sensations',
+  sub:'Quelques réflexes pour progresser vite dès vos premières parties.',
+  items:[
+   {ico:'📏',t:'Rejouer depuis la ligne',d:'Après avoir perdu une bille dans le cadre, votre nouvelle bille de réserve se joue obligatoirement depuis la ligne de référence.'},
+   {ico:'🏜️',t:'Adapter son tir au sol',d:'Le sable freine vite, les pavés font rebondir, la terre mouillée colle : testez-les avec les boutons en bas.'},
+   {ico:'👁️',t:'Changer de vue',d:'Utilisez le bouton œil pour passer de la vue debout à la vue de dessus.'}
+  ],
+  nextLbl:'C’est parti ! 🎯'
+ }
+];
+let _ltIdx=0;
+function renderLabTuto(){
+ const ov=$('lab-tuto-ov');if(!ov)return;
+ const s=LAB_TUTO_STEPS[_ltIdx]||LAB_TUTO_STEPS[0];
+ $('lt-step-lbl').textContent=s.badge;
+ $('lt-body').innerHTML=`<h2 class="lt-title">${s.title}</h2><p class="lt-sub">${s.sub}</p><div class="lt-list">${s.items.map(it=>`<div class="lt-item"><div class="lt-ico">${it.ico}</div><div><b>${it.t}</b><span>${it.d}</span></div></div>`).join('')}</div>`;
+ $('lt-dots').innerHTML=LAB_TUTO_STEPS.map((_,i)=>`<span class="lt-dot${i===_ltIdx?' on':''}"></span>`).join('');
+ $('lt-prev').style.visibility=_ltIdx>0?'visible':'hidden';
+ $('lt-next').textContent=s.nextLbl||'Suivant →';
+}
+function openLabTuto(i){
+ _ltIdx=Math.max(0,Math.min(LAB_TUTO_STEPS.length-1,i||0));
+ renderLabTuto();
+ $('lab-tuto-ov').classList.remove('h');
+}
+function closeLabTuto(){
+ $('lab-tuto-ov').classList.add('h');
+}
+if($('lt-skip'))$('lt-skip').onclick=()=>{closeLabTuto();ac();sfx('ping')};
+if($('lt-prev'))$('lt-prev').onclick=()=>{if(_ltIdx>0){_ltIdx--;renderLabTuto();ac();sfx('ping')}};
+if($('lt-next'))$('lt-next').onclick=()=>{ac();sfx('ping');if(_ltIdx<LAB_TUTO_STEPS.length-1){_ltIdx++;renderLabTuto()}else{closeLabTuto()}};
+if($('ltuto-btn'))$('ltuto-btn').onclick=()=>{openLabTuto(0);ac();sfx('ping')};
 document.querySelectorAll('#lab [data-t]').forEach(x=>x.onclick=()=>{if(mode!=='lab')return;setTerrain(x.dataset.t);labReset();syncLabLayout()});
 $('lt').onclick=()=>{if(phase==='run'||mode!=='lab')return;labReset();fire(-Math.PI/2+(Math.random()-.5)*.06,95+Math.random()*50,calcAutoEff(115,tech),tech)};
 $('lc').onclick=clearTrails;if($('lv'))$('lv').onclick=()=>$('vb').click();
