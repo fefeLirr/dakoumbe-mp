@@ -1786,7 +1786,7 @@ function nextTurn(){
  shotCnt++;p.ch=0;cur=p;const l=p.last;shooter=mk(l?l.x:25+Math.random()*20,l?l.y:100,p.i,true);B.push(shooter);
  canPlace=!l;phase='ready';
  const sug=suggestTech();setTech(sug);hud();if(!p.ai)sfx('ping');
- say(p.ai?`Tour de ${p.name} (${TECHS[sug].label}${note})${canPlace?'':' · position imposée'}…`:`<b>À vous</b>${note} · <em>${TECHS[sug].label} suggéré</em> : ${canPlace?'placez ou visez':'jouez depuis votre position'}`);
+ say(p.ai?`Tour de ${p.name} (${TECHS[sug].label}${note})${canPlace?'':' · position imposée'}…`:`<b>À vous</b>${note} · <em>${TECHS[sug].label} suggéré</em> : visez et tirez depuis votre position`);
  if(!p.ai&&cfg.prog&&PG.chr)chrStart(PG.chr,p);
  if(p.ai)aiAct();
 }
@@ -2052,7 +2052,7 @@ cv.addEventListener('pointermove',e=>{
 cv.addEventListener('pointerup',()=>{
  if(!drag)return;const d=drag;drag=null;
  if(aim&&aim.v>3)fire(aim.ang,aim.v,calcAutoEff(aim.v,tech),tech);
- else{aim=null;$('pow').textContent='';if(canPlace&&isFinite(d.x)&&valid(d.x,d.y)){shooter.x=d.x;shooter.y=d.y}else if(!canPlace&&shooter&&isFinite(d.x)&&Math.hypot(d.x-shooter.x,d.y-shooter.y)>5){ftext(shooter.x,shooter.y,'Jouez depuis ici','#ffd36b')}}
+ else{aim=null;$('pow').textContent='';if(shooter&&isFinite(d.x)&&Math.hypot(d.x-shooter.x,d.y-shooter.y)>5){ftext(shooter.x,shooter.y,'Position fixe','#ffd36b')}}
 });
 cv.addEventListener('pointercancel',()=>{drag=null;aim=null});
 const mb=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#fff" stroke-opacity=".6"/>`,GR_='#2dbd6e',RD_='#e5483b',ln=(d,w)=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="${w||'5 4'}"/>`;
@@ -2303,7 +2303,7 @@ function draw2D(){
  }
  ctx.strokeStyle=lc(.85);ctx.lineWidth=.35;ctx.setLineDash([2,1.5]);ctx.beginPath();ctx.moveTo(1.5,LY);ctx.lineTo(W-1.5,LY);ctx.stroke();ctx.setLineDash([]);
  ctx.fillStyle=lc(.9);ctx.font='2.2px Georgia';ctx.fillText('ligne de référence',2,LY-1.2);
- if(phase==='ready'&&canPlace&&cur&&!cur.ai){
+ if(false&&phase==='ready'&&canPlace&&cur&&!cur.ai){
   ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=.2;ctx.setLineDash([1,1.2]);
   if(mode==='order'){ctx.beginPath();ctx.moveTo(0,FR.y1+4);ctx.lineTo(W,FR.y1+4);ctx.stroke()}else{ppath(ctx,frPts(6));ctx.stroke()}
   ctx.setLineDash([]);
@@ -2470,7 +2470,7 @@ function draw3D(){
   gpoly(frPts(0),.48,lc(.28));gpoly(frPts(-.24),.24,lc(.68));
  }
  gdash(1.5,LY,W-1.5,LY,2,1.5,.4,lc(.9));glabel(2,LY-1.2,'ligne de référence',lc(.95));
- if(phase==='ready'&&canPlace&&cur&&!cur.ai&&mode!=='order'){
+ if(false&&phase==='ready'&&canPlace&&cur&&!cur.ai&&mode!=='order'){
   const PP=frPts(6);for(let i=0;i<PP.length;i++){const a=PP[i],b=PP[(i+1)%PP.length];gdash(a[0],a[1],b[0],b[1],1,1.2,.2,'rgba(255,255,255,.55)')}
  }
  drawPud3();drawPeb3();const list=B.map(b=>({b,p:proj(b.x,b.y,R+b.z)})).filter(o=>o.p).sort((p,q)=>q.p[2]-p.p[2]);
