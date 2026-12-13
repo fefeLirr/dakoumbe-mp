@@ -6460,7 +6460,10 @@ function setAmbMenu(){
    $('odc-close').onclick=()=>ov.classList.add('h');
    $('odc-cancel').onclick=()=>ov.classList.add('h');
   }
-  $('odc-title').textContent=`⚔️ Duel contre ${targetName}`;
+  const targets=Array.isArray(targetName)?targetName:[{name:targetName,uid:targetUid||''}];
+  const namesList=targets.map(t=>t.name).join(', ');
+  $('odc-title').textContent=targets.length>1?`⚔️ Multi-duel (${targets.length+1} joueurs) : ${namesList}`:`⚔️ Duel contre ${targets[0].name}`;
+  $('odc-send').textContent=targets.length>1?`⚔️ Envoyer à ${targets.length} joueurs`:'⚔️ Envoyer le duel';
   ov.classList.remove('h');
   sfx('ping');
   $('odc-send').onclick=()=>{
@@ -6472,11 +6475,13 @@ function setAmbMenu(){
     lay:$('odc-lay').value||'ligne'
    };
    ov.classList.add('h');
-   sendDuelInvite(targetName,duelCfg,targetUid);
+   sendDuelInvite(targets,duelCfg);
   };
  }
 
- function sendDuelInvite(targetName,duelCfg,targetUid){
+ function sendDuelInvite(targetOrList,duelCfg,targetUid){
+  const targets=(Array.isArray(targetOrList)?targetOrList:[{name:targetOrList,uid:targetUid||''}]).slice(0,3);
+  if(!targets.length)return;
   ensureDuelChannel();
   const code=genCode();
   const myName=getMyPlayerName();
@@ -6487,20 +6492,30 @@ function setAmbMenu(){
   ONL.isHost=true;
   ONL.pendingDuelRoom=code;
   ONL.duelCfg=duelCfg||null;
+  ONL.multiDuelMode=false;
+  ONL.multiDuelSel=[];
   ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
   ensureChannel(code);
-  const payload=JSON.stringify({
-   type:'duel_invite',sender:ONL.myId,fromName:myName,toName:targetName,toUid:targetUid||'',room:code,
-   stats,duelCfg:ONL.duelCfg,expiresAt:Date.now()+60000
-  });
+  const exp=Date.now()+60000;
+  const multiCount=targets.length+1;
+  const invitedNames=targets.map(t=>t.name);
+  const sendAll=()=>{
+   targets.forEach(t=>{
+    const payload=JSON.stringify({
+     type:'duel_invite',sender:ONL.myId,fromName:myName,toName:t.name,toUid:t.uid||'',room:code,
+     stats,duelCfg:ONL.duelCfg,expiresAt:exp,multiCount,invitedNames
+    });
+    try{ONL.duelWs.send(payload)}catch(e){}
+   });
+  };
   if(ONL.duelWs&&ONL.duelWs.readyState===1){
-   try{ONL.duelWs.send(payload)}catch(e){}
+   sendAll();
   }else if(ONL.duelWs){
-   ONL.duelWs.addEventListener('open',()=>{try{ONL.duelWs.send(payload)}catch(e){}},{once:true});
+   ONL.duelWs.addEventListener('open',sendAll,{once:true});
   }
   document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='lobby'));
   renderOnlineLobby();
-  showOnlToast(`⚔️ Défi envoyé à ${targetName} (salon ${code})`,false);
+  showOnlToast(targets.length>1?`⚔️ Multi-duel envoyé à ${invitedNames.join(', ')} (salon ${code})`:`⚔️ Défi envoyé à ${invitedNames[0]} (salon ${code})`,false);
   sfx('ok');
  }
 
@@ -6514,7 +6529,7 @@ function setAmbMenu(){
   onlReqBox.innerHTML=`
    <div style="font-size:13.5px;line-height:1.45">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-     <span>⚔️ <b style="color:#ffd36b">${fromName}</b> vous défie !</span>
+     <span>⚔️ <b style="color:#ffd36b">${fromName}</b> ${msg.multiCount>2?`vous invite à un multi-duel (${msg.multiCount} joueurs) !`:'vous défie !'}</span>
      <small id="onl-duel-cd" style="color:#ffbe76;font-weight:700">60s</small>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px">
@@ -6653,16 +6668,80 @@ function setAmbMenu(){
  function renderRanking(){
   const sorted=ldOnlLb().sort((a,b)=>calcRankScore(b)-calcRankScore(a));
   const medals=['🥇','🥈','🥉'];
-  $('onl-lb-list').innerHTML=sorted.map((r,idx)=>`
-   <div class="onl-lb-row ${r.isMe?'me':''}" style="gap:6px;flex-wrap:wrap">
-    <span><b>${medals[idx]||'#'+(idx+1)}</b> ${r.online?'<span title="En ligne" style="color:#4cd97b">●</span> ':''}${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''}</span>
+  const mdOn=!!ONL.multiDuelMode;
+  if(!Array.isArray(ONL.multiDuelSel))ONL.multiDuelSel=[];
+  const selKey=r=>(r.uid||r.name);
+  const isSel=r=>ONL.multiDuelSel.some(x=>x.key===selKey(r));
+  const mdBtn=$('onl-multi-duel-btn'),mdBar=$('onl-multi-duel-bar'),mdCnt=$('onl-md-count'),mdSend=$('onl-md-send'),mdCancel=$('onl-md-cancel');
+  if(mdBtn){
+   mdBtn.textContent=mdOn?'✕ Fermer multi-duel':'⚔️ Multi-duel';
+   mdBtn.style.background=mdOn?'rgba(255,211,107,.22)':'';
+   mdBtn.onclick=()=>{
+    ONL.multiDuelMode=!ONL.multiDuelMode;
+    if(!ONL.multiDuelMode)ONL.multiDuelSel=[];
+    renderRanking();
+    sfx('ping');
+   };
+  }
+  if(mdBar)mdBar.style.display=mdOn?'flex':'none';
+  if(mdCnt)mdCnt.textContent=ONL.multiDuelSel.length
+   ?`Sélectionnés : ${ONL.multiDuelSel.length}/3 adversaires (${ONL.multiDuelSel.length+1} joueurs)`
+   :'Sélectionnez jusqu’à 3 adversaires (4 joueurs max)';
+  if(mdSend){
+   mdSend.disabled=ONL.multiDuelSel.length<1;
+   mdSend.style.opacity=ONL.multiDuelSel.length<1?'.45':'1';
+   mdSend.textContent=`⚔️ Envoyer (${ONL.multiDuelSel.length})`;
+   mdSend.onclick=()=>{
+    if(!ONL.multiDuelSel.length)return;
+    openDuelConfigModal(ONL.multiDuelSel.map(x=>({name:x.name,uid:x.uid})));
+   };
+  }
+  if(mdCancel){
+   mdCancel.onclick=()=>{ONL.multiDuelMode=false;ONL.multiDuelSel=[];renderRanking()};
+  }
+  $('onl-lb-list').innerHTML=sorted.map((r,idx)=>{
+   const checked=mdOn&&!r.isMe&&isSel(r);
+   return `
+   <div class="onl-lb-row ${r.isMe?'me':''}" data-md-row="${!r.isMe&&mdOn?idx:''}" style="gap:6px;flex-wrap:wrap;${checked?'border-color:rgba(255,211,107,.75);background:rgba(255,211,107,.16);':''}${mdOn&&!r.isMe?'cursor:pointer;':''}">
+    <span style="display:flex;align-items:center;gap:6px">
+     ${mdOn&&!r.isMe?`<input type="checkbox" data-md-idx="${idx}" ${checked?'checked':''} style="accent-color:#ffd36b;width:16px;height:16px;cursor:pointer">`:''}
+     <b>${medals[idx]||'#'+(idx+1)}</b> ${r.online?'<span title="En ligne" style="color:#4cd97b">●</span> ':''}${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''}
+    </span>
     <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
      <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
      <button type="button" data-rare-idx="${idx}" title="Voir les billes rares possédées" style="background:rgba(124,208,255,.14);border:1px solid rgba(124,208,255,.35);border-radius:7px;padding:2px 6px;color:#7cd0ff;font-size:11.5px;font-weight:700;cursor:pointer">💎 ${r.rareCount||0} (${r.rareVal||0})</button>
      <b style="color:#8fe6a8">${calcRankScore(r)} pts</b>
-     ${!r.isMe?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" data-duel-uid="${String(r.uid||'').replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
+     ${!r.isMe&&!mdOn?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" data-duel-uid="${String(r.uid||'').replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
     </span>
-   </div>`).join('');
+   </div>`;
+  }).join('');
+  if(mdOn){
+   const toggleIdx=i=>{
+    const r=sorted[i];
+    if(!r||r.isMe)return;
+    const k=selKey(r);
+    const pos=ONL.multiDuelSel.findIndex(x=>x.key===k);
+    if(pos>=0){
+     ONL.multiDuelSel.splice(pos,1);
+    }else{
+     if(ONL.multiDuelSel.length>=3){
+      showOnlToast('Maximum 3 adversaires (4 joueurs au total)',true);
+      sfx('miss');
+      return;
+     }
+     ONL.multiDuelSel.push({key:k,name:r.name,uid:r.uid||''});
+    }
+    renderRanking();
+    sfx('ok');
+   };
+   $('onl-lb-list').querySelectorAll('div[data-md-row]').forEach(row=>{
+    if(row.dataset.mdRow==='')return;
+    row.onclick=e=>{
+     if(e.target.closest('button'))return;
+     toggleIdx(+row.dataset.mdRow);
+    };
+   });
+  }
   $('onl-lb-list').querySelectorAll('button[data-duel]').forEach(b=>{
    b.onclick=()=>openDuelConfigModal(b.dataset.duel,b.dataset.duelUid||'');
   });
@@ -7064,7 +7143,17 @@ function setAmbMenu(){
    </div>
    <div id="onl-lb-pane" style="display:none;flex-direction:column;gap:8px">
     <div class="onl-box">
-     <span class="cfg-lbl">Classement en ligne (⚪ billes + 💎 valeur des billes rares du catalogue)</span>
+     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+      <span class="cfg-lbl" style="margin:0">Classement en ligne (⚪ billes + 💎 billes rares)</span>
+      <button class="sec" id="onl-multi-duel-btn" type="button" style="padding:4px 10px;font-size:11.5px;border-color:rgba(255,211,107,.5);color:#ffd36b">⚔️ Multi-duel</button>
+     </div>
+     <div id="onl-multi-duel-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 9px;margin-bottom:6px;border-radius:10px;background:rgba(255,211,107,.12);border:1px solid rgba(255,211,107,.38);font-size:12px">
+      <span id="onl-md-count" style="color:#ffd36b;font-weight:700">Sélectionnez jusqu’à 3 adversaires (4 joueurs max)</span>
+      <span style="display:flex;gap:6px;align-items:center">
+       <button class="sec" id="onl-md-cancel" type="button" style="padding:4px 9px;font-size:11.5px">Annuler</button>
+       <button class="act" id="onl-md-send" type="button" style="padding:5px 11px;font-size:11.5px" disabled>⚔️ Envoyer (0)</button>
+      </span>
+     </div>
      <div class="onl-plist" id="onl-lb-list"></div>
     </div>
    </div>
