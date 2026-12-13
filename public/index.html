@@ -1724,7 +1724,7 @@ function fire(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
  const vEstD=chosenTech==='volee'?voleeRangeEst(v,0,elevDeg):3.5,vErrK=chosenTech==='volee'?voleeErrMul(vEstD,elevDeg):1;
  const rouleOver=chosenTech==='roule'?Math.max(0,(uSpd-.62)/.38):0;
  const verrM=(chosenTech==='roule'?(1.15+1.15*rouleOver):1)*vErrK,errM=(chosenTech==='roule'?(1.05+1.85*rouleOver):chosenTech==='pichenette'?(.36+.34*uSpd):(.5+.6*v/VMAX))*vErrK;
- v*=1+gs()*t.verr*2.2*verrM;if(chosenTech==='bombe'||chosenTech==='volee')eff=0;const hSrc=hitOpt||(cur&&cur.ai?{x:0,y:0}:window.HIT)||{x:0,y:0};s._hitX=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.x||0);s._hitY=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.y||0);s._windLoss=0;s._landD=null;s._bncN=0;s._elev=elevDeg;ang+=gs()*t.err*2.2*Math.PI/180*errM;puff(s.x,s.y,5,0,12);sfx('launch',v);buzz(8);
+ if(!window.__onlNoDispersion){v*=1+gs()*t.verr*2.2*verrM;ang+=gs()*t.err*2.2*Math.PI/180*errM;}if(chosenTech==='bombe'||chosenTech==='volee')eff=0;const hSrc=hitOpt||(cur&&cur.ai?{x:0,y:0}:window.HIT)||{x:0,y:0};s._hitX=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.x||0);s._hitY=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.y||0);s._windLoss=0;s._landD=null;s._bncN=0;s._elev=elevDeg;s._sentAng=ang;s._sentV=v;puff(s.x,s.y,5,0,12);sfx('launch',v);buzz(8);
  s._restM=null;s.tech=chosenTech;s.land=null;s._ox=s.x;s._oy=s.y;s._rouleOver=rouleOver;
  if(chosenTech==='volee'){
   const k=voleeLaunchKinematics(v,elevDeg),dImp=voleeImpactDist(v,elevDeg);
@@ -1746,7 +1746,9 @@ function startGame(){
  P=[];for(let i=0;i<cfg.n;i++)P.push({i,name:NAMES[i],ai:i>0,pile:cfg.start,r0:cfg.start,tir:true,out:false,elimR:false,last:null});
  roundNo=0;$('res').innerHTML='';$('menu').querySelector('h1').textContent='Billes au cadre';$('menu').classList.add('h');newRound();
 }
-function newRound(){
+function newRound(fromNet){
+ const _onlAct0=!!(window.__ONL&&window.__ONL.active);
+ if(_onlAct0&&!window.__ONL.isHost&&!fromNet)return;
  koTxt='';koMsg='';
  if(cfg.fmt==='tournoi'&&tourScore())return;
  if(cfg.fmt!=='libre'){const a=P.filter(p=>!p.out).sort((x,y)=>y.pile-x.pile);
@@ -1775,6 +1777,13 @@ HZ=cfg.fmt==='tournoi'&&TR?Math.min(1,THZ[TR.rd]+(roundNo-1)*.05):Math.min(1,(ro
  const rBadge=fin?'🏆 Finale !':(cfg.fmt==='subite'&&roundNo>1?'🔥 Mort subite':(cfg.prog?`🎯 Palier ${PG.n}/10 · Manche ${roundNo}`:`🔔 Manche ${roundNo}`));
  annShow(`<div style="font-size:15px;font-weight:800;color:#ffd36b">${rBadge} — Début de manche</div><div style="font-size:12px;opacity:.9;margin-top:2px">${TER.nom} · Mise ${cfg.mise} bille${cfg.mise>1?'s':''} · Lancer d’ordre</div>`,2200);
  say(el+koTxt+f1+(fin?'<b>Finale !</b><br>':cfg.fmt==='subite'&&roundNo>1?'<b>Égalité : manche de mort subite.</b><br>':'')+(cfg.prog?`<b>Palier ${PG.n}/10</b> : ${PG.txt}<br>`:'')+`<b>Manche ${roundNo}</b> (${TER.nom}) — lancer d'ordre : approchez la ligne sans la dépasser`);
+ if(_onlAct0&&window.__ONL.isHost&&typeof window.__onlBroadcastNewRound==='function'){
+  window.__onlBroadcastNewRound(el);
+ }
+ if(_onlAct0&&!window.__ONL.isHost){
+  if(roundNo===1){startIntroTravelling(()=>{})}
+  return;
+ }
  {const g_=GID;if(roundNo===1){startIntroTravelling(()=>{if(g_===GID)orderTurn()})}else{setTimeout(()=>{if(g_===GID)orderTurn()},cfg.fmt==='tournoi'?900:lost.length?2600:1500)}};
 }
 function orderTurn(){
@@ -1785,6 +1794,7 @@ function orderTurn(){
  if(cur.ai)aiAct();
 }
 function finishOrder(){
+ if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost)return;
  order.forEach(p=>{const dy=p.ob.y-LY;p.cat=dy<-R?'sui':Math.abs(dy)<=R?'toto':'ok';p.key=p.cat==='sui'?1000-dy:p.cat==='toto'?Math.abs(dy)-100:dy});
  order.sort((a,b)=>a.key-b.key);order.forEach(p=>{if(p.cat!=='ok')ftext(p.ob.x,p.ob.y,p.cat==='toto'?'Toto !':'Sui',p.cat==='toto'?'#ffd36b':'#ff9a8a')});sfx(order.some(p=>p.cat==='toto')?'toto':order.some(p=>p.cat==='sui')?'miss':'ok');phase='pause';cur=null;hud();
  say('<b>Ordre</b> : '+order.map((p,i)=>`${i+1}. ${p.name}${p.cat==='toto'?' (toto)':p.cat==='sui'?' (sui)':''}`).join(' · '));
@@ -1830,7 +1840,9 @@ function checkZeroMarbleEnd(inRound){
   const w=alive[0];
   if(inRound)B.filter(b=>!b.shot).forEach(b=>w.pile++);
   GID++;B=[];
-  if(P[0].out){
+  if(window.__ONL&&window.__ONL.active){
+   over(w,`<b>${w.name}</b> est le dernier joueur en lice avec <b>${w.pile}</b> bille${w.pile>1?'s':''} et remporte la partie !`);
+  }else if(P[0].out){
    over(w,`<b>Vous avez atteint 0 bille</b> : vous perdez la partie. <b>${w.name}</b> remporte la victoire !`);
   }else{
    const loserTxt=P.length===2?`${P[1].name} a atteint 0 bille`:`Les autres joueurs ont atteint 0 bille`;
@@ -1850,6 +1862,7 @@ function checkZeroMarbleEnd(inRound){
  return false;
 }
 function nextTurn(){
+ if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost)return;
  if(checkZeroMarbleEnd(true))return;
  if(!(window.__ONL&&window.__ONL.active)&&cfg.fmt!=='tournoi'&&mode!=='order'&&P[0]&&!P[0].out&&P[0].elimR){P[0].out=true;GID++;B=[];return over(null,'<b>Vous n\'avez plus de billes</b> : la partie s\'arrête.')}
  if(cfg.prog&&PG.lim&&shotCnt>=PG.lim){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Limite de tirs atteinte : billes rendues.')}
@@ -1868,7 +1881,7 @@ function nextTurn(){
  if(!p.ai&&cfg.prog&&PG.chr)chrStart(PG.chr,p);
  if(p.ai)aiAct();
 }
-let GID=0;function endTurn(){shooter=null;phase='pause';const gid=GID;setTimeout(()=>{if(gid===GID)nextTurn()},cfg.fmt==='tournoi'?180:240)}
+let GID=0;function endTurn(){if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost){shooter=null;phase='pause';return}shooter=null;phase='pause';const gid=GID;setTimeout(()=>{if(gid===GID)nextTurn()},cfg.fmt==='tournoi'?180:240)}
 function endRound(t){phase='pause';hud();if(checkZeroMarbleEnd(false))return;{const p0=P[0];if(GS&&!p0.out&&p0.r0!=null){const n=p0.pile-p0.r0;GS.rounds++;if(n>0){GS.rw++;GS.gain+=n}else if(n<0)GS.lost-=n}}
 
  const bil=P.filter(p=>!p.out&&p.r0!=null).map(p=>{const n=p.pile-p.r0;return `${p.name} <b style="color:${n>=0?'#7be08f':'#ff8f7a'}">${n>=0?'+':'−'}${Math.abs(n)}</b> (${p.pile})`}).join(' · ');
@@ -2721,7 +2734,13 @@ function loop(ts){
   const nearRest=B.every(b=>b.z<=.05&&b.vz<=.05&&Math.hypot(b.vx,b.vy)<.45&&Math.hypot(b.wx,b.wy)<.6);
   loop._slowT=nearRest?(loop._slowT||0)+dt:0;
   if(atRest()||loop._slowT>.22||runT>7.5){loop._slowT=0;acc=0;B.forEach(b=>{b.vx=b.vy=b.wx=b.wy=b.vz=0;b.z=0;b._rect=false;b._voleeAir=false});phase='pause';
-   const gid=GID;setTimeout(()=>{if(gid!==GID||phase!=='pause')return;if(mode==='lab'){labAfterShot();return}if(mode==='order'){oi++;orderTurn()}else evaluate()},80)}}
+   if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost){
+    window.__ONL._pauseAt=Date.now();
+    if(typeof window.__onlFlushPending==='function')setTimeout(window.__onlFlushPending,40);
+   }else{
+    const gid=GID;setTimeout(()=>{if(gid!==GID||phase!=='pause')return;if(mode==='lab'){labAfterShot();return}if(mode==='order'){oi++;orderTurn()}else evaluate()},80);
+   }
+  }}
  if(phase==='menu'&&!MENUEL.classList.contains('h')){requestAnimationFrame(loop);return}
  spinBalls();updateCam(dt);fxStep(dt);wxTick(dt);draw();requestAnimationFrame(loop);
 }
@@ -5966,17 +5985,25 @@ function setAmbMenu(){
    launchOnlineSession(msg.kind,true,msg);
    return;
   }
+  if(msg.type==='sync_req'&&ONL.isHost){
+   if(ONL.active)broadcastAuthSync();
+   else if(ONL._lastGameOver&&ONL.bc){try{ONL.bc.postMessage(ONL._lastGameOver)}catch(e){}}
+   return;
+  }
   if(!ONL.active)return;
+  if(msg.type==='round_end'&&!ONL.isHost){
+   if(phase==='run'){ONL._pendingRoundEnd=msg;return}
+   applyAuthoritativeRoundEnd(msg);
+   return;
+  }
+  if(msg.type==='new_round'&&!ONL.isHost){
+   if(phase==='run'){ONL._pendingNewRound=msg;return}
+   applyAuthoritativeNewRound(msg);
+   return;
+  }
   if(msg.type==='game_over'&&!ONL.isHost){
-   hideOnlineWaitBanner();
-   if(Array.isArray(msg.piles)&&Array.isArray(P)){
-    msg.piles.forEach(mp=>{
-     const pl=P.find(x=>x.id===mp.id);
-     if(pl){pl.pile=mp.pile;pl.out=!!mp.out;}
-    });
-   }
-   const w=(msg.winnerId&&Array.isArray(P))?P.find(p=>p.id===msg.winnerId):null;
-   over(w,msg.why||'',!!msg.isDraw,true);
+   if(phase==='run'){ONL._pendingGameOver=msg;return}
+   applyAuthoritativeGameOver(msg);
    return;
   }
   if(msg.type==='turn_playing'){
@@ -5987,10 +6014,6 @@ function setAmbMenu(){
     const col=msg.playerColor||(tp&&(tp.c||COLS[(tp.i||0)%COLS.length]))||'#ffd36b';
     showOnlineWaitBanner(msg.playerName,col,false);
    }
-   return;
-  }
-  if(msg.type==='sync_req'&&ONL.isHost){
-   broadcastAuthSync();
    return;
   }
   if(msg.type==='fire'){
@@ -6113,7 +6136,10 @@ function setAmbMenu(){
     mode,
     phase,
     roundNo,
+    tStage:ONL.tStage||0,
     terId:TER?TER.id:null,
+    hz:HZ,
+    sla:SLa,
     qi,
     oi,
     curId:cur?cur.id:null,
@@ -6122,10 +6148,172 @@ function setAmbMenu(){
     players:ONL.players,
     orderIds:Array.isArray(order)?order.map(p=>p.id):[],
     balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot,ex:!!b.ex})),
-    piles:P.map(p=>({id:p.id,pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,isHuman:!!p.isHuman,name:p.name,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
+    piles:P.map(p=>({id:p.id,pile:p.pile,r0:p.r0,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,isHuman:!!p.isHuman,name:p.name,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
    });
   }catch(e){}
  }
+
+ function applyAuthoritativeRoundEnd(msg){
+  if(!ONL.active||!msg)return;
+  ONL._pendingRoundEnd=null;
+  GID++;
+  phase='pause';
+  ONL._pauseAt=Date.now();
+  shooter=null;
+  hideOnlineWaitBanner();
+  if(typeof msg.roundNo==='number')roundNo=msg.roundNo;
+  if(typeof msg.tStage==='number')ONL.tStage=msg.tStage;
+  if(Array.isArray(msg.piles)&&Array.isArray(P)){
+   msg.piles.forEach(mp=>{
+    const pl=P.find(x=>x.id===mp.id);
+    if(pl){
+     pl.pile=mp.pile;
+     if(mp.r0!=null)pl.r0=mp.r0;
+     pl.tir=!!mp.tir;
+     pl.out=!!mp.out;
+     pl.elimR=!!mp.elimR;
+    }
+   });
+  }
+  const botsOnly=isBotsOnlyOnlineGame();
+  if(botsOnly)ONL.rareInPlay=null;
+  const p0=P.find(x=>!x.remote)||P[0];
+  let rareWonTxt='';
+  if(!botsOnly&&p0&&!p0.out&&p0.r0!=null){
+   const net=p0.pile-p0.r0;
+   const others=P.filter(x=>x!==p0);
+   const topPile=others.length?Math.max(...others.map(x=>x.pile)):0;
+   const clearedPot=net>0&&(p0.pile>=topPile||/SANS-DAM/i.test(msg.text||''));
+   if(net>0){
+    addMarbles(net);
+    const bonus=net*10+(/SANS-DAM/i.test(msg.text||'')?45:15);
+    addOnlCoins(bonus);
+    if(ONL.rareInPlay&&clearedPot){
+     const rm=ONL.rareInPlay;
+     winRareMarbleOnline(rm);
+     ONL.rareInPlay=null;
+     rareWonTxt=`<br><b style="color:#ffd36b">✨ Bille rare remportée : ${rm.nm} (💎 ${rm.cost} FCFA) ajoutée à votre catalogue !</b>`;
+     showOnlToast(`✨ Vous avez gagné la bille rare : ${rm.nm} !`,false);
+    }
+    recordOnlineResult(net,false);
+   }
+  }
+  if(ONL.kind==='tournoi'&&!botsOnly&&msg.stageWinnerId===ONL.myId&&msg.stepGain>0){
+   addMarbles(msg.stepGain);
+   recordOnlineResult(msg.stepGain,true);
+  }
+  if(/SANS-DAM/i.test(msg.text||''))sansDamFX();
+  const bil=P.filter(p=>!p.out&&p.r0!=null).map(p=>{const n=p.pile-p.r0;return `${p.name} <b style="color:${n>=0?'#7be08f':'#ff8f7a'}">${n>=0?'+':'−'}${Math.abs(n)}</b> (${p.pile})`}).join(' · ');
+  updOnlineHud(ONL.kind==='tournoi'?`Étape : ${ONL.tStages[Math.min(3,ONL.tStage)]}`:'');
+  say((msg.text||'Fin de manche')+rareWonTxt+`<br>Bilan manche ${roundNo} (mise comprise) : ${bil}<br>Nouvelle manche…`);
+  hud();
+ }
+
+ function applyAuthoritativeNewRound(msg){
+  if(!ONL.active||!msg)return;
+  ONL._pendingNewRound=null;
+  GID++;
+  if(typeof msg.roundNo==='number')roundNo=msg.roundNo;
+  if(typeof msg.tStage==='number')ONL.tStage=msg.tStage;
+  if(msg.terId&&TERS[msg.terId]&&(!TER||TER.id!==msg.terId)){
+   TER=TERS[msg.terId];makeTerrain();
+  }
+  if(typeof msg.hz==='number')HZ=msg.hz;
+  if(typeof msg.sla==='number'){SLa=msg.sla;setSlope();}
+  clearTrails();OB=[];PU=[];B=[];shooter=null;cur=null;oi=0;qi=-1;
+  if(Array.isArray(msg.piles)&&Array.isArray(P)){
+   msg.piles.forEach(mp=>{
+    const pl=P.find(x=>x.id===mp.id);
+    if(pl){
+     pl.pile=mp.pile;
+     if(mp.r0!=null)pl.r0=mp.r0;
+     pl.tir=!!mp.tir;
+     pl.out=!!mp.out;
+     pl.elimR=!!mp.elimR;
+     pl.last=null;
+     pl._fromLine=false;
+    }
+   });
+  }
+  if(Array.isArray(msg.orderIds)&&msg.orderIds.length){
+   const rebuilt=msg.orderIds.map(id=>P.find(p=>p.id===id)).filter(Boolean);
+   if(rebuilt.length)order=rebuilt;
+  }
+  mode='order';phase='pause';ONL._pauseAt=Date.now();
+  setTech('roule');
+  hideOnlineWaitBanner();
+  updOnlineHud();
+  hud();
+  annShow(`<div style="font-size:15px;font-weight:800;color:#ffd36b">🔔 Manche ${roundNo} — Début de manche</div><div style="font-size:12px;opacity:.9;margin-top:2px">${TER.nom} · Mise ${cfg.mise} bille${cfg.mise>1?'s':''} · Lancer d’ordre</div>`,2200);
+  say((msg.elimTxt||'')+`<b>Manche ${roundNo}</b> (${TER.nom}) — lancer d'ordre : approchez la ligne sans la dépasser`);
+ }
+
+ function applyAuthoritativeGameOver(msg){
+  if(!msg)return;
+  ONL._pendingGameOver=null;
+  ONL._pendingRoundEnd=null;
+  ONL._pendingNewRound=null;
+  ONL._pendingSync=null;
+  GID++;
+  hideOnlineWaitBanner();
+  if(Array.isArray(msg.piles)&&Array.isArray(P)){
+   msg.piles.forEach(mp=>{
+    const pl=P.find(x=>x.id===mp.id);
+    if(pl){pl.pile=mp.pile;pl.out=!!mp.out;}
+   });
+  }
+  const botsOnly=isBotsOnlyOnlineGame();
+  if(msg.tournoiEnd){
+   const iWon=msg.winnerId===ONL.myId;
+   const prize=msg.prize||getTournamentPayout(3);
+   const cons=msg.cons||Math.max(1,Math.round(ONL.entryFee*.25));
+   if(!botsOnly){
+    addMarbles(iWon?prize:cons);
+    recordOnlineResult(iWon?prize:cons,iWon);
+   }
+   ONL.active=false;$('onl-hud').style.display='none';
+   sfx(iWon?'sansdam':'prison');
+   if(iWon)confetti(220);
+   phase='menu';B=[];
+   const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}`).join('<br>');
+   $('res').innerHTML=(iWon
+    ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
+    :`🌐 <b>Fin du tournoi en ligne (${ONL.roomCode})</b><br>Vainqueur : <b>${msg.winnerName||'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)+'<br><br>'+rows;
+   $('menu').querySelector('h1').textContent=iWon?'Champion !':'Tournoi terminé';
+   $('menu').classList.remove('h');resize();
+   return;
+  }
+  const w=(msg.winnerId&&Array.isArray(P))?P.find(p=>p.id===msg.winnerId):null;
+  over(w,msg.why||'',!!msg.isDraw,true);
+ }
+
+ window.__onlFlushPending=function(){
+  if(!ONL.active||ONL.isHost||phase==='run')return;
+  if(ONL._pendingGameOver){const m=ONL._pendingGameOver;ONL._pendingGameOver=null;applyAuthoritativeGameOver(m);return}
+  if(ONL._pendingRoundEnd){const m=ONL._pendingRoundEnd;ONL._pendingRoundEnd=null;applyAuthoritativeRoundEnd(m);}
+  if(ONL._pendingNewRound){const m=ONL._pendingNewRound;ONL._pendingNewRound=null;applyAuthoritativeNewRound(m);}
+  if(ONL._pendingSync){const m=ONL._pendingSync;ONL._pendingSync=null;applyAuthoritativeSync(m);}
+ };
+
+ window.__onlBroadcastNewRound=function(elimTxt){
+  if(!ONL.active||!ONL.isHost||!ONL.bc)return;
+  ONL._syncSeq=(ONL._syncSeq||0)+1;
+  try{
+   ONL.bc.postMessage({
+    type:'new_round',
+    seq:ONL._syncSeq,
+    sender:ONL.myId,
+    roundNo,
+    tStage:ONL.tStage||0,
+    terId:TER?TER.id:null,
+    hz:HZ,
+    sla:SLa,
+    elimTxt:elimTxt||'',
+    orderIds:Array.isArray(order)?order.map(p=>p.id):[],
+    piles:P.map(p=>({id:p.id,pile:p.pile,r0:p.r0,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR}))
+   });
+  }catch(e){}
+ };
 
  function applyAuthoritativeSync(msg){
   if(!ONL.active||!msg)return;
@@ -6139,11 +6327,16 @@ function setAmbMenu(){
    return;
   }
   ONL._pendingSync=null;
+  const modeOrRoundChanged=(msg.mode&&msg.mode!==mode)||(typeof msg.roundNo==='number'&&msg.roundNo!==roundNo);
   if(msg.mode)mode=msg.mode;
   if(typeof msg.roundNo==='number')roundNo=msg.roundNo;
+  if(typeof msg.tStage==='number')ONL.tStage=msg.tStage;
+  if(typeof msg.hz==='number')HZ=msg.hz;
+  if(typeof msg.sla==='number'){SLa=msg.sla;setSlope();}
   if(msg.terId&&TERS[msg.terId]&&TER&&TER.id!==msg.terId){
    TER=TERS[msg.terId];makeTerrain();
   }
+  if(modeOrRoundChanged){GID++;clearTrails();}
   if(Array.isArray(msg.players)&&msg.players.length){
    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
    msg.players.forEach(pl=>{
@@ -6159,6 +6352,7 @@ function setAmbMenu(){
   if(Array.isArray(msg.piles)&&msg.piles.length===P.length){
    for(let i=0;i<P.length;i++){
     P[i].pile=msg.piles[i].pile;
+    if(msg.piles[i].r0!=null)P[i].r0=msg.piles[i].r0;
     P[i].tir=msg.piles[i].tir;
     P[i].out=msg.piles[i].out;
     P[i].elimR=msg.piles[i].elimR;
@@ -6184,10 +6378,14 @@ function setAmbMenu(){
    }
   }
   // Resynchronise le tour actif et la position du tireur avec l'hôte (cohérence garantie)
-  if(msg.phase==='ready'&&msg.curId){
+  if(msg.phase==='pause'){
+   phase='pause';
+   ONL._pauseAt=Date.now();
+   hideOnlineWaitBanner();
+  }else if(msg.phase==='ready'&&msg.curId){
    const tgtP=P.find(p=>p.id===msg.curId);
    if(tgtP){
-    const turnChanged=!cur||cur.id!==tgtP.id||phase!=='ready';
+    const turnChanged=modeOrRoundChanged||!cur||cur.id!==tgtP.id||phase!=='ready';
     if(typeof msg.qi==='number')qi=msg.qi;
     if(typeof msg.oi==='number')oi=msg.oi;
     cur=tgtP;
@@ -7685,30 +7883,38 @@ function setAmbMenu(){
  let _suppressNetFire=false;
  function executeRemoteFire(ang,v,eff,chosenTech,px,py,hitOpt,elevOpt){
   if(!shooter||phase!=='ready')return;
-  if(canPlace&&typeof px==='number'&&typeof py==='number'&&valid(px,py)){
+  if(typeof px==='number'&&typeof py==='number'){
    shooter.x=px;shooter.y=py;
   }
   setTech(chosenTech||'volee');
   if(typeof syncHitUI==='function'&&(hitOpt||elevOpt!=null))syncHitUI(hitOpt||{x:0,y:0},elevOpt);
   _suppressNetFire=true;
-  try{fire(ang,v,eff,chosenTech||'volee',hitOpt||null,elevOpt!=null?elevOpt:null)}finally{_suppressNetFire=false}
+  window.__onlNoDispersion=true;
+  try{fire(ang,v,eff,chosenTech||'volee',hitOpt||null,elevOpt!=null?elevOpt:null)}finally{_suppressNetFire=false;window.__onlNoDispersion=false}
  }
 
  const _origFireOnl=fire;
  fire=function(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
-  if(ONL.active&&!_suppressNetFire){
+  const shouldBroadcast=ONL.active&&!_suppressNetFire;
+  let sendCur=null,sendPx=0,sendPy=0,hSend=null,eSend=4;
+  if(shouldBroadcast){
    if(!cur||phase!=='ready')return;
    if(cur.remote&&!(ONL.isHost&&!cur.isHuman))return;
-   if(ONL.bc&&shooter){
-    try{
-     const hSend=hitOpt||(window.HIT?{x:window.HIT.x||0,y:window.HIT.y||0}:{x:0,y:0});
-     const eSend=elevOpt!=null?elevOpt:(window.VOLEE_ELEV?window.VOLEE_ELEV.deg:4);
-     ONL.bc.postMessage({type:'fire',sender:ONL.myId,playerId:cur.id,ang,v,eff,tech:chosenTech,px:shooter.x,py:shooter.y,hit:hSend,elev:eSend});
-    }catch(e){}
-   }
+   sendCur=cur;
+   if(shooter){sendPx=shooter.x;sendPy=shooter.y;}
+   hSend=hitOpt||(window.HIT?{x:window.HIT.x||0,y:window.HIT.y||0}:{x:0,y:0});
+   eSend=elevOpt!=null?elevOpt:(window.VOLEE_ELEV?window.VOLEE_ELEV.deg:4);
   }
   hideOnlineWaitBanner();
-  return _origFireOnl.apply(this,arguments);
+  const r=_origFireOnl.apply(this,arguments);
+  if(shouldBroadcast&&ONL.bc&&shooter&&sendCur){
+   try{
+    const finalAng=typeof shooter._sentAng==='number'?shooter._sentAng:ang;
+    const finalV=typeof shooter._sentV==='number'?shooter._sentV:v;
+    ONL.bc.postMessage({type:'fire',sender:ONL.myId,playerId:sendCur.id,ang:finalAng,v:finalV,eff,tech:chosenTech,px:sendPx,py:sendPy,hit:hSend,elev:eSend});
+   }catch(e){}
+  }
+  return r;
  };
 
  const _origEvalOnl=evaluate;
@@ -7770,18 +7976,19 @@ function setAmbMenu(){
   onlWaitBanner.style.opacity='1';
  }
  window.__hideOnlBanner=hideOnlineWaitBanner;
- window.__onlBroadcastOver=function(w,why,isDraw){
-  if(!ONL.active||!ONL.isHost||!ONL.bc)return;
-  try{
-   ONL.bc.postMessage({
-    type:'game_over',
-    sender:ONL.myId,
-    winnerId:w?w.id:null,
-    why:why||'',
-    isDraw:!!isDraw,
-    piles:Array.isArray(P)?P.map(p=>({id:p.id,pile:p.pile,out:!!p.out})):[]
-   });
-  }catch(e){}
+ window.__onlBroadcastOver=function(w,why,isDraw,extra){
+  if(!ONL.isHost||!ONL.bc)return;
+  const payload=Object.assign({
+   type:'game_over',
+   sender:ONL.myId,
+   winnerId:w?w.id:null,
+   winnerName:w?w.name:'',
+   why:why||'',
+   isDraw:!!isDraw,
+   piles:Array.isArray(P)?P.map(p=>({id:p.id,pile:p.pile,out:!!p.out})):[]
+  },extra||{});
+  ONL._lastGameOver=payload;
+  try{ONL.bc.postMessage(payload)}catch(e){}
  };
 
  function updateOnlineTurnNotif(){
@@ -7852,9 +8059,12 @@ function setAmbMenu(){
  ONL.watchdogTimer=setInterval(()=>{
   if(phase==='menu'){hideOnlineWaitBanner();return}
   if(!ONL.active)return;
-  if(!ONL.isHost&&ONL._pendingSync&&phase!=='run'){
-   const ps=ONL._pendingSync;ONL._pendingSync=null;
-   applyAuthoritativeSync(ps);
+  if(!ONL.isHost&&phase!=='run'){
+   if(typeof window.__onlFlushPending==='function')window.__onlFlushPending();
+   if(phase==='pause'&&Date.now()-(ONL._pauseAt||0)>2200){
+    ONL._pauseAt=Date.now();
+    if(ONL.bc){try{ONL.bc.postMessage({type:'sync_req',sender:ONL.myId})}catch(e){}}
+   }
   }
   if(ONL.isHost&&phase==='ready'){
    ONL._hbCount=(ONL._hbCount||0)+1;
@@ -7921,7 +8131,7 @@ function setAmbMenu(){
    }
    addMarbles(-ONL.entryFee);
   }
-  ONL.active=true;ONL._leaveSent=false;ONL._lastSyncSeq=0;ONL._pendingSync=null;ONL._syncSeq=0;
+  ONL.active=true;ONL._leaveSent=false;ONL._lastSyncSeq=0;ONL._pendingSync=null;ONL._pendingRoundEnd=null;ONL._pendingNewRound=null;ONL._pendingGameOver=null;ONL._lastGameOver=null;ONL._syncSeq=0;ONL._pauseAt=Date.now();
   ONL.tStage=0;
   ONL.tWins=0;
   const cat=getRareCatalogue();
@@ -8010,6 +8220,9 @@ function setAmbMenu(){
  const _origEndRound=endRound;
  endRound=function(t){
   if(!ONL.active)return _origEndRound(t);
+  // En mode en ligne, seul l'hôte décide la fin de manche et la diffuse aux clients
+  if(!ONL.isHost)return;
+  hideOnlineWaitBanner();
   const botsOnly=isBotsOnlyOnlineGame();
   if(botsOnly)ONL.rareInPlay=null;
   const p0=P.find(x=>!x.remote)||P[0];
@@ -8033,52 +8246,89 @@ function setAmbMenu(){
     recordOnlineResult(net,false);
    }
   }
+  const sendRoundEnd=(finalTxt,stageWinnerId,stepGain)=>{
+   if(!ONL.bc)return;
+   ONL._syncSeq=(ONL._syncSeq||0)+1;
+   try{
+    ONL.bc.postMessage({
+     type:'round_end',
+     seq:ONL._syncSeq,
+     sender:ONL.myId,
+     text:finalTxt,
+     roundNo,
+     tStage:ONL.tStage||0,
+     stageWinnerId:stageWinnerId||null,
+     stepGain:stepGain||0,
+     piles:P.map(p=>({id:p.id,pile:p.pile,r0:p.r0,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR}))
+    });
+   }catch(e){}
+  };
   if(ONL.kind==='tournoi'){
-   const others=P.filter(x=>x!==p0);
-   const bestOther=others.length?Math.max(...others.map(x=>x.pile)):0;
-   const wonStage=p0.pile>=bestOther;
-   if(wonStage){
-    ONL.tWins++;
-    const prize=getTournamentPayout(ONL.tStage);
-    if(ONL.tStage<ONL.tStages.length-1){
-     const stepGain=Math.max(1,Math.round(prize*.35));
-     if(!botsOnly){
-      addMarbles(stepGain);
-      recordOnlineResult(stepGain,true);
+   if(botsOnly){
+    const others=P.filter(x=>x!==p0);
+    const bestOther=others.length?Math.max(...others.map(x=>x.pile)):0;
+    const wonStage=p0.pile>=bestOther;
+    if(wonStage){
+     ONL.tWins++;
+     if(ONL.tStage<ONL.tStages.length-1){
+      ONL.tStage++;
+      updOnlineHud(`Qualifié ! Prochaine étape : ${ONL.tStages[ONL.tStage]}`);
+      _origEndRound(t+`<br><b>${p0.name} se qualifie</b> pour <em>${ONL.tStages[ONL.tStage]}</em> (bots uniquement : aucune bille en jeu) !`);
+      return;
+     }else{
+      ONL.active=false;$('onl-hud').style.display='none';
+      sfx('sansdam');confetti(220);phase='menu';B=[];
+      $('res').innerHTML=`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
+      $('menu').classList.remove('h');resize();
+      return;
      }
-     ONL.tStage++;
-     updOnlineHud(`Qualifié ! Prochaine étape : ${ONL.tStages[ONL.tStage]}`);
-     _origEndRound(t+`<br><b>${p0.name} se qualifie</b> pour <em>${ONL.tStages[ONL.tStage]}</em>${botsOnly?' (bots uniquement : aucune bille en jeu)':` (+${stepGain} billes)`} !`);
-     return;
     }else{
-     if(!botsOnly){
-      addMarbles(prize);
-      recordOnlineResult(prize,true);
-     }
      ONL.active=false;$('onl-hud').style.display='none';
-     sfx('sansdam');confetti(220);
      phase='menu';B=[];
-     $('res').innerHTML=botsOnly
-      ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
-      :`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
+     $('res').innerHTML=`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
      $('menu').classList.remove('h');resize();
      return;
     }
    }else{
-    const cons=Math.max(1,Math.round(ONL.entryFee*.25));
-    if(!botsOnly){
-     addMarbles(cons);
-     recordOnlineResult(cons,false);
+    // Tournoi entre joueurs humains : tous les joueurs avancent ensemble ou terminent ensemble (jamais d'un seul côté)
+    if(checkZeroMarbleEnd(false))return;
+    const sorted=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile);
+    const leader=sorted[0];
+    const prize=getTournamentPayout(ONL.tStage);
+    if(ONL.tStage<ONL.tStages.length-1){
+     const stepGain=Math.max(1,Math.round(prize*.35));
+     if(leader&&leader.id===ONL.myId){
+      ONL.tWins++;
+      addMarbles(stepGain);
+      recordOnlineResult(stepGain,true);
+     }
+     ONL.tStage++;
+     const stageMsg=t+`<br><b>${leader?leader.name:'Leader'} mène l’étape</b> (+${stepGain} billes) · Prochaine étape : <em>${ONL.tStages[ONL.tStage]}</em>`;
+     updOnlineHud(`Étape : ${ONL.tStages[ONL.tStage]}`);
+     sendRoundEnd(stageMsg,leader?leader.id:null,stepGain);
+     _origEndRound(stageMsg+rareWonTxt);
+     return;
+    }else{
+     const cons=Math.max(1,Math.round(ONL.entryFee*.25));
+     const iWon=leader&&leader.id===ONL.myId;
+     window.__onlBroadcastOver(leader,'',false,{tournoiEnd:true,prize,cons});
+     addMarbles(iWon?prize:cons);
+     recordOnlineResult(iWon?prize:cons,iWon);
+     ONL.active=false;$('onl-hud').style.display='none';
+     sfx(iWon?'sansdam':'prison');
+     if(iWon)confetti(220);
+     phase='menu';B=[];
+     const rows=sorted.map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}`).join('<br>');
+     $('res').innerHTML=(iWon
+      ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
+      :`🌐 <b>Fin du tournoi en ligne (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)+'<br><br>'+rows;
+     $('menu').querySelector('h1').textContent=iWon?'Champion !':'Tournoi terminé';
+     $('menu').classList.remove('h');resize();
+     return;
     }
-    ONL.active=false;$('onl-hud').style.display='none';
-    phase='menu';B=[];
-    $('res').innerHTML=botsOnly
-     ?`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
-     :`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
-    $('menu').classList.remove('h');resize();
-    return;
    }
   }
+  sendRoundEnd(t,null,0);
   _origEndRound(t+rareWonTxt);
  };
 
