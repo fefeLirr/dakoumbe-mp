@@ -6785,6 +6785,7 @@ function setAmbMenu(){
      ?'<b>Hôte du salon (2 à 4 joueurs)</b> : partagez le code du salon ou ajoutez des bots, puis lancez.'
      :'<b>Connecté au salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
 
+  if($('onl-profile-card'))$('onl-profile-card').style.display=ONL.tab==='ranking'?'none':'flex';
   $('onl-lobby-pane').style.display=ONL.tab==='lobby'?'flex':'none';
   $('onl-lb-pane').style.display=ONL.tab==='ranking'?'flex':'none';
   if($('onl-cfg-box')){
