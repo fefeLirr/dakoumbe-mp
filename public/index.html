@@ -1948,7 +1948,11 @@ function aiProfileOf(pl){
 }
 function aiAct(){
  const gid=GID,prof=aiProfileOf(cur);
- setTimeout(()=>{if(gid!==GID||phase!=='ready'||!cur||!cur.ai||!shooter)return;mode==='order'?aiThrow():aiShoot()},prof.delay||240);
+ setTimeout(()=>{
+  if(gid!==GID||phase!=='ready'||!cur||!cur.ai||!shooter)return;
+  if(typeof ONL!=='undefined'&&ONL&&ONL.active&&(cur.isHuman||!ONL.isHost||!cur.remote))return;
+  mode==='order'?aiThrow():aiShoot();
+ },prof.delay||240);
 }
 /* IA : niveau augmenté de +15 % (facteur de bruit x0,85) + profil de jeu. En Coupe du Cadre l'IA se renforce encore de 5 % par round (max 30 %). */
 function aiK(pl){
@@ -1998,6 +2002,7 @@ function aiChooseHit(best,chosen,v){
  return{x:hx,y:hy,eff};
 }
 function aiThrow(){
+ if(typeof ONL!=='undefined'&&ONL&&ONL.active&&cur&&(cur.isHuman||!ONL.isHost||!cur.remote))return;
  const K=aiK(),sg=[.1,.06,.03][cfg.diff]*K,sa=[4,2,1][cfg.diff]*K*Math.PI/180;
  const d=shooter.y-LY-.5;
  // Compensation de la résistance de l'air / vent de face en roulé (à partir de Normal)
@@ -2099,6 +2104,7 @@ function aiFindPositioning(curBest,T0){
 }
 
 function aiShoot(){
+ if(typeof ONL!=='undefined'&&ONL&&ONL.active&&cur&&(cur.isHuman||!ONL.isHost||!cur.remote))return;
  const prof=aiProfileOf(cur);
  const T0=B.filter(b=>!b.shot),pos=[],T=T0.length&&Math.random()<[.52,.30,.15][cfg.diff]*aiK()?[T0[Math.floor(Math.random()*T0.length)]]:T0;
  if(canPlace&&!cur.last){for(let k=0;k<48;k++)for(const m of[6.5,10]){const a=k/48*6.2832,c=Math.cos(a),s=Math.sin(a),t=(()=>{let k=1;while(k<90&&sd(FR.cx+c*k,FR.cy+s*k)<m)k+=.5;return k})(),x=FR.cx+c*t,y=FR.cy+s*t;
@@ -5852,7 +5858,7 @@ function setAmbMenu(){
   }
   if(msg.type==='join_accepted'&&msg.target===ONL.myId){
    if(Array.isArray(msg.players)&&msg.players.length){
-    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
+    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId,isHuman:(typeof p.isHuman==='boolean'?p.isHuman:!/^bot_/i.test(String(p.id||'')))}));
    }
    if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
    if(msg.duelCfg)ONL.duelCfg=msg.duelCfg;
@@ -5900,7 +5906,7 @@ function setAmbMenu(){
   }
   if(msg.type==='state'&&!ONL.isHost){
    if(Array.isArray(msg.players)){
-    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
+    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId,isHuman:(typeof p.isHuman==='boolean'?p.isHuman:!/^bot_/i.test(String(p.id||'')))}));
     if(typeof msg.kind==='string')ONL.kind=msg.kind;
     if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
     if(msg.duelCfg)ONL.duelCfg=msg.duelCfg;
@@ -5910,7 +5916,7 @@ function setAmbMenu(){
   }
   if(msg.type==='start'){
    if(Array.isArray(msg.players)&&msg.players.length){
-    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
+    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId,isHuman:(typeof p.isHuman==='boolean'?p.isHuman:!/^bot_/i.test(String(p.id||'')))}));
    }
    if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
    launchOnlineSession(msg.kind,true,msg);
@@ -6081,7 +6087,7 @@ function setAmbMenu(){
    TER=TERS[msg.terId];makeTerrain();
   }
   if(Array.isArray(msg.players)&&msg.players.length){
-   ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
+   ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId,isHuman:(typeof p.isHuman==='boolean'?p.isHuman:!/^bot_/i.test(String(p.id||'')))}));
    msg.players.forEach(pl=>{
     if(!P.some(x=>x.id===pl.id)){
      integrateMidGamePlayer(pl.id,pl.name,pl.ping||24);
@@ -7746,7 +7752,8 @@ function setAmbMenu(){
   const elapsed=Date.now()-(ONL._turnStartAt||Date.now());
   if(phase==='ready'&&cur){
    if(ONL.isHost){
-    if(cur.remote&&!cur.isHuman&&elapsed>4500){
+    const _curIsHum=(typeof cur.isHuman==='boolean')?cur.isHuman:!/^bot_/i.test(String(cur.id||''));
+    if(cur.remote&&!_curIsHum&&elapsed>4500){
      ONL._turnStartAt=Date.now();
      _origAiAct();
     }else if(cur.remote&&cur.isHuman&&elapsed>15000&&!ONL._afkWarned){
@@ -7767,9 +7774,12 @@ function setAmbMenu(){
 
  const _origAiAct=aiAct;
  aiAct=function(){
-  if(ONL.active&&cur&&cur.remote){
+  if(ONL.active&&cur){
+   if(!cur.remote)return;
    showOnlineWaitBanner(cur.name,getTurnPlayerColor(cur),false);
-   if(cur.isHuman){
+   const isHum=(typeof cur.isHuman==='boolean')?cur.isHuman:!/^bot_/i.test(String(cur.id||''));
+   if(isHum){
+    cur.isHuman=true;
     say(`🌐 En attente du tir de <b>${cur.name}</b>…`);
     return;
    }
@@ -7867,7 +7877,8 @@ function setAmbMenu(){
    const isMe=pl.id===ONL.myId;
    const nm=isMe?(cleanName($('pname').value)||pl.name||'Joueur'):(pl.name||NAMES[i]||'Rival');
    NAMES[i]=nm;
-   return {i,id:pl.id,name:nm,ai:!isMe,remote:!isMe,isHuman:!!pl.isHuman,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null};
+   const isHum=isMe?true:(typeof pl.isHuman==='boolean'?pl.isHuman:!/^bot_/i.test(String(pl.id||'')));
+   return {i,id:pl.id,name:nm,ai:!isMe,remote:!isMe,isHuman:isHum,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null};
   });
   roundNo=0;(tbarE.style.display='none',tbarE.dataset.active='');annE.style.opacity=0;
   $('onl-hud').style.display='block';
