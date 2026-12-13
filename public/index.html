@@ -7223,8 +7223,53 @@ function setAmbMenu(){
   if(ONL.bc&&!ONL.isHost){try{ONL.bc.postMessage({type:'leave',sender:ONL.myId})}catch(e){}}
  });
 
+ const abandonOv=document.createElement('div');
+ abandonOv.id='onl-abandon-ov';
+ abandonOv.className='ov h';
+ abandonOv.style.zIndex='9999';
+ abandonOv.innerHTML=`
+  <div class="card" style="max-width:380px;text-align:center">
+   <h2 style="margin:0 0 8px;font-size:19px;color:#ffb3a6">⚠️ Abandonner la partie en ligne ?</h2>
+   <p style="margin:0 0 12px;font-size:14px;line-height:1.45;color:#f5e6cf">
+    Abandonner une partie en ligne vous fera perdre <b style="color:#ff8f7d">4 billes</b>.<br>
+    <span id="onl-abandon-bal" style="font-size:12px;color:#ffd36b"></span>
+   </p>
+   <div style="display:flex;flex-direction:column;gap:8px">
+    <button class="act" id="onl-abandon-cancel" type="button">Continuer la partie</button>
+    <button class="sec" id="onl-abandon-confirm" type="button" style="border-color:rgba(229,72,59,.6);background:rgba(229,72,59,.18);color:#ffb3a6">🏳️ Confirmer l’abandon (-4 billes)</button>
+   </div>
+  </div>`;
+ document.body.appendChild(abandonOv);
+
  const _origMb=$('mb').onclick;
- $('mb').onclick=()=>{ONL.active=false;$('onl-hud').style.display='none';if(_origMb)_origMb()};
+ function doAbandonOnline(){
+  abandonOv.classList.add('h');
+  addMarbles(-4);
+  recordOnlineResult(-4,false);
+  if(ONL.bc&&!ONL.isHost){try{ONL.bc.postMessage({type:'leave',sender:ONL.myId})}catch(e){}}
+  ONL.active=false;
+  $('onl-hud').style.display='none';
+  if(_origMb)_origMb();
+  const rem=ldOnlVault().marbles||0;
+  const resEl=$('res');
+  if(resEl)resEl.innerHTML=`🏳️ <b>Partie en ligne abandonnée</b> · Pénalité : <b style="color:#ff8f7d">-4 billes</b> · Trésor en ligne : <b>⚪ ${rem} billes</b>`;
+  if(typeof sfx==='function')sfx('miss');
+ }
+ $('onl-abandon-cancel').onclick=()=>{abandonOv.classList.add('h');if(typeof sfx==='function')sfx('ok')};
+ $('onl-abandon-confirm').onclick=()=>doAbandonOnline();
+
+ $('mb').onclick=()=>{
+  if(ONL.active){
+   const cur=ldOnlVault().marbles||0;
+   const bal=$('onl-abandon-bal');
+   if(bal)bal.textContent=`Solde actuel : ⚪ ${cur} billes → ⚪ ${Math.max(0,cur-4)} billes`;
+   if($('pause-ov'))$('pause-ov').classList.add('h');
+   abandonOv.classList.remove('h');
+   if(typeof sfx==='function')sfx('ping');
+   return;
+  }
+  ONL.active=false;$('onl-hud').style.display='none';if(_origMb)_origMb();
+ };
 })();
 
 
