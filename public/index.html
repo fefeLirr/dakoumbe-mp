@@ -6694,6 +6694,8 @@ function setAmbMenu(){
     if(ONL.duelWs!==ws)return;
     ONL._duelLastMsg=Date.now();
     syncMyProfile();
+    try{ws.send(JSON.stringify({type:'pub_pre_query',sender:ONL.myId}))}catch(e){}
+    if(ONL.inPublicPre)broadcastPubPrePresence(ONL.inPublicPre.id);
     pingIv=setInterval(()=>{
      if(ONL.duelWs!==ws)return;
      if(ws.readyState===1){
@@ -6722,6 +6724,14 @@ function setAmbMenu(){
      return;
     }
     if(msg.sender===ONL.myId)return;
+    if(msg.type==='pub_pre_presence'){
+     updatePubPreWaiter(msg.sender,msg.preId||'');
+     return;
+    }
+    if(msg.type==='pub_pre_query'){
+     if(ONL.inPublicPre)broadcastPubPrePresence(ONL.inPublicPre.id);
+     return;
+    }
     const myName=(getMyPlayerName()).trim().toLowerCase();
     const isForMe=(msg.toUid&&msg.toUid===ONL.myId)||(msg.toName&&String(msg.toName).trim().toLowerCase()===myName);
     if(msg.type==='duel_invite'&&isForMe){
@@ -7209,9 +7219,66 @@ function setAmbMenu(){
   ONL._pubWaitLeft=0;
  }
 
+ ONL._pubPreWaiters={};
+ let _pubPreBc=null;
+ function ensurePubPreChannel(){
+  if(_pubPreBc||typeof BroadcastChannel==='undefined')return;
+  try{
+   _pubPreBc=new BroadcastChannel('bac_dakoumbe_pub_pre');
+   _pubPreBc.onmessage=(ev)=>{
+    const m=ev.data;
+    if(!m||m.sender===ONL.myId)return;
+    if(m.type==='pub_pre_presence')updatePubPreWaiter(m.sender,m.preId||'');
+    else if(m.type==='pub_pre_query'&&ONL.inPublicPre)broadcastPubPrePresence(ONL.inPublicPre.id);
+   };
+   _pubPreBc.postMessage({type:'pub_pre_query',sender:ONL.myId});
+  }catch(e){}
+ }
+ ensurePubPreChannel();
+
+ function broadcastPubPrePresence(preId){
+  const payload={type:'pub_pre_presence',sender:ONL.myId,preId:preId||''};
+  if(ONL.duelWs&&ONL.duelWs.readyState===1){
+   try{ONL.duelWs.send(JSON.stringify(payload))}catch(e){}
+  }
+  if(_pubPreBc){
+   try{_pubPreBc.postMessage(payload)}catch(e){}
+  }
+ }
+
+ function updatePubPreWaiter(uid,preId){
+  if(!uid)return;
+  if(!ONL._pubPreWaiters)ONL._pubPreWaiters={};
+  Object.keys(ONL._pubPreWaiters).forEach(k=>{
+   if(ONL._pubPreWaiters[k]&&ONL._pubPreWaiters[k][uid])delete ONL._pubPreWaiters[k][uid];
+  });
+  if(preId){
+   if(!ONL._pubPreWaiters[preId])ONL._pubPreWaiters[preId]={};
+   ONL._pubPreWaiters[preId][uid]=Date.now();
+  }
+  renderPublicPreSessions();
+ }
+
+ function getPubPreWaitCount(preId){
+  const now=Date.now();
+  const map=(ONL._pubPreWaiters&&ONL._pubPreWaiters[preId])||{};
+  let cnt=0;
+  Object.keys(map).forEach(uid=>{
+   if(now-map[uid]>22000)delete map[uid];
+   else cnt++;
+  });
+  if(ONL.inPublicPre&&ONL.inPublicPre.id===preId){
+   const humanInRoom=Array.isArray(ONL.players)?ONL.players.filter(p=>p.isHuman!==false).length:1;
+   cnt=Math.max(cnt,humanInRoom,1);
+  }
+  return Math.min(4,cnt);
+ }
+
  function leavePublicPreSession(){
   clearPublicPreTimer();
   ONL.inPublicPre=null;
+  updatePubPreWaiter(ONL.myId,'');
+  broadcastPubPrePresence('');
   closePreWaitModal();
   const preList=$('onl-pub-pre-list');
   if(preList)preList._lastKey='';
@@ -7237,16 +7304,21 @@ function setAmbMenu(){
   ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
   ensureChannel(ps.code);
   if(ONL.bc){try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName,ping:14,pubPre:ps.id})}catch(e){}}
+  updatePubPreWaiter(ONL.myId,ps.id);
+  broadcastPubPrePresence(ps.id);
   ONL._pubWaitLeft=ps.waitSec||15;
   renderPreWaitModal();
   ONL._pubTimer=setInterval(()=>{
    if(!ONL.inPublicPre||ONL.active){clearPublicPreTimer();closePreWaitModal();return}
    ONL._pubWaitLeft=Math.max(0,(ONL._pubWaitLeft||0)-1);
+   if(ONL._pubWaitLeft%4===0)broadcastPubPrePresence(ps.id);
    renderPublicPreSessions();
    renderPreWaitModal();
    if(ONL._pubWaitLeft<=0){
     clearPublicPreTimer();
     ONL.inPublicPre=null;
+    updatePubPreWaiter(ONL.myId,'');
+    broadcastPubPrePresence('');
     closePreWaitModal();
     if(!ONL.isHost)ONL.isHost=true;
     if(ONL.players.length<2){
@@ -7289,17 +7361,23 @@ function setAmbMenu(){
     if(ps)joinPublicPreSession(ps);
    });
   }
-  const renderKey=activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle';
+  const countsKey=PUBLIC_PRESESSIONS.map(ps=>`${ps.id}=${getPubPreWaitCount(ps.id)}`).join(',');
+  const renderKey=(activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle')+'|'+countsKey;
   if(preList._lastKey!==renderKey){
    preList._lastKey=renderKey;
    preList.innerHTML=PUBLIC_PRESESSIONS.map(ps=>{
     const isCur=activePs&&activePs.id===ps.id;
+    const wCnt=getPubPreWaitCount(ps.id);
+    const waitBadge=wCnt>0
+     ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(45,189,110,.22);border:1px solid rgba(143,230,168,.55);color:#8fe6a8;font-weight:800">👥 ${wCnt}/4 en attente</small>`
+     :`<small style="margin-left:6px;color:#bca98d">👥 0/4 en attente</small>`;
     return `
     <div class="onl-prow" data-join-pre="${ps.id}" style="flex-wrap:wrap;gap:6px;cursor:pointer;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':''}">
-     <span>
-      <span class="onl-dot" style="background:${isCur?'#ffd36b':'#2dbd6e'}"></span>
+     <span style="display:flex;align-items:center;flex-wrap:wrap;gap:4px">
+      <span class="onl-dot" style="background:${isCur||wCnt>0?'#ffd36b':'#2dbd6e'}"></span>
       <b>${ps.title}</b>
       <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
+      ${waitBadge}
      </span>
      <span>
       ${isCur
@@ -8207,6 +8285,7 @@ function setAmbMenu(){
  $('onl-start').onclick=()=>{syncOnlCfgFromUI();launchOnlineSession(ONL.kind,false)};
 
  function notifyOnlineLeave(){
+  if(ONL.inPublicPre){try{broadcastPubPrePresence('')}catch(e){}}
   if(!ONL.bc||ONL._leaveSent)return;
   ONL._leaveSent=true;
   const me=ONL.players.find(p=>p.id===ONL.myId);
