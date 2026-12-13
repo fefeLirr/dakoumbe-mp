@@ -727,7 +727,7 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
  </div>
 </div>
 <script>
-const W=70,H=110,MX=10,MY=12,WT=W+2*MX,HT=H+2*MY,R=1.4,G=981,E=.92,MUS=.096,MUR=.056,VMAX=170,DT=1/300,AR=MUR*G,INERT=0.796875;let LY=14;
+const W=70,H=110,MX=10,MY=12,WT=W+2*MX,HT=H+2*MY,R=1.4,G=981,E=.92,MUS=.096,MUR=.056,VMAX=188.56,DT=1/300,AR=MUR*G,INERT=0.796875;let LY=14;
 const FR={x0:20,y0:43,x1:50,y1:73,cx:35,cy:58,w:30,h:30};
 const COLS=['#e5483b','#2f8fe0','#2dbd6e','#f2b01e'],NAMES=['Vous','Adèm','Kofi','Sènami'];
 const Z0_VOLEE=3.2,G_VOLEE=G*.45,TER_RND=1.62;
@@ -1628,7 +1628,7 @@ function step(){
    const mx=nx*cd-ny*sd2,my=nx*sd2+ny*cd;
    const jNorm=((1+eMat)*vnEff/invSum)*diveBoost*pr*(.22+.78*cutK)*.88;
    // À très courte distance : la cible résiste davantage au départ et la bille tirée conserve une part d'élan (traîne)
-   const tgResist=(1-.18*closeK)*.90,atDrag=1-.14*closeK;
+   const tgResist=(1-.162*closeK)*.99,atDrag=1-.14*closeK;
    const jTg=jNorm*topDamp*tgResist,jAt=jNorm*(nzTop>.16?(.62+.38*topDamp):1)*atDrag;
    if(tg===c){
     a.vx-=jAt/ma.m*mx;a.vy-=jAt/ma.m*my;
