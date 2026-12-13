@@ -5645,7 +5645,7 @@ function setAmbMenu(){
  const ONL={
   active:false,
   kind:'tournoi', // 'match' | 'tournoi'
-  tab:'lobby', // 'lobby' | 'ranking'
+  tab:'public', // 'public' | 'lobby' | 'ranking'
   entryFee:5, // nombre de billes misées en tournoi
   roomCode:'',
   isHost:true,
@@ -5703,6 +5703,34 @@ function setAmbMenu(){
    const reqName=cleanName(msg.name)||'Invité';
    if(ONL.active){
     if(ONL.players.some(p=>p.id===msg.sender))return;
+    // En salon public (pré-séance), intégration directe dans la partie en cours
+    if(String(ONL.roomCode||'').startsWith('PUB-')){
+     if(integrateMidGamePlayer(msg.sender,reqName,msg.ping||24)){
+      if(ONL.bc){
+       try{
+        ONL.bc.postMessage({
+         type:'join_accepted',
+         target:msg.sender,
+         sender:ONL.myId,
+         kind:ONL.kind,
+         entryFee:ONL.entryFee,
+         duelCfg:ONL.duelCfg,
+         players:ONL.players,
+         terId:TER&&TER.id?TER.id:'terre',
+         wx:[WX.ax||0,WX.ay||0],
+         phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,Q:Array.isArray(Q)?Q.slice():[],
+         balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
+         piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
+        });
+       }catch(e){}
+      }
+      broadcastRoomState();
+      broadcastAuthSync();
+      showOnlToast(`✅ ${reqName} a rejoint la partie en cours !`,false);
+      sfx('ok');
+     }
+     return;
+    }
     if(ONL.bc){try{ONL.bc.postMessage({type:'join_pending',target:msg.sender,sender:ONL.myId})}catch(e){}}
     showJoinRequestPopup(msg.sender,reqName,msg.ping||24);
     return;
@@ -5907,6 +5935,7 @@ function setAmbMenu(){
 
  function applyAuthoritativeSync(msg){
   if(!ONL.active||!msg)return;
+  if(Array.isArray(msg.Q)&&msg.Q.length){Q=msg.Q.slice();}
   if(Array.isArray(msg.piles)&&msg.piles.length===P.length){
    for(let i=0;i<P.length;i++){
     P[i].pile=msg.piles[i].pile;
@@ -6207,7 +6236,7 @@ function setAmbMenu(){
   document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===ONL.tab));
   renderOnlineLobby();
   $('onl-ov').classList.remove('h');
-  if(!hasCustomOnlinePseudo())openMandatoryPseudoModal();
+  if(!hasCustomOnlinePseudo())openMandatoryPseudoModal(false);
   sfx('ping');
  }
 
@@ -6918,6 +6947,238 @@ function setAmbMenu(){
   });
  }
 
+ const PUBLIC_PRESESSIONS=[
+  {id:'pub1',code:'PUB-COUR',title:'Cour ouverte · Rapide',ter:'allee',wx:'soleil',mise:2,start:15,lay:'ligne',waitSec:15},
+  {id:'pub2',code:'PUB-TERRE',title:'Terre battue · Classique',ter:'terre',wx:'auto',mise:4,start:15,lay:'ligne',waitSec:15},
+  {id:'pub3',code:'PUB-SABLE',title:'Sable fin · Enjeu +',ter:'sable',wx:'auto',mise:5,start:20,lay:'tas',waitSec:15}
+ ];
+
+ function clearPublicPreTimer(){
+  if(ONL._pubTimer){clearInterval(ONL._pubTimer);ONL._pubTimer=null}
+  ONL._pubWaitLeft=0;
+ }
+
+ function leavePublicPreSession(){
+  clearPublicPreTimer();
+  ONL.inPublicPre=null;
+  closeChannel();
+  ONL.roomCode=genCode();
+  ONL.isHost=true;
+  const myName=getMyPlayerName();
+  ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
+  ensureChannel(ONL.roomCode);
+  renderOnlineLobby();
+ }
+
+ function joinPublicPreSession(ps){
+  if(!ps)return;
+  if(!hasCustomOnlinePseudo()){openMandatoryPseudoModal(false);return}
+  clearPublicPreTimer();
+  ONL.inPublicPre=ps;
+  ONL.kind='match';
+  ONL.roomCode=ps.code;
+  ONL.entryFee=ps.mise;
+  ONL.duelCfg={ter:ps.ter,wx:ps.wx,start:ps.start,mise:ps.mise,lay:ps.lay};
+  ONL.isHost=true;
+  const myName=getMyPlayerName();
+  ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
+  ensureChannel(ps.code);
+  if(ONL.bc){try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName,ping:14,pubPre:ps.id})}catch(e){}}
+  ONL._pubWaitLeft=ps.waitSec||15;
+  ONL._pubTimer=setInterval(()=>{
+   if(!ONL.inPublicPre||ONL.active){clearPublicPreTimer();return}
+   ONL._pubWaitLeft=Math.max(0,(ONL._pubWaitLeft||0)-1);
+   renderPublicPreSessions();
+   if(ONL._pubWaitLeft<=0){
+    clearPublicPreTimer();
+    const curPs=ONL.inPublicPre;
+    ONL.inPublicPre=null;
+    if(ONL.isHost){
+     while(ONL.players.length<2){
+      addRivalPlayer();
+     }
+     launchOnlineSession('match',false);
+    }else if(!ONL.active){
+     // Si aucun hôte n'a lancé, on bascule en hôte avec bots
+     ONL.isHost=true;
+     while(ONL.players.length<2)addRivalPlayer();
+     launchOnlineSession('match',false);
+    }
+   }
+  },1000);
+  renderOnlineLobby();
+  sfx('ok');
+ }
+
+ function renderPublicPreSessions(){
+  const preList=$('onl-pub-pre-list'),waitBox=$('onl-pub-wait-box'),waitTxt=$('onl-pub-wait-txt'),waitPlist=$('onl-pub-wait-plist'),badge=$('onl-pub-timer-badge'),leaveBtn=$('onl-pub-leave-pre');
+  if(!preList)return;
+  const activePs=ONL.inPublicPre;
+  if(badge){
+   badge.style.display=activePs?'inline-block':'none';
+   if(activePs)badge.textContent=`⏳ ${ONL._pubWaitLeft||0}s`;
+  }
+  if(waitBox)waitBox.style.display=activePs?'flex':'none';
+  if(activePs){
+   if(waitTxt)waitTxt.textContent=`⏳ ${activePs.title} · Départ dans ${ONL._pubWaitLeft||0}s (${ONL.players.length}/4 joueurs)`;
+   if(waitPlist){
+    waitPlist.innerHTML=ONL.players.map(p=>`<div class="onl-prow"><span><span class="onl-dot"></span><b>${p.name}</b> ${p.id===ONL.myId?'<small style="color:var(--gold)">(Vous)</small>':'<small style="color:#8fe6a8">· Joueur</small>'}</span><small style="color:#8fe6a8">${p.ping||20} ms</small></div>`).join('');
+   }
+   if(leaveBtn)leaveBtn.onclick=()=>{leavePublicPreSession();sfx('ping')};
+  }
+  preList.innerHTML=PUBLIC_PRESESSIONS.map(ps=>{
+   const isCur=activePs&&activePs.id===ps.id;
+   return `
+   <div class="onl-prow" style="flex-wrap:wrap;gap:6px;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':''}">
+    <span>
+     <span class="onl-dot" style="background:${isCur?'#ffd36b':'#2dbd6e'}"></span>
+     <b>${ps.title}</b>
+     <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
+    </span>
+    <span>
+     ${isCur
+      ?`<small style="color:#8fe6a8;font-weight:800">⏳ ${ONL._pubWaitLeft||0}s…</small>`
+      :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:4px 10px;font-size:11.5px;background:rgba(45,189,110,.22);border-color:rgba(143,230,168,.5);color:#c8f7d6">▶ Rejoindre</button>`}
+    </span>
+   </div>`;
+  }).join('');
+  preList.querySelectorAll('button[data-join-pre]').forEach(b=>{
+   b.onclick=()=>{
+    const ps=PUBLIC_PRESESSIONS.find(x=>x.id===b.dataset.joinPre);
+    if(ps)joinPublicPreSession(ps);
+   };
+  });
+ }
+
+ function integrateMidGamePlayer(uid,name,ping){
+  if(!ONL.active)return false;
+  const stCap=(ONL.duelCfg&&ONL.duelCfg.start)||cfg.start||15;
+  let existing=P.find(p=>p.id===uid);
+  if(existing)return true;
+  // Si un bot est présent et qu'on est déjà à 4 joueurs, on remplace le bot
+  let slotIdx=-1;
+  if(P.length>=4){
+   slotIdx=P.findIndex(p=>!p.isHuman&&p.id!==ONL.myId);
+   if(slotIdx<0)return false;
+   const oldBot=P[slotIdx];
+   NAMES[slotIdx]=name;
+   oldBot.id=uid;oldBot.name=name;oldBot.isHuman=true;oldBot.remote=(uid!==ONL.myId);oldBot.ai=(uid!==ONL.myId);
+   const onlIdx=ONL.players.findIndex(p=>p.id===oldBot.id||!p.isHuman);
+   if(onlIdx>=0)ONL.players[onlIdx]={id:uid,name,remote:(uid!==ONL.myId),isHuman:true,ping:ping||24};
+  }else{
+   slotIdx=P.length;
+   NAMES[slotIdx]=name;
+   const newPl={i:slotIdx,id:uid,name,ai:(uid!==ONL.myId),remote:(uid!==ONL.myId),isHuman:true,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null};
+   P.push(newPl);
+   if(!ONL.players.some(p=>p.id===uid)){
+    ONL.players.push({id:uid,name,remote:(uid!==ONL.myId),isHuman:true,ping:ping||24});
+   }
+   cfg.n=P.length;
+   if(Array.isArray(Q)&&!Q.includes(slotIdx))Q.push(slotIdx);
+  }
+  updOnlineHud();
+  hud();
+  return true;
+ }
+
+ function isBotsOnlyOnlineGame(){
+  if(!ONL.active)return false;
+  if(Array.isArray(P)&&P.length){
+   const otherHumans=P.filter(p=>p.id!==ONL.myId&&p.isHuman);
+   return otherHumans.length===0;
+  }
+  if(Array.isArray(ONL.players)&&ONL.players.length){
+   const otherHumans=ONL.players.filter(p=>p.id!==ONL.myId&&p.isHuman);
+   return otherHumans.length===0;
+  }
+  return false;
+ }
+
+ function renderPublicLobby(){
+  renderPublicPreSessions();
+  const listEl=$('onl-pub-list');
+  if(!listEl)return;
+  const all=ldOnlLb().sort((a,b)=>(b.online?1:0)-(a.online?1:0)||calcRankScore(b)-calcRankScore(a));
+  const connected=all.filter(r=>!r.isMe&&r.online);
+  const others=all.filter(r=>!r.isMe&&!r.online);
+  const cntEl=$('onl-pub-count');
+  if(cntEl)cntEl.textContent=`(${connected.length} en ligne)`;
+  const mdOn=!!ONL.multiDuelMode;
+  if(!Array.isArray(ONL.multiDuelSel))ONL.multiDuelSel=[];
+  const selKey=r=>(r.uid||r.name);
+  const isSel=r=>ONL.multiDuelSel.some(x=>x.key===selKey(r));
+  const mdBtn=$('onl-pub-md-btn'),mdBar=$('onl-pub-md-bar'),mdCnt=$('onl-pub-md-count'),mdSend=$('onl-pub-md-send'),mdCancel=$('onl-pub-md-cancel');
+  if(mdBtn){
+   mdBtn.textContent=mdOn?'✕ Fermer multi-duel':'⚔️ Multi-duel';
+   mdBtn.style.background=mdOn?'rgba(255,211,107,.22)':'';
+   mdBtn.onclick=()=>{
+    ONL.multiDuelMode=!ONL.multiDuelMode;
+    if(!ONL.multiDuelMode)ONL.multiDuelSel=[];
+    renderOnlineLobby();
+    sfx('ping');
+   };
+  }
+  if(mdBar)mdBar.style.display=mdOn?'flex':'none';
+  if(mdCnt)mdCnt.textContent=ONL.multiDuelSel.length
+   ?`Sélectionnés : ${ONL.multiDuelSel.length}/3 adversaires (${ONL.multiDuelSel.length+1} joueurs)`
+   :'Sélectionnez jusqu’à 3 adversaires (4 joueurs max)';
+  if(mdSend){
+   mdSend.disabled=ONL.multiDuelSel.length<1;
+   mdSend.style.opacity=ONL.multiDuelSel.length<1?'.45':'1';
+   mdSend.textContent=`⚔️ Envoyer (${ONL.multiDuelSel.length})`;
+   mdSend.onclick=()=>{
+    if(!ONL.multiDuelSel.length)return;
+    openDuelConfigModal(ONL.multiDuelSel.map(x=>({name:x.name,uid:x.uid})));
+   };
+  }
+  if(mdCancel){
+   mdCancel.onclick=()=>{ONL.multiDuelMode=false;ONL.multiDuelSel=[];renderOnlineLobby()};
+  }
+  const shown=connected.length?connected:others.slice(0,8);
+  const emptyNote=connected.length?'':`<div style="font-size:12px;color:#ffd36b;padding:6px 8px;border-radius:9px;background:rgba(255,211,107,.10);border:1px solid rgba(255,211,107,.28)">Aucun autre joueur n’est connecté à l’instant. Vous pouvez défier un adversaire ci-dessous ou créer un <b>Salon privé</b> pour inviter vos amis avec un code.</div>`;
+  listEl.innerHTML=emptyNote+shown.map((r,idx)=>{
+   const checked=mdOn&&isSel(r);
+   return `
+   <div class="onl-prow" data-pub-idx="${mdOn?idx:''}" style="flex-wrap:wrap;gap:6px;${checked?'border-color:rgba(255,211,107,.75);background:rgba(255,211,107,.16);':''}${mdOn?'cursor:pointer;':''}">
+    <span style="display:flex;align-items:center;gap:6px">
+     ${mdOn?`<input type="checkbox" ${checked?'checked':''} style="accent-color:#ffd36b;width:16px;height:16px;cursor:pointer">`:''}
+     <span class="onl-dot" style="${r.online?'':'background:#888;box-shadow:none;opacity:.6'}"></span>
+     <b>${r.name}</b>
+     <small style="color:${r.online?'#8fe6a8':'#bca98d'}">${r.online?'En ligne':'Disponible'}</small>
+    </span>
+    <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+     <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
+     <small style="color:#8fe6a8;font-weight:700">${calcRankScore(r)} pts</small>
+     ${!mdOn?`<button class="sec" data-pub-duel="${r.name.replace(/"/g,'&quot;')}" data-pub-uid="${String(r.uid||'').replace(/"/g,'&quot;')}" type="button" style="padding:3px 9px;font-size:11.5px;border-color:rgba(255,211,107,.5);color:#ffd36b">⚔️ Duel</button>`:''}
+    </span>
+   </div>`;
+  }).join('');
+  if(mdOn){
+   listEl.querySelectorAll('div[data-pub-idx]').forEach(row=>{
+    if(row.dataset.pubIdx==='')return;
+    row.onclick=e=>{
+     if(e.target.closest('button'))return;
+     const r=shown[+row.dataset.pubIdx];
+     if(!r)return;
+     const k=selKey(r);
+     const pos=ONL.multiDuelSel.findIndex(x=>x.key===k);
+     if(pos>=0)ONL.multiDuelSel.splice(pos,1);
+     else{
+      if(ONL.multiDuelSel.length>=3){showOnlToast('Maximum 3 adversaires (4 joueurs au total)',true);sfx('miss');return}
+      ONL.multiDuelSel.push({key:k,name:r.name,uid:r.uid||''});
+     }
+     renderOnlineLobby();
+     sfx('ok');
+    };
+   });
+  }
+  listEl.querySelectorAll('button[data-pub-duel]').forEach(b=>{
+   b.onclick=()=>{
+    openDuelConfigModal([{name:b.dataset.pubDuel,uid:b.dataset.pubUid||''}]);
+   };
+  });
+ }
+
  function renderOnlineLobby(){
   document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===ONL.tab));
   const vlt=ldOnlVault();
@@ -6951,6 +7212,7 @@ function setAmbMenu(){
      :'<b>Connecté au salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
 
   if($('onl-profile-card'))$('onl-profile-card').style.display=ONL.tab==='ranking'?'none':'flex';
+  if($('onl-public-pane'))$('onl-public-pane').style.display=ONL.tab==='public'?'flex':'none';
   $('onl-lobby-pane').style.display=ONL.tab==='lobby'?'flex':'none';
   $('onl-lb-pane').style.display=ONL.tab==='ranking'?'flex':'none';
   if($('onl-cfg-box')){
@@ -6978,6 +7240,7 @@ function setAmbMenu(){
   });
   $('onl-add-bot').disabled=!ONL.isHost||ONL.players.length>=4;
   $('onl-add-bot').style.opacity=$('onl-add-bot').disabled?.45:1;
+  renderPublicLobby();
   renderRanking();
  }
 
@@ -7349,10 +7612,43 @@ function setAmbMenu(){
     </div>
    </div>
    <div class="pills" id="onl-view-seg">
-    <button type="button" data-v="lobby" class="on">🏆 Partie en ligne</button>
+    <button type="button" data-v="public" class="on">🌍 Salon public</button>
+    <button type="button" data-v="lobby">🔒 Salon privé</button>
     <button type="button" data-v="ranking">🏅 Classement</button>
    </div>
-   <div id="onl-lobby-pane" style="display:flex;flex-direction:column;gap:8px">
+   <div id="onl-public-pane" style="display:flex;flex-direction:column;gap:8px">
+    <div class="onl-box" id="onl-pub-pre-box" style="border:1px solid rgba(255,211,107,.42);gap:8px">
+     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span class="cfg-lbl" style="margin:0;font-size:13px;color:#ffd36b">⏱️ Pré-séances publiques (matchmaking)</span>
+      <span id="onl-pub-timer-badge" style="display:none;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(45,189,110,.22);border:1px solid rgba(143,230,168,.55);color:#8fe6a8">⏳ 15s</span>
+     </div>
+     <div id="onl-pub-pre-desc" style="font-size:12px;color:#ead7b5;line-height:1.35">Rejoignez une pré-séance : un décompte attend d’autres joueurs avant de lancer. Si vous êtes seul à la fin, des bots complètent la partie (quitter sans pénalité).</div>
+     <div id="onl-pub-pre-list" class="onl-plist"></div>
+     <div id="onl-pub-wait-box" style="display:none;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:rgba(45,189,110,.12);border:1px solid rgba(143,230,168,.4)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+       <span id="onl-pub-wait-txt" style="font-size:12.5px;font-weight:700;color:#c8f7d6">⏳ En attente de joueurs…</span>
+       <button class="sec" id="onl-pub-leave-pre" type="button" style="padding:4px 10px;font-size:11.5px;border-color:rgba(255,130,110,.5);color:#ffb4a8">Quitter la pré-séance</button>
+      </div>
+      <div id="onl-pub-wait-plist" class="onl-plist"></div>
+     </div>
+    </div>
+    <div class="onl-box" style="border:1px solid rgba(92,192,255,.35);gap:8px">
+     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span class="cfg-lbl" style="margin:0;font-size:13px;color:#9ad8ff">🌍 Joueurs en ligne et connectés <span id="onl-pub-count" style="color:#8fe6a8;font-weight:800">(0)</span></span>
+      <button class="sec" id="onl-pub-md-btn" type="button" style="padding:4px 10px;font-size:11.5px;border-color:rgba(255,211,107,.5);color:#ffd36b">⚔️ Multi-duel</button>
+     </div>
+     <div style="font-size:12px;color:#d6e9f8;line-height:1.35">Défiez directement un joueur connecté en duel ou sélectionnez jusqu’à 3 joueurs pour un multi-duel.</div>
+     <div id="onl-pub-md-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 9px;border-radius:10px;background:rgba(255,211,107,.12);border:1px solid rgba(255,211,107,.38);font-size:12px">
+      <span id="onl-pub-md-count" style="color:#ffd36b;font-weight:700">Sélectionnez jusqu’à 3 adversaires (4 joueurs max)</span>
+      <span style="display:flex;gap:6px;align-items:center">
+       <button class="sec" id="onl-pub-md-cancel" type="button" style="padding:4px 9px;font-size:11.5px">Annuler</button>
+       <button class="act" id="onl-pub-md-send" type="button" style="padding:5px 11px;font-size:11.5px" disabled>⚔️ Envoyer (0)</button>
+      </span>
+     </div>
+     <div class="onl-plist" id="onl-pub-list"></div>
+    </div>
+   </div>
+   <div id="onl-lobby-pane" style="display:none;flex-direction:column;gap:8px">
     <div class="onl-box" id="onl-cfg-box" style="flex-direction:column;gap:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box">
      <span class="cfg-lbl">⚙️ Paramètres de la partie</span>
      <div style="background:rgba(255,211,107,.12);border:1px solid rgba(255,211,107,.48);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;width:100%;min-width:0;box-sizing:border-box">
@@ -7506,13 +7802,8 @@ function setAmbMenu(){
    if(!ONL.players.some(p=>p.id===uid)){
     ONL.players.push({id:uid,name,remote:true,isHuman:true,ping:ping||24});
    }
-   if(ONL.active&&!P.some(p=>p.id===uid)){
-    const ni=P.length;
-    NAMES[ni]=name;
-    P.push({i:ni,id:uid,name,ai:true,remote:true,isHuman:true,pile:15,r0:15,tir:true,out:false,elimR:false,last:null});
-    cfg.n=P.length;
-    updOnlineHud();
-    hud();
+   if(ONL.active){
+    integrateMidGamePlayer(uid,name,ping||24);
    }
    if(ONL.bc){
     try{
@@ -7526,6 +7817,7 @@ function setAmbMenu(){
       players:ONL.players,
       terId:TER&&TER.id?TER.id:'terre',
       wx:[WX.ax||0,WX.ay||0],
+      phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,Q:Array.isArray(Q)?Q.slice():[],
       balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
       piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
      });
@@ -7634,22 +7926,36 @@ function setAmbMenu(){
  const _origMb=$('mb').onclick;
  function doAbandonOnline(){
   abandonOv.classList.add('h');
-  addMarbles(-4);
-  recordOnlineResult(-4,false);
+  const botsOnly=isBotsOnlyOnlineGame();
+  if(!botsOnly){
+   addMarbles(-4);
+   recordOnlineResult(-4,false);
+  }
   if(ONL.bc&&!ONL.isHost){try{ONL.bc.postMessage({type:'leave',sender:ONL.myId})}catch(e){}}
+  clearPublicPreTimer();
+  ONL.inPublicPre=null;
   ONL.active=false;
   $('onl-hud').style.display='none';
   if(_origMb)_origMb();
   const rem=ldOnlVault().marbles||0;
   const resEl=$('res');
-  if(resEl)resEl.innerHTML=`🏳️ <b>Partie en ligne abandonnée</b> · Pénalité : <b style="color:#ff8f7d">-4 billes</b> · Trésor en ligne : <b>⚪ ${rem} billes</b>`;
-  if(typeof sfx==='function')sfx('miss');
+  if(resEl){
+   resEl.innerHTML=botsOnly
+    ?`🏳️ <b>Partie contre bots quittée</b> · <b style="color:#8fe6a8">Aucune pénalité</b> · Trésor en ligne : <b>⚪ ${rem} billes</b>`
+    :`🏳️ <b>Partie en ligne abandonnée</b> · Pénalité : <b style="color:#ff8f7d">-4 billes</b> · Trésor en ligne : <b>⚪ ${rem} billes</b>`;
+  }
+  if(typeof sfx==='function')sfx(botsOnly?'ok':'miss');
  }
  $('onl-abandon-cancel').onclick=()=>{abandonOv.classList.add('h');if(typeof sfx==='function')sfx('ok')};
  $('onl-abandon-confirm').onclick=()=>doAbandonOnline();
 
  $('mb').onclick=()=>{
   if(ONL.active){
+   if(isBotsOnlyOnlineGame()){
+    if($('pause-ov'))$('pause-ov').classList.add('h');
+    doAbandonOnline();
+    return;
+   }
    const cur=ldOnlVault().marbles||0;
    const bal=$('onl-abandon-bal');
    if(bal)bal.textContent=`Solde actuel : ⚪ ${cur} billes → ⚪ ${Math.max(0,cur-4)} billes`;
