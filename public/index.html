@@ -5718,7 +5718,7 @@ function setAmbMenu(){
          players:ONL.players,
          terId:TER&&TER.id?TER.id:'terre',
          wx:[WX.ax||0,WX.ay||0],
-         phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,Q:Array.isArray(Q)?Q.slice():[],
+         mode,phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,orderIds:Array.isArray(order)?order.map(p=>p.id):[],
          balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
          piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
         });
@@ -5923,10 +5923,13 @@ function setAmbMenu(){
    ONL.bc.postMessage({
     type:'sync',
     sender:ONL.myId,
+    mode,
     phase,
     qi,
     curId:cur?cur.id:null,
     canPlace:!!canPlace,
+    players:ONL.players,
+    orderIds:Array.isArray(order)?order.map(p=>p.id):[],
     balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
     piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
    });
@@ -5935,7 +5938,19 @@ function setAmbMenu(){
 
  function applyAuthoritativeSync(msg){
   if(!ONL.active||!msg)return;
-  if(Array.isArray(msg.Q)&&msg.Q.length){Q=msg.Q.slice();}
+  if(msg.mode)mode=msg.mode;
+  if(Array.isArray(msg.players)&&msg.players.length){
+   ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
+   msg.players.forEach(pl=>{
+    if(!P.some(x=>x.id===pl.id)){
+     integrateMidGamePlayer(pl.id,pl.name,pl.ping||24);
+    }
+   });
+  }
+  if(Array.isArray(msg.orderIds)&&msg.orderIds.length){
+   const rebuilt=msg.orderIds.map(id=>P.find(p=>p.id===id)).filter(Boolean);
+   if(rebuilt.length)order=rebuilt;
+  }
   if(Array.isArray(msg.piles)&&msg.piles.length===P.length){
    for(let i=0;i<P.length;i++){
     P[i].pile=msg.piles[i].pile;
@@ -7054,27 +7069,42 @@ function setAmbMenu(){
   if(!ONL.active)return false;
   const stCap=(ONL.duelCfg&&ONL.duelCfg.start)||cfg.start||15;
   let existing=P.find(p=>p.id===uid);
-  if(existing)return true;
-  // Si un bot est présent et qu'on est déjà à 4 joueurs, on remplace le bot
-  let slotIdx=-1;
+  if(existing){
+   if(Array.isArray(order)&&!order.includes(existing))order.push(existing);
+   return true;
+  }
+  let targetPl=null;
+  // Si un bot est présent et qu'on est déjà à 4 joueurs, on remplace le bot et on le place en dernière position
   if(P.length>=4){
-   slotIdx=P.findIndex(p=>!p.isHuman&&p.id!==ONL.myId);
+   const slotIdx=P.findIndex(p=>!p.isHuman&&p.id!==ONL.myId);
    if(slotIdx<0)return false;
    const oldBot=P[slotIdx];
+   const oldBotId=oldBot.id;
    NAMES[slotIdx]=name;
    oldBot.id=uid;oldBot.name=name;oldBot.isHuman=true;oldBot.remote=(uid!==ONL.myId);oldBot.ai=(uid!==ONL.myId);
-   const onlIdx=ONL.players.findIndex(p=>p.id===oldBot.id||!p.isHuman);
+   oldBot.out=false;oldBot.elimR=false;oldBot.tir=true;
+   if(oldBot.pile<=0)oldBot.pile=stCap;
+   targetPl=oldBot;
+   const onlIdx=ONL.players.findIndex(p=>p.id===oldBotId||!p.isHuman);
    if(onlIdx>=0)ONL.players[onlIdx]={id:uid,name,remote:(uid!==ONL.myId),isHuman:true,ping:ping||24};
   }else{
-   slotIdx=P.length;
+   const slotIdx=P.length;
    NAMES[slotIdx]=name;
-   const newPl={i:slotIdx,id:uid,name,ai:(uid!==ONL.myId),remote:(uid!==ONL.myId),isHuman:true,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null};
-   P.push(newPl);
+   targetPl={i:slotIdx,id:uid,name,ai:(uid!==ONL.myId),remote:(uid!==ONL.myId),isHuman:true,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null,_fromLine:false};
+   P.push(targetPl);
    if(!ONL.players.some(p=>p.id===uid)){
     ONL.players.push({id:uid,name,remote:(uid!==ONL.myId),isHuman:true,ping:ping||24});
    }
    cfg.n=P.length;
-   if(Array.isArray(Q)&&!Q.includes(slotIdx))Q.push(slotIdx);
+  }
+  // Intègre effectivement le joueur en dernière position de l'ordre de jeu pour le prochain tour
+  if(Array.isArray(order)&&targetPl){
+   const curOrderIdx=order.indexOf(targetPl);
+   if(curOrderIdx>=0){
+    order.splice(curOrderIdx,1);
+    if(typeof qi==='number'&&curOrderIdx<=qi&&qi>0)qi--;
+   }
+   order.push(targetPl);
   }
   updOnlineHud();
   hud();
@@ -7817,7 +7847,7 @@ function setAmbMenu(){
       players:ONL.players,
       terId:TER&&TER.id?TER.id:'terre',
       wx:[WX.ax||0,WX.ay||0],
-      phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,Q:Array.isArray(Q)?Q.slice():[],
+      mode,phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,orderIds:Array.isArray(order)?order.map(p=>p.id):[],
       balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
       piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
      });
