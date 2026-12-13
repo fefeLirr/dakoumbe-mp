@@ -792,15 +792,16 @@ function groundRangeEst(tKey,v,ang=null){
 }
 window.VOLEE_ELEV={deg:4,dragging:false};
 function voleeElevDeg(deg){return Math.max(0,Math.min(12,deg!=null?deg:(window.VOLEE_ELEV?window.VOLEE_ELEV.deg:4)))}
-function voleeElevPowerMul(deg){return 1-.16*(voleeElevDeg(deg)/12)}
+function voleeElevPowerMul(deg){return .84+.22*(voleeElevDeg(deg)/12)}
 function voleeElevErrMul(deg){return 1-.14*(voleeElevDeg(deg)/12)}
 function voleeDistErrMul(d){return .78+.72*Math.min(1.6,Math.max(0,d)/32)}
 function voleeErrMul(d,deg){return voleeDistErrMul(d)*voleeElevErrMul(deg)}
 function voleeTouchPowerMul(dLand){return .68+.24*Math.min(1,Math.max(0,dLand)/22)}
-function voleeLandDamp(dLand,deg){return(.62+.24*Math.min(1,Math.max(0,dLand)/22))*(1-.05*(voleeElevDeg(deg)/12))}
+function voleeLandDamp(dLand,deg){return(.72+.14*Math.min(1,Math.max(0,dLand)/24))*(1-.12*(voleeElevDeg(deg)/12))}
+function voleeRollSpin(deg){return .78-.43*(voleeElevDeg(deg)/12)}
 function voleeLaunchKinematics(v,deg){
  const d=voleeElevDeg(deg),pMul=voleeElevPowerMul(d),vEff=v*pMul,rad=d*Math.PI/180;
- return{deg:d,pMul,vEff,vxy:vEff*Math.cos(rad),vz:vEff*Math.sin(rad)*.85};
+ return{deg:d,pMul,vEff,vxy:vEff*Math.cos(rad),vz:vEff*Math.sin(rad)*1.15};
 }
 function voleeImpactDist(v,deg){
  const k=voleeLaunchKinematics(v,deg),t=(k.vz+Math.sqrt(k.vz*k.vz+2*G_VOLEE*Z0_VOLEE))/G_VOLEE;
@@ -809,7 +810,7 @@ function voleeImpactDist(v,deg){
 function voleeAirRatio(dImp){return Math.min(1,Math.max(0,(dImp-3.5)/22))}
 function voleePowerMul(dLand,deg){return voleeElevPowerMul(deg)*voleeTouchPowerMul(dLand)}
 function voleeRangeEst(v,eff,deg){
- const dImp=voleeImpactDist(v,deg),k=voleeLaunchKinematics(v,deg),v1=k.vxy*voleeLandDamp(dImp,deg),vq=(5*v1+2*v1*.45)/7;
+ const dImp=voleeImpactDist(v,deg),k=voleeLaunchKinematics(v,deg),v1=k.vxy*voleeLandDamp(dImp,deg),sr=voleeRollSpin(deg),vq=(5*v1+2*v1*sr)/7;
  return dImp+Math.max(0,vq*vq)/(2*AR*TECHS.volee.roll*(TER.fr*WX.fr))*.95;
 }
 function voleeTrace(x0,y0,ang,v,eff,deg){
@@ -864,8 +865,8 @@ function voleeTrace(x0,y0,ang,v,eff,deg){
     airPts.push({x:lx,y:ly,z:0});
     land={x:lx,y:ly,d:Math.hypot(lx-x0,ly-y0)};
     gndPts.push({x:lx,y:ly});
-    const dm=voleeLandDamp(land.d,k.deg)*(1-windLoss*.50);
-    vx*=dm;vy*=dm;wx=vx*.45;wy=vy*.45;
+    const dm=voleeLandDamp(land.d,k.deg)*(1-windLoss*.50),sr=voleeRollSpin(k.deg);
+    vx*=dm;vy*=dm;wx=vx*sr;wy=vy*sr;
    }else if(i%2===0){
     airPts.push({x,y,z});
    }
@@ -1510,8 +1511,8 @@ function landBall(b){
  if(wasVolee){
   const dLand=Math.hypot(b.x-(b._sx??b.x),b.y-(b._sy??b.y));
   b._landD=dLand;
-  const dm=voleeLandDamp(dLand,b._elev||0)*(1-(b._windLoss||0)*.50);
-  b.vx*=dm;b.vy*=dm;b.wx=b.vx*.45;b.wy=b.vy*.45;
+  const dm=voleeLandDamp(dLand,b._elev||0)*(1-(b._windLoss||0)*.50),sr=voleeRollSpin(b._elev||0);
+  b.vx*=dm;b.vy*=dm;b.wx=b.vx*sr;b.wy=b.vy*sr;
  }else if(isBombe){
   // Bille ronde en verre : selon le sol, elle roule plus ou moins après l'impact (et conserve mieux sa vitesse sur les rebonds suivants)
   const rollMap={mouille:.11,sable:.20,terre:.38,paves:.52,allee:.60};
@@ -1523,7 +1524,17 @@ function landBall(b){
  }else{
   const dm=t.damp;b.vx*=dm;b.vy*=dm;b.wx=b.vx*.6;b.wy=b.vy*.6;
  }
- if(puddleF(b)>1){b.vx*=.45;b.vy*=.45;b.wx=b.vx;b.wy=b.vy;puff(b.x,b.y,8,0,16);sfx('splash')}else if(!wasVolee){
+ if(puddleF(b)>1){b.vx*=.45;b.vy*=.45;b.wx=b.vx;b.wy=b.vy;puff(b.x,b.y,8,0,16);sfx('splash')}else if(wasVolee){
+  const elevR=voleeElevDeg(b._elev||0)/12;
+  const bncK=Math.max(TER.bnc,.16)*(.15+1.15*elevR);
+  if(elevR>.12&&vin>18&&bncK>.04){
+   b.vz=vin*bncK;
+   b.z=.02;b._bncN=bncCnt+1;
+   const bsr=Math.max(.22,voleeRollSpin(b._elev||0)-.18);
+   b.wx=b.vx*bsr;b.wy=b.vy*bsr;
+   if(b===shooter)sfx('land');
+  }
+ }else{
   // Rebond réaliste d'une bille en verre selon la dureté du sol
   const bombeBncMap={mouille:0,sable:.08,terre:.24,paves:.44,allee:.50};
   const bncK=isBombe?(bombeBncMap[TER.id]??TER.bnc):TER.bnc;
@@ -7157,7 +7168,7 @@ function setAmbMenu(){
   ONL.tWins=0;
   const cat=getRareCatalogue();
   let rareId=(netCfg&&typeof netCfg.rareId==='string')?netCfg.rareId:'';
-  if(!fromNet&&cat.length&&Math.random()<0.25){
+  if(!fromNet&&cat.length&&Math.random()<0.3125){
    rareId=cat[Math.floor(Math.random()*cat.length)].id;
   }
   ONL.rareInPlay=rareId?(cat.find(m=>m.id===rareId)||null):null;
@@ -7183,7 +7194,21 @@ function setAmbMenu(){
   $('menu').classList.add('h');
   startOnlineMatchRound(0,terId,wxData);
   if(ONL.rareInPlay){
-   showOnlToast(`✨ Bille rare en jeu : ${ONL.rareInPlay.nm} (💎 ${ONL.rareInPlay.cost} FCFA) ! Raflez la mise pour la gagner !`,false);
+   const _r=ONL.rareInPlay;
+   const _msg=`✨ Bille spéciale en jeu : ${_r.nm} (valeur : ${_r.cost} FCFA) ! Remportez la partie pour la gagner !`;
+   showOnlToast(_msg,false);
+   if(typeof say==='function')say(`<b>✨ Bille spéciale en jeu !</b> À gagner : <b>${_r.nm}</b> — valeur <b>${_r.cost} FCFA</b>.`);
+   let _rb=document.getElementById('onl-rare-banner');
+   if(!_rb){
+    _rb=document.createElement('div');
+    _rb.id='onl-rare-banner';
+    _rb.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9998;max-width:92vw;padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(40,24,8,.96),rgba(78,48,12,.96));border:1.5px solid rgba(255,211,107,.85);box-shadow:0 8px 24px rgba(0,0,0,.45);color:#fff6e0;font-size:13px;line-height:1.35;text-align:center;display:flex;align-items:center;gap:10px';
+    document.body.appendChild(_rb);
+   }
+   _rb.innerHTML=`<span style="font-size:20px">💎</span><div style="text-align:left"><div style="font-weight:800;color:#ffd36b;font-size:12px;letter-spacing:.04em;text-transform:uppercase">Bille spéciale aléatoire à gagner</div><div><b>${_r.nm}</b> · Valeur : <b style="color:#8fe6a8">${_r.cost} FCFA</b></div></div><button type="button" onclick="this.parentNode.style.display='none'" style="margin-left:4px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:3px 7px;cursor:pointer;font-size:12px">✕</button>`;
+   _rb.style.display='flex';
+   clearTimeout(_rb._t);
+   _rb._t=setTimeout(()=>{_rb.style.display='none'},7500);
   }
  }
 
@@ -7764,8 +7789,8 @@ function setAmbMenu(){
   try{
    if(B.length<6)return;
    const idx=B.map((_,i)=>i).sort(()=>Math.random()-.5),got=[];
-   if(Math.random()<.55){B[idx[0]].sp='big';got.push('💎 grosse bille (+120 FCFA)')}
-   if(Math.random()<.25){B[idx[1]].sp='gold';got.push('🥇 bille en or (+300 FCFA)')}
+   if(Math.random()<.6875){B[idx[0]].sp='big';got.push('💎 grosse bille (+120 FCFA)')}
+   if(Math.random()<.3125){B[idx[1]].sp='gold';got.push('🥇 bille en or (+300 FCFA)')}
    if(got.length&&typeof say==='function')say('✨ Dans le cadre : '+got.join(' et ')+'. Éjectez-la pour la gagner !');
   }catch(e){}
  };
