@@ -727,7 +727,7 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
  </div>
 </div>
 <script>
-const W=70,H=110,MX=10,MY=12,WT=W+2*MX,HT=H+2*MY,R=1.4,G=981,E=.92,MUS=.096,MUR=.056,VMAX=170,DT=1/300,AR=MUR*G,INERT=0.99609375;let LY=14;
+const W=70,H=110,MX=10,MY=12,WT=W+2*MX,HT=H+2*MY,R=1.4,G=981,E=.92,MUS=.096,MUR=.056,VMAX=170,DT=1/300,AR=MUR*G,INERT=0.796875;let LY=14;
 const FR={x0:20,y0:43,x1:50,y1:73,cx:35,cy:58,w:30,h:30};
 const COLS=['#e5483b','#2f8fe0','#2dbd6e','#f2b01e'],NAMES=['Vous','Adèm','Kofi','Sènami'];
 const Z0_VOLEE=3.2,G_VOLEE=G*.45,TER_RND=1.62;
@@ -5649,8 +5649,26 @@ function setAmbMenu(){
    return;
   }
   if(!ONL.active)return;
-  if(msg.type==='fire'&&phase==='ready'&&cur&&cur.remote){
-   executeRemoteFire(msg.ang,msg.v,msg.eff,msg.tech,msg.px,msg.py,msg.hit,msg.elev);
+  if(msg.type==='turn_playing'){
+   if(msg.playerId!==ONL.myId&&msg.playerName){
+    const tp=Array.isArray(P)?P.find(x=>x.id===msg.playerId||x.name===msg.playerName):null;
+    const col=msg.playerColor||(tp&&(tp.c||COLS[(tp.i||0)%COLS.length]))||'#ffd36b';
+    showOnlineWaitBanner(msg.playerName,col,false);
+   }
+   return;
+  }
+  if(msg.type==='sync_req'&&ONL.isHost){
+   broadcastAuthSync();
+   return;
+  }
+  if(msg.type==='fire'){
+   if(phase==='ready'&&cur&&cur.remote){
+    ONL.pendingFire=null;
+    ONL._turnStartAt=Date.now();
+    executeRemoteFire(msg.ang,msg.v,msg.eff,msg.tech,msg.px,msg.py,msg.hit,msg.elev);
+   }else{
+    ONL.pendingFire=msg;
+   }
    return;
   }
   if(msg.type==='sync'&&!ONL.isHost){
@@ -5757,6 +5775,10 @@ function setAmbMenu(){
    ONL.bc.postMessage({
     type:'sync',
     sender:ONL.myId,
+    phase,
+    qi,
+    curId:cur?cur.id:null,
+    canPlace:!!canPlace,
     balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
     piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
    });
@@ -5785,6 +5807,29 @@ function setAmbMenu(){
     const keepShot=B.filter(b=>b.shot);
     B=tgtNonShot.map(d=>mk(d.x,d.y,d.o,false)).concat(keepShot);
    }
+  }
+  // Resynchronise le tour actif si désynchronisé avec l'hôte (évite le jeu figé)
+  if(msg.phase==='ready'&&msg.curId&&phase!=='run'){
+   const tgtP=P.find(p=>p.id===msg.curId);
+   if(tgtP&&(!cur||cur.id!==tgtP.id||phase!=='ready')){
+    if(typeof msg.qi==='number')qi=msg.qi;
+    cur=tgtP;
+    const oldShot=B.find(b=>b.shot);
+    if(oldShot)B=B.filter(b=>!b.shot);
+    const l=tgtP.last;
+    shooter=mk(l?l.x:25+Math.random()*20,l?l.y:100,tgtP.i,true);
+    B.push(shooter);
+    canPlace=typeof msg.canPlace==='boolean'?msg.canPlace:!l;
+    phase='ready';
+    ONL._turnStartAt=Date.now();
+    updateOnlineTurnNotif();
+    if(cur.remote)aiAct();
+    else sfx('ping');
+   }
+  }
+  if(ONL.pendingFire&&phase==='ready'&&cur&&cur.remote){
+   const pf=ONL.pendingFire;ONL.pendingFire=null;
+   executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
   }
   hud();
  }
@@ -6849,15 +6894,136 @@ function setAmbMenu(){
   return r;
  };
 
+ const onlWaitBanner=document.createElement('div');
+ onlWaitBanner.id='onl-wait-banner';
+ onlWaitBanner.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:92;display:none;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;background:rgba(18,11,6,.92);border:2.5px solid #ffd36b;color:#fff4da;font-size:15px;font-weight:800;box-shadow:0 12px 36px rgba(0,0,0,.68);pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px;transition:opacity .22s ease';
+ document.body.appendChild(onlWaitBanner);
+ let _turnBannerTimer=null;
+
+ function getTurnPlayerColor(pl){
+  if(!pl)return '#ffd36b';
+  if(pl.c)return pl.c;
+  const idx=typeof pl.i==='number'?pl.i:0;
+  return (Array.isArray(COLS)&&COLS[idx%COLS.length])||'#ffd36b';
+ }
+
+ function showOnlineWaitBanner(playerName,color,isMyTurn){
+  if(phase==='menu'){hideOnlineWaitBanner();return}
+  if(_turnBannerTimer){clearTimeout(_turnBannerTimer);_turnBannerTimer=null}
+  const col=color||getTurnPlayerColor(cur);
+  onlWaitBanner.style.borderColor=col;
+  onlWaitBanner.style.boxShadow=`0 12px 36px rgba(0,0,0,.68), 0 0 22px ${col}66`;
+  const dot=`<span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${col};box-shadow:0 0 10px ${col};flex:0 0 auto"></span>`;
+  if(isMyTurn){
+   onlWaitBanner.innerHTML=`${dot}<span style="color:${col}">${playerName}</span>`;
+   onlWaitBanner.style.display='flex';
+   onlWaitBanner.style.opacity='1';
+   _turnBannerTimer=setTimeout(()=>{
+    onlWaitBanner.style.opacity='0';
+    setTimeout(()=>{if(onlWaitBanner.style.opacity==='0')onlWaitBanner.style.display='none'},230);
+   },1700);
+  }else{
+   onlWaitBanner.innerHTML=`${dot}<span>En attente · <b style="color:${col}">${playerName}</b> joue son tour…</span>`;
+   onlWaitBanner.style.display='flex';
+   onlWaitBanner.style.opacity='1';
+  }
+ }
+
+ function hideOnlineWaitBanner(){
+  if(_turnBannerTimer){clearTimeout(_turnBannerTimer);_turnBannerTimer=null}
+  onlWaitBanner.style.display='none';
+  onlWaitBanner.style.opacity='1';
+ }
+
+ function updateOnlineTurnNotif(){
+  if(!cur||phase==='menu'){hideOnlineWaitBanner();return}
+  ONL._turnStartAt=Date.now();
+  ONL._afkWarned=false;
+  const col=getTurnPlayerColor(cur);
+  if(ONL.active){
+   if(cur.remote){
+    showOnlineWaitBanner(cur.name,col,false);
+    updOnlineHud(`⏳ En attente de ${cur.name}`);
+   }else{
+    updOnlineHud('🎯 Votre tour');
+    showOnlineWaitBanner('🎯 C’est à votre tour de jouer !',col,true);
+    if(ONL.bc){
+     try{ONL.bc.postMessage({type:'turn_playing',sender:ONL.myId,playerId:cur.id,playerName:cur.name,playerColor:col})}catch(e){}
+    }
+   }
+  }else{
+   if(cur.ai){
+    showOnlineWaitBanner(cur.name,col,false);
+   }else{
+    const multiHumans=Array.isArray(P)&&P.filter(x=>!x.ai&&!x.out).length>1;
+    const msg=multiHumans?`🎯 C’est au tour de ${cur.name} !`:'🎯 C’est à votre tour de jouer !';
+    showOnlineWaitBanner(msg,col,true);
+   }
+  }
+ }
+
+ const _origNextTurnOnl=nextTurn;
+ nextTurn=function(){
+  const r=_origNextTurnOnl.apply(this,arguments);
+  if(phase==='ready'&&cur){
+   updateOnlineTurnNotif();
+   if(ONL.active&&ONL.isHost)setTimeout(broadcastAuthSync,60);
+   if(ONL.active&&ONL.pendingFire&&cur.remote){
+    const pf=ONL.pendingFire;ONL.pendingFire=null;
+    setTimeout(()=>{
+     if(ONL.active&&phase==='ready'&&cur&&cur.remote){
+      executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
+     }
+    },80);
+   }
+  }else if(phase==='menu'||phase==='pause'){
+   hideOnlineWaitBanner();
+  }
+  return r;
+ };
+
+ // Watchdog anti-blocage en ligne (débloque si un tir/message est perdu ou si un joueur est inactif)
+ if(ONL.watchdogTimer)clearInterval(ONL.watchdogTimer);
+ ONL.watchdogTimer=setInterval(()=>{
+  if(phase==='menu'){hideOnlineWaitBanner();return}
+  if(!ONL.active)return;
+  if(ONL.pendingFire&&phase==='ready'&&cur&&cur.remote){
+   const pf=ONL.pendingFire;ONL.pendingFire=null;
+   executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
+   return;
+  }
+  const elapsed=Date.now()-(ONL._turnStartAt||Date.now());
+  if(phase==='ready'&&cur){
+   if(ONL.isHost){
+    if(cur.remote&&!cur.isHuman&&elapsed>4500){
+     ONL._turnStartAt=Date.now();
+     _origAiAct();
+    }else if(cur.remote&&cur.isHuman&&elapsed>15000&&!ONL._afkWarned){
+     ONL._afkWarned=true;
+     showOnlToast(`⏳ ${cur.name} tarde à jouer… passage auto dans 10s`,true);
+    }else if(cur.remote&&cur.isHuman&&elapsed>25000){
+     ONL._turnStartAt=Date.now();
+     showOnlToast(`⚡ Tour de ${cur.name} passé automatiquement (inactif)`,true);
+     endTurn();
+     setTimeout(broadcastAuthSync,350);
+    }
+   }else if(cur.remote&&elapsed>9000){
+    ONL._turnStartAt=Date.now()-3000;
+    if(ONL.bc){try{ONL.bc.postMessage({type:'sync_req',sender:ONL.myId})}catch(e){}}
+   }
+  }
+ },2000);
+
  const _origAiAct=aiAct;
  aiAct=function(){
   if(ONL.active&&cur&&cur.remote){
+   showOnlineWaitBanner(cur.name,getTurnPlayerColor(cur),false);
    if(cur.isHuman){
     say(`🌐 En attente du tir de <b>${cur.name}</b>…`);
     return;
    }
    if(!ONL.isHost){
-    say(`🌐 Tour de <b>${cur.name}</b>…`);
+    say(`🌐 En attente du tour de <b>${cur.name}</b>…`);
     return;
    }
    return _origAiAct();
