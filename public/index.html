@@ -5430,7 +5430,7 @@ function setAmbMenu(){
     const it=SHOP[curShopCat].find(x=>x.id===b.dataset.sid);if(!it)return;
     if(!e.own[it.id]){
      if(e.coins<it.cost){sfx('miss');return}
-     e.coins-=it.cost;e.own[it.id]=1;sfx('toto');
+     e.coins-=it.cost;e.own[it.id]=1;if(curShopCat==='marble'&&it.cost>0){try{const ov=JSON.parse(localStorage.getItem('bac_onl_vault_v1')||'null')||{coins:200,marbles:30,rareOwn:{}};ov.rareOwn=ov.rareOwn||{};ov.rareOwn[it.id]=(ov.rareOwn[it.id]||0)+1;localStorage.setItem('bac_onl_vault_v1',JSON.stringify(ov));}catch(err){}}sfx('toto');
     }else sfx('ok');
     e.eq[curShopCat]=it.id;svEco();renderShop();
    };
@@ -5606,17 +5606,15 @@ function setAmbMenu(){
  function getMyRareVal(){
   const v=ldOnlVault();
   const cat=getRareCatalogue();
-  const ecoOwn=(ldEco()&&ldEco().own)||{};
   return cat.reduce((s,m)=>{
-   const owned=(v.rareOwn&&v.rareOwn[m.id])||ecoOwn[m.id];
+   const owned=!!(v.rareOwn&&v.rareOwn[m.id]);
    return s+(owned?m.cost:0);
   },0);
  }
  function getMyRareCount(){
   const v=ldOnlVault();
   const cat=getRareCatalogue();
-  const ecoOwn=(ldEco()&&ldEco().own)||{};
-  return cat.filter(m=>(v.rareOwn&&v.rareOwn[m.id])||ecoOwn[m.id]).length;
+  return cat.filter(m=>!!(v.rareOwn&&v.rareOwn[m.id])).length;
  }
 
  function calcRankScore(r){
@@ -6234,7 +6232,7 @@ function setAmbMenu(){
     const me=(ldOnlLb().find(x=>x.isMe))||{};
     const endpoint=authMode==='register'?'/account/register':'/account/login';
     const payload=authMode==='register'
-     ?{name:nm,uid:ONL.myId,marbles:vlt.marbles||30,coins:vlt.coins||200,rareOwn:getMyMergedRareOwn(),rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
+     ?{name:nm,uid:ONL.myId,marbles:(typeof vlt.marbles==='number'?vlt.marbles:30),coins:vlt.coins||200,rareOwn:getMyMergedRareOwn(),rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
      :{name:nm};
     const r=await fetch(httpBase+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json().catch(()=>({ok:false,error:'Réponse serveur invalide.'}));
@@ -6911,10 +6909,9 @@ function setAmbMenu(){
 
  function getMyMergedRareOwn(){
   const v=ldOnlVault();
-  const ecoOwn=(typeof ldEco==='function'&&ldEco()&&ldEco().own)||{};
   const out={};
   getRareCatalogue().forEach(m=>{
-   const q=Math.max((v.rareOwn&&v.rareOwn[m.id])||0,ecoOwn[m.id]?1:0);
+   const q=(v.rareOwn&&v.rareOwn[m.id])||0;
    if(q>0)out[m.id]=q;
   });
   return out;
