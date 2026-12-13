@@ -7628,7 +7628,8 @@ function setAmbMenu(){
  function launchOnlineSession(kind,fromNet,netCfg){
   if(!ONL.players||!ONL.players.length)return;
   ONL.kind=kind||ONL.kind;
-  if(ONL.kind==='tournoi'&&ONL.entryFee>0){
+  const botsOnlyLaunch=!ONL.players.some(p=>p.id!==ONL.myId&&p.isHuman);
+  if(ONL.kind==='tournoi'&&ONL.entryFee>0&&!botsOnlyLaunch){
    const vlt=ldOnlVault();
    if((vlt.marbles||0)<ONL.entryFee){
     sfx('miss');
@@ -7641,11 +7642,11 @@ function setAmbMenu(){
   ONL.tStage=0;
   ONL.tWins=0;
   const cat=getRareCatalogue();
-  let rareId=(netCfg&&typeof netCfg.rareId==='string')?netCfg.rareId:'';
-  if(!fromNet&&cat.length&&Math.random()<0.3125){
+  let rareId=(!botsOnlyLaunch&&netCfg&&typeof netCfg.rareId==='string')?netCfg.rareId:'';
+  if(!botsOnlyLaunch&&!fromNet&&cat.length&&Math.random()<0.3125){
    rareId=cat[Math.floor(Math.random()*cat.length)].id;
   }
-  ONL.rareInPlay=rareId?(cat.find(m=>m.id===rareId)||null):null;
+  ONL.rareInPlay=(!botsOnlyLaunch&&rareId)?(cat.find(m=>m.id===rareId)||null):null;
   if(netCfg&&netCfg.duelCfg)ONL.duelCfg=netCfg.duelCfg;
   if(!fromNet&&!ONL.duelCfg&&$('onl-cfg-ter')){
    ONL.duelCfg={
@@ -7726,9 +7727,11 @@ function setAmbMenu(){
  const _origEndRound=endRound;
  endRound=function(t){
   if(!ONL.active)return _origEndRound(t);
+  const botsOnly=isBotsOnlyOnlineGame();
+  if(botsOnly)ONL.rareInPlay=null;
   const p0=P.find(x=>!x.remote)||P[0];
   let rareWonTxt='';
-  if(p0&&!p0.out&&p0.r0!=null){
+  if(!botsOnly&&p0&&!p0.out&&p0.r0!=null){
    const net=p0.pile-p0.r0;
    const others=P.filter(x=>x!==p0);
    const topPile=others.length?Math.max(...others.map(x=>x.pile)):0;
@@ -7756,34 +7759,44 @@ function setAmbMenu(){
     const prize=getTournamentPayout(ONL.tStage);
     if(ONL.tStage<ONL.tStages.length-1){
      const stepGain=Math.max(1,Math.round(prize*.35));
-     addMarbles(stepGain);
-     recordOnlineResult(stepGain,true);
+     if(!botsOnly){
+      addMarbles(stepGain);
+      recordOnlineResult(stepGain,true);
+     }
      ONL.tStage++;
      updOnlineHud(`Qualifié ! Prochaine étape : ${ONL.tStages[ONL.tStage]}`);
-     _origEndRound(t+`<br><b>${p0.name} se qualifie</b> pour <em>${ONL.tStages[ONL.tStage]}</em> (+${stepGain} billes) !`);
+     _origEndRound(t+`<br><b>${p0.name} se qualifie</b> pour <em>${ONL.tStages[ONL.tStage]}</em>${botsOnly?' (bots uniquement : aucune bille en jeu)':` (+${stepGain} billes)`} !`);
      return;
     }else{
-     addMarbles(prize);
-     recordOnlineResult(prize,true);
+     if(!botsOnly){
+      addMarbles(prize);
+      recordOnlineResult(prize,true);
+     }
      ONL.active=false;$('onl-hud').style.display='none';
      sfx('sansdam');confetti(220);
      phase='menu';B=[];
-     $('res').innerHTML=`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
+     $('res').innerHTML=botsOnly
+      ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
+      :`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
      $('menu').classList.remove('h');resize();
      return;
     }
    }else{
     const cons=Math.max(1,Math.round(ONL.entryFee*.25));
-    addMarbles(cons);
-    recordOnlineResult(cons,false);
+    if(!botsOnly){
+     addMarbles(cons);
+     recordOnlineResult(cons,false);
+    }
     ONL.active=false;$('onl-hud').style.display='none';
     phase='menu';B=[];
-    $('res').innerHTML=`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
+    $('res').innerHTML=botsOnly
+     ?`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
+     :`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
     $('menu').classList.remove('h');resize();
     return;
    }
   }
-  _origEndRound(t);
+  _origEndRound(t+rareWonTxt);
  };
 
  const _origStartGame=startGame;
