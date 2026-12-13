@@ -1758,8 +1758,10 @@ function newRound(){
  const lost=P.filter(p=>!p.out&&p.pile<cfg.mise+(p.tir?0:1));
  lost.forEach(p=>p.out=true);
  const act=P.filter(p=>!p.out);
- if(P[0].out)return over(null,koMsg||`<b>Vous n'avez plus assez de billes</b> pour la mise (${P[0].pile} restante${P[0].pile>1?'s':''}, mise ${cfg.mise}).`);
- if(act.length<2)return over(act[0]||P.slice().sort((a,b)=>b.pile-a.pile)[0]);
+ const _onlActiveNR=!!(window.__ONL&&window.__ONL.active);
+ const _onlClientNR=_onlActiveNR&&!window.__ONL.isHost;
+ if(!_onlActiveNR&&P[0].out)return over(null,koMsg||`<b>Vous n'avez plus assez de billes</b> pour la mise (${P[0].pile} restante${P[0].pile>1?'s':''}, mise ${cfg.mise}).`);
+ if(act.length<2){if(_onlClientNR)return;return over(act[0]||P.slice().sort((a,b)=>b.pile-a.pile)[0]);}
  roundNo++;try{musRound()}catch(e){}if(cfg.prog)applyProg();if(WX.set)wxRoll();clearTrails();
  if(cfg.fmt!=='tournoi'&&AMB.stage<0){if(roundNo>1){if(AMB.auto){const i=TODORD.indexOf(AMB.tod);if(i>=0&&i<TODORD.length-1)AMB.tod=TODORD[i+1]}AMB.nonce++}decorRebuild()}
 HZ=cfg.fmt==='tournoi'&&TR?Math.min(1,THZ[TR.rd]+(roundNo-1)*.05):Math.min(1,(roundNo-1)/6);setSlope();OB=[];PU=[];B=[];order=act.slice();oi=0;shooter=null;
@@ -1807,6 +1809,7 @@ function deposit(){
  own.sort(()=>Math.random()-.5);B=layout(T).map((q,i)=>mk(q[0],q[1],own[i],false));layPebbles();
 }
 function checkZeroMarbleEnd(inRound){
+ if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost)return false;
  if(mode==='lab'||(typeof CH!=='undefined'&&CH&&!CH.ended))return false;
  if(!P||!P.length)return false;
  const newlyOut=[];
@@ -1835,7 +1838,7 @@ function checkZeroMarbleEnd(inRound){
   }
   return true;
  }
- if(P[0]&&P[0].out&&P[0].pile<=0){
+ if(!(window.__ONL&&window.__ONL.active)&&P[0]&&P[0].out&&P[0].pile<=0){
   GID++;B=[];
   over(null,'<b>Vous avez atteint 0 bille</b> : vous perdez la partie.');
   return true;
@@ -1848,7 +1851,7 @@ function checkZeroMarbleEnd(inRound){
 }
 function nextTurn(){
  if(checkZeroMarbleEnd(true))return;
- if(cfg.fmt!=='tournoi'&&mode!=='order'&&P[0]&&!P[0].out&&P[0].elimR){P[0].out=true;GID++;B=[];return over(null,'<b>Vous n\'avez plus de billes</b> : la partie s\'arrête.')}
+ if(!(window.__ONL&&window.__ONL.active)&&cfg.fmt!=='tournoi'&&mode!=='order'&&P[0]&&!P[0].out&&P[0].elimR){P[0].out=true;GID++;B=[];return over(null,'<b>Vous n\'avez plus de billes</b> : la partie s\'arrête.')}
  if(cfg.prog&&PG.lim&&shotCnt>=PG.lim){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Limite de tirs atteinte : billes rendues.')}
  if(!B.some(b=>!b.shot))return endRound('Cadre vidé !');
  let p=null,note='';
@@ -1870,20 +1873,31 @@ function endRound(t){phase='pause';hud();if(checkZeroMarbleEnd(false))return;{co
 
  const bil=P.filter(p=>!p.out&&p.r0!=null).map(p=>{const n=p.pile-p.r0;return `${p.name} <b style="color:${n>=0?'#7be08f':'#ff8f7a'}">${n>=0?'+':'−'}${Math.abs(n)}</b> (${p.pile})`}).join(' · ');
  say(t+`<br>${cfg.fmt==='tournoi'?'Bilan du round':'Bilan manche'} ${roundNo} (mise comprise) : ${bil}${cfg.fmt==='tournoi'?'':'<br>Nouvelle manche…'}`);{const gid=GID;setTimeout(()=>{if(gid===GID)newRound()},cfg.fmt==='tournoi'?(/SANS-DAM|Sans-dam/.test(t)?1500:950):/SANS-DAM/.test(t)?2400:1400)}}
-function over(w,why,isDraw){
- const lose=!isDraw&&P[0].out;if(lose)w=P.filter(p=>!p.out).sort((a,b)=>b.pile-a.pile)[0]||w;
- sfx(isDraw?'ok':lose?'prison':w&&w.i===0?'sansdam':'prison');phase='menu';hud();const R_=GS&&!GS.saved?(GS.saved=1,saveGame(lose,w)):null;
+function over(w,why,isDraw,fromNet){
+ const _isOnl=!!(window.__ONL&&window.__ONL.active);
+ if(_isOnl&&!window.__ONL.isHost&&!fromNet)return;
+ if(_isOnl&&window.__ONL.isHost&&!fromNet&&typeof window.__onlBroadcastOver==='function'){
+  window.__onlBroadcastOver(w,why,isDraw);
+ }
+ const me=(_isOnl&&Array.isArray(P))?(P.find(p=>p.id===window.__ONL.myId)||P[0]):P[0];
+ const lose=!isDraw&&me&&me.out;if(lose)w=P.filter(p=>!p.out).sort((a,b)=>b.pile-a.pile)[0]||w;
+ const iWon=!isDraw&&!lose&&w&&(_isOnl?(me&&w.id===me.id):(w.i===0));
+ sfx(isDraw?'ok':lose?'prison':iWon?'sansdam':'prison');phase='menu';hud();
+ if(typeof window.__hideOnlBanner==='function')window.__hideOnlBanner();
+ if(_isOnl){window.__ONL.active=false;const oh=$('onl-hud');if(oh)oh.style.display='none';}
+ const R_=GS&&!GS.saved?(GS.saved=1,saveGame(lose,w)):null;
  const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>{const n=p.pile-cfg.start;return `${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''} (départ ${cfg.start}, ${n>=0?'+':'−'}${Math.abs(n)})${p.out?' · éliminé':''}`}).join('<br>');
  $('res').innerHTML=(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`${why?why+'<br>':''}<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
- $('menu').classList.remove('h');$('menu').querySelector('h1').textContent=isDraw?'Match nul !':lose?'Partie perdue':w&&w.i===0?'Victoire, '+P[0].name+' !':(w?w.name:'Adèm')+' gagne';B=[];refreshBest()}
+ $('menu').classList.remove('h');$('menu').querySelector('h1').textContent=isDraw?'Match nul !':lose?'Partie perdue':iWon?'Victoire, '+(me?me.name:P[0].name)+' !':(w?w.name:'Adèm')+' gagne';B=[];refreshBest()}
 function evaluate(){
  if(!cur||!shooter)return;
  const sh=shooter,d=sd(sh.x,sh.y);
  const outs=B.filter(b=>!b.shot&&sd(b.x,b.y)>OUTM);
  const inCut=outs.length?-R*2.16:-R*1.8;
  let st=d<inCut?'in':d>.5?'out':'line';
- if(st==='in'&&outs.length&&!sh._sdRoll){sh._sdRoll=1;if(Math.random()<.20)st='line'}
- if(st==='in'&&outs.length&&!sh.nudged&&Math.random()<.955){sh.nudged=true;const dl=[[sh.x-FR.x0,-1,0],[FR.x1-sh.x,1,0],[sh.y-FR.y0,0,-1],[FR.y1-sh.y,0,1]].sort((p,q)=>p[0]-q[0])[0],v=Math.sqrt(Math.max(1,2*AR*(TER.fr*WX.fr)*(dl[0]+R*2.2)))*(1.05+Math.random()*.25),an=Math.atan2(dl[2],dl[1])+(Math.random()-.5)*.5;sh.vx=Math.cos(an)*v;sh.vy=Math.sin(an)*v;sh.wx=sh.vx;sh.wy=sh.vy;ftext(sh.x,sh.y,'Elle glisse…','#ffe3a8');say('La bille tireur <b>glisse hors du cadre</b>…');phase='run';runT=0;acc=0;return}
+ const _onlClientEval=!!(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost);
+ if(!_onlClientEval&&st==='in'&&outs.length&&!sh._sdRoll){sh._sdRoll=1;if(Math.random()<.20)st='line'}
+ if(!_onlClientEval&&st==='in'&&outs.length&&!sh.nudged&&Math.random()<.955){sh.nudged=true;const dl=[[sh.x-FR.x0,-1,0],[FR.x1-sh.x,1,0],[sh.y-FR.y0,0,-1],[FR.y1-sh.y,0,1]].sort((p,q)=>p[0]-q[0])[0],v=Math.sqrt(Math.max(1,2*AR*(TER.fr*WX.fr)*(dl[0]+R*2.2)))*(1.05+Math.random()*.25),an=Math.atan2(dl[2],dl[1])+(Math.random()-.5)*.5;sh.vx=Math.cos(an)*v;sh.vy=Math.sin(an)*v;sh.wx=sh.vx;sh.wy=sh.vy;ftext(sh.x,sh.y,'Elle glisse…','#ffe3a8');say('La bille tireur <b>glisse hors du cadre</b>…');phase='run';runT=0;acc=0;return}
  const tName=TECHS[sh.tech]?.label||'';
  if(outs.length){
   B=B.filter(b=>!outs.includes(b));cur.pile+=outs.length;cur.ch=(cur.ch||0)+1;if(cfg.prog&&PG.ex===1&&cur.ch>1){cur.pile++;ftext(sh.x,sh.y-3,'Série +1','#ffd36b')}if(GS&&cur.i===0){GS.hits++;GS.won+=outs.length}{const o0=outs[outs.length-1];ftext(Math.max(R-MX,Math.min(W+MX-R,o0.x)),Math.max(R-MY,Math.min(H+MY-R,o0.y)),'+'+outs.length,COLS[cur.i])}
@@ -5754,9 +5768,12 @@ function setAmbMenu(){
   rareInPlay:null,
   tWins:0,
   tStage:0,
+  pubWaiting:{},
+  _pubHostClaimTimer:null,
   tStages:['8es en ligne','Quarts en ligne','Demi-finale en ligne','Finale en ligne'],
   tBasePrizes:[4,8,14,25]
  };
+ window.__ONL=ONL;
 
  function normalizeWsUrl(raw){
   let u=(raw||'').trim();
@@ -5898,17 +5915,50 @@ function setAmbMenu(){
    renderOnlineLobby();
    return;
   }
-  if(msg.type==='state'&&!ONL.isHost){
+  if(msg.type==='state'){
+   if(ONL.isHost){
+    // Résolution déterministe en cas de double-hôte simultané dans un salon public
+    if(!ONL.active&&ONL.inPublicPre&&msg.sender&&String(msg.sender)<String(ONL.myId)){
+     ONL.isHost=false;
+     if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
+     if(Array.isArray(msg.players)){
+      ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
+      if(!ONL.players.some(p=>p.id===ONL.myId)){
+       const myName=getMyPlayerName();
+       ONL.players.push({id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14});
+       if(ONL.bc){try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName,ping:14,pubPre:ONL.inPublicPre.id})}catch(e){}}
+      }
+      if(typeof msg.pubWaitLeft==='number')ONL._pubWaitLeft=msg.pubWaitLeft;
+      renderOnlineLobby();
+      renderPreWaitModal();
+     }
+    }else if(!ONL.active&&ONL.inPublicPre&&Array.isArray(msg.players)){
+     let changed=false;
+     msg.players.forEach(pl=>{
+      if(ONL.players.length<4&&!ONL.players.some(x=>x.id===pl.id)){
+       ONL.players.push({...pl,remote:pl.id!==ONL.myId});
+       changed=true;
+      }
+     });
+     if(changed){broadcastRoomState();renderOnlineLobby();renderPreWaitModal();}
+    }
+    return;
+   }
+   if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
    if(Array.isArray(msg.players)){
     ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
     if(typeof msg.kind==='string')ONL.kind=msg.kind;
     if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
     if(msg.duelCfg)ONL.duelCfg=msg.duelCfg;
+    if(ONL.inPublicPre&&typeof msg.pubWaitLeft==='number')ONL._pubWaitLeft=msg.pubWaitLeft;
     renderOnlineLobby();
+    if(ONL.inPublicPre)renderPreWaitModal();
    }
    return;
   }
   if(msg.type==='start'){
+   if(ONL.inPublicPre){clearPublicPreTimer();ONL.inPublicPre=null;closePreWaitModal();broadcastPublicWaitStatus();}
+   if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
    if(Array.isArray(msg.players)&&msg.players.length){
     ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
    }
@@ -5917,7 +5967,21 @@ function setAmbMenu(){
    return;
   }
   if(!ONL.active)return;
+  if(msg.type==='game_over'&&!ONL.isHost){
+   hideOnlineWaitBanner();
+   if(Array.isArray(msg.piles)&&Array.isArray(P)){
+    msg.piles.forEach(mp=>{
+     const pl=P.find(x=>x.id===mp.id);
+     if(pl){pl.pile=mp.pile;pl.out=!!mp.out;}
+    });
+   }
+   const w=(msg.winnerId&&Array.isArray(P))?P.find(p=>p.id===msg.winnerId):null;
+   over(w,msg.why||'',!!msg.isDraw,true);
+   return;
+  }
   if(msg.type==='turn_playing'){
+   // Ne jamais afficher la pastille d'attente si ce n'est pas le tour de ce joueur distant
+   if(phase!=='ready'||!cur||!cur.remote||cur.id!==msg.playerId)return;
    if(msg.playerId!==ONL.myId&&msg.playerName){
     const tp=Array.isArray(P)?P.find(x=>x.id===msg.playerId||x.name===msg.playerName):null;
     const col=msg.playerColor||(tp&&(tp.c||COLS[(tp.i||0)%COLS.length]))||'#ffd36b';
@@ -5930,11 +5994,12 @@ function setAmbMenu(){
    return;
   }
   if(msg.type==='fire'){
-   if(phase==='ready'&&cur&&cur.remote){
+   const expectedId=msg.playerId||msg.sender;
+   if(phase==='ready'&&cur&&cur.remote&&cur.id===expectedId){
     ONL.pendingFire=null;
     ONL._turnStartAt=Date.now();
     executeRemoteFire(msg.ang,msg.v,msg.eff,msg.tech,msg.px,msg.py,msg.hit,msg.elev);
-   }else{
+   }else if(phase!=='ready'||(cur&&cur.remote&&cur.id===expectedId)){
     ONL.pendingFire=msg;
    }
    return;
@@ -5979,7 +6044,7 @@ function setAmbMenu(){
     while(queue.length&&ws.readyState===1){try{ws.send(queue.shift())}catch(e){}}
     if(!ONL.isHost){
      const myName=cleanName($('pname').value)||'Joueur';
-     ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName});
+     ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName,ping:14,pubPre:ONL.inPublicPre?ONL.inPublicPre.id:undefined});
     }else{
      broadcastRoomState();
     }
@@ -6034,7 +6099,7 @@ function setAmbMenu(){
 
  function broadcastRoomState(){
   if(!ONL.bc)return;
-  try{ONL.bc.postMessage({type:'state',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,duelCfg:ONL.duelCfg,players:ONL.players})}catch(e){}
+  try{ONL.bc.postMessage({type:'state',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,duelCfg:ONL.duelCfg,players:ONL.players,pubWaitLeft:ONL.inPublicPre?(ONL._pubWaitLeft||0):null})}catch(e){}
  }
 
  function broadcastAuthSync(){
@@ -6050,6 +6115,7 @@ function setAmbMenu(){
     roundNo,
     terId:TER?TER.id:null,
     qi,
+    oi,
     curId:cur?cur.id:null,
     canPlace:!!canPlace,
     shooterPos:shooter?{x:+shooter.x.toFixed(3),y:+shooter.y.toFixed(3),o:shooter.o}:null,
@@ -6123,6 +6189,7 @@ function setAmbMenu(){
    if(tgtP){
     const turnChanged=!cur||cur.id!==tgtP.id||phase!=='ready';
     if(typeof msg.qi==='number')qi=msg.qi;
+    if(typeof msg.oi==='number')oi=msg.oi;
     cur=tgtP;
     canPlace=typeof msg.canPlace==='boolean'?msg.canPlace:!tgtP.last;
     if(turnChanged||!shooter){
@@ -6130,6 +6197,7 @@ function setAmbMenu(){
      const sp=msg.shooterPos;
      const l=tgtP.last;
      shooter=mk(sp?sp.x:(l?l.x:35),sp?sp.y:(l?l.y:100),tgtP.i,true);
+     if(mode==='order')cur.ob=shooter;
      B.push(shooter);
      phase='ready';
      ONL._turnStartAt=Date.now();
@@ -6143,8 +6211,14 @@ function setAmbMenu(){
    }
   }
   if(ONL.pendingFire&&phase==='ready'&&cur&&cur.remote){
-   const pf=ONL.pendingFire;ONL.pendingFire=null;
-   executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
+   const pf=ONL.pendingFire;
+   const pfId=pf.playerId||pf.sender;
+   if(cur.id===pfId){
+    ONL.pendingFire=null;
+    executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
+   }else{
+    ONL.pendingFire=null;
+   }
   }
   hud();
  }
@@ -6691,6 +6765,8 @@ function setAmbMenu(){
     if(ONL.duelWs!==ws)return;
     ONL._duelLastMsg=Date.now();
     syncMyProfile();
+    try{ws.send(JSON.stringify({type:'pub_wait_req',sender:ONL.myId}))}catch(e){}
+    if(typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
     pingIv=setInterval(()=>{
      if(ONL.duelWs!==ws)return;
      if(ws.readyState===1){
@@ -6699,6 +6775,7 @@ function setAmbMenu(){
        return;
       }
       try{ws.send(JSON.stringify({type:'ping',t:Date.now()}))}catch(e){}
+      if(typeof broadcastPublicWaitStatus==='function'&&ONL.inPublicPre)broadcastPublicWaitStatus();
      }
     },15000);
    };
@@ -6719,6 +6796,22 @@ function setAmbMenu(){
      return;
     }
     if(msg.sender===ONL.myId)return;
+    if(msg.type==='pub_wait'&&msg.sender){
+     if(!ONL.pubWaiting)ONL.pubWaiting={};
+     for(const k in ONL.pubWaiting){
+      if(ONL.pubWaiting[k])delete ONL.pubWaiting[k][msg.sender];
+     }
+     if(msg.pubId){
+      if(!ONL.pubWaiting[msg.pubId])ONL.pubWaiting[msg.pubId]={};
+      ONL.pubWaiting[msg.pubId][msg.sender]=Date.now();
+     }
+     renderPublicPreSessions();
+     return;
+    }
+    if(msg.type==='pub_wait_req'){
+     if(ONL.inPublicPre&&typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
+     return;
+    }
     const myName=(getMyPlayerName()).trim().toLowerCase();
     const isForMe=(msg.toUid&&msg.toUid===ONL.myId)||(msg.toName&&String(msg.toName).trim().toLowerCase()===myName);
     if(msg.type==='duel_invite'&&isForMe){
@@ -7206,9 +7299,39 @@ function setAmbMenu(){
   ONL._pubWaitLeft=0;
  }
 
+ function getPublicWaitCount(pubId){
+  if(!ONL.pubWaiting)ONL.pubWaiting={};
+  const map=ONL.pubWaiting[pubId];
+  if(!map)return 0;
+  const now=Date.now();
+  let count=0;
+  for(const uid in map){
+   if(now-map[uid]<16000)count++;
+   else delete map[uid];
+  }
+  return count;
+ }
+
+ function broadcastPublicWaitStatus(){
+  if(!ONL.duelWs||ONL.duelWs.readyState!==1)return;
+  try{
+   ONL.duelWs.send(JSON.stringify({
+    type:'pub_wait',
+    sender:ONL.myId,
+    pubId:ONL.inPublicPre?ONL.inPublicPre.id:null,
+    waitLeft:ONL.inPublicPre?(ONL._pubWaitLeft||0):0
+   }));
+  }catch(e){}
+ }
+
  function leavePublicPreSession(){
   clearPublicPreTimer();
+  if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
+  if(ONL.inPublicPre&&ONL.bc){
+   try{ONL.bc.postMessage({type:'leave',sender:ONL.myId,name:getMyPlayerName(),wasHost:!!ONL.isHost})}catch(e){}
+  }
   ONL.inPublicPre=null;
+  broadcastPublicWaitStatus();
   closePreWaitModal();
   const preList=$('onl-pub-pre-list');
   if(preList)preList._lastKey='';
@@ -7224,35 +7347,66 @@ function setAmbMenu(){
  function joinPublicPreSession(ps){
   if(!ps)return;
   clearPublicPreTimer();
+  if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
   ONL.inPublicPre=ps;
   ONL.kind='match';
   ONL.roomCode=ps.code;
   ONL.entryFee=ps.mise;
   ONL.duelCfg={ter:ps.ter,wx:ps.wx,start:ps.start,mise:ps.mise,lay:ps.lay};
-  ONL.isHost=true;
+  // Ne pas se proclamer hôte tout de suite : on laisse un éventuel hôte déjà présent répondre
+  ONL.isHost=false;
   const myName=getMyPlayerName();
   ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
   ensureChannel(ps.code);
   if(ONL.bc){try{ONL.bc.postMessage({type:'join',sender:ONL.myId,name:myName,ping:14,pubPre:ps.id})}catch(e){}}
   ONL._pubWaitLeft=ps.waitSec||15;
+  broadcastPublicWaitStatus();
+  ONL._pubHostClaimTimer=setTimeout(()=>{
+   ONL._pubHostClaimTimer=null;
+   if(ONL.inPublicPre&&ONL.inPublicPre.id===ps.id&&!ONL.active&&!ONL.isHost&&ONL.players.length<=1){
+    ONL.isHost=true;
+    broadcastRoomState();
+   }
+  },900);
   renderPreWaitModal();
+  let _pwTick=0;
   ONL._pubTimer=setInterval(()=>{
    if(!ONL.inPublicPre||ONL.active){clearPublicPreTimer();closePreWaitModal();return}
    ONL._pubWaitLeft=Math.max(0,(ONL._pubWaitLeft||0)-1);
+   _pwTick++;
+   if(_pwTick%4===0){
+    broadcastPublicWaitStatus();
+    if(ONL.isHost)broadcastRoomState();
+   }
    renderPublicPreSessions();
    renderPreWaitModal();
    if(ONL._pubWaitLeft<=0){
     clearPublicPreTimer();
     ONL.inPublicPre=null;
+    broadcastPublicWaitStatus();
     closePreWaitModal();
-    if(!ONL.isHost)ONL.isHost=true;
-    if(ONL.players.length<2){
-     const targetTotal=2+Math.floor(Math.random()*3);
-     while(ONL.players.length<targetTotal){
-      addRivalPlayer();
+    // Seul l'hôte lance la partie ; les autres joueurs attendent le message 'start'
+    if(ONL.isHost){
+     if(ONL.players.length<2){
+      const targetTotal=2+Math.floor(Math.random()*3);
+      while(ONL.players.length<targetTotal){
+       addRivalPlayer();
+      }
      }
+     launchOnlineSession('match',false);
+    }else{
+     // Sécurité si l'hôte s'est déconnecté juste avant le départ
+     setTimeout(()=>{
+      if(!ONL.active&&!ONL.inPublicPre&&ONL.roomCode===ps.code){
+       ONL.isHost=true;
+       if(ONL.players.length<2){
+        const targetTotal=2+Math.floor(Math.random()*3);
+        while(ONL.players.length<targetTotal)addRivalPlayer();
+       }
+       launchOnlineSession('match',false);
+      }
+     },2500);
     }
-    launchOnlineSession('match',false);
    }
   },1000);
   renderOnlineLobby();
@@ -7286,17 +7440,27 @@ function setAmbMenu(){
     if(ps)joinPublicPreSession(ps);
    });
   }
-  const renderKey=activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle';
+  const waitCounts=PUBLIC_PRESESSIONS.map(ps=>{
+   const isCur=activePs&&activePs.id===ps.id;
+   const remoteCnt=getPublicWaitCount(ps.id);
+   return isCur?Math.max(ONL.players.length,remoteCnt+1):remoteCnt;
+  });
+  const renderKey=(activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle')+'|'+waitCounts.join(',');
   if(preList._lastKey!==renderKey){
    preList._lastKey=renderKey;
-   preList.innerHTML=PUBLIC_PRESESSIONS.map(ps=>{
+   preList.innerHTML=PUBLIC_PRESESSIONS.map((ps,idx)=>{
     const isCur=activePs&&activePs.id===ps.id;
+    const wCount=waitCounts[idx]||0;
+    const waitBadge=wCount>0
+     ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(45,189,110,.24);border:1px solid rgba(143,230,168,.5);color:#8fe6a8;font-weight:800">👥 ${wCount} en attente</small>`
+     :`<small style="margin-left:6px;opacity:.58">0 en attente</small>`;
     return `
     <div class="onl-prow" data-join-pre="${ps.id}" style="flex-wrap:wrap;gap:6px;cursor:pointer;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':''}">
      <span>
-      <span class="onl-dot" style="background:${isCur?'#ffd36b':'#2dbd6e'}"></span>
+      <span class="onl-dot" style="background:${isCur?'#ffd36b':(wCount>0?'#2dbd6e':'#777')}"></span>
       <b>${ps.title}</b>
       <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
+      ${waitBadge}
      </span>
      <span>
       ${isCur
@@ -7532,19 +7696,27 @@ function setAmbMenu(){
 
  const _origFireOnl=fire;
  fire=function(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
-  if(ONL.active&&!_suppressNetFire&&cur&&(!cur.remote||(ONL.isHost&&!cur.isHuman))&&ONL.bc&&shooter){
-   try{
-    const hSend=hitOpt||(window.HIT?{x:window.HIT.x||0,y:window.HIT.y||0}:{x:0,y:0});
-    const eSend=elevOpt!=null?elevOpt:(window.VOLEE_ELEV?window.VOLEE_ELEV.deg:4);
-    ONL.bc.postMessage({type:'fire',sender:ONL.myId,ang,v,eff,tech:chosenTech,px:shooter.x,py:shooter.y,hit:hSend,elev:eSend});
-   }catch(e){}
+  if(ONL.active&&!_suppressNetFire){
+   if(!cur||phase!=='ready')return;
+   if(cur.remote&&!(ONL.isHost&&!cur.isHuman))return;
+   if(ONL.bc&&shooter){
+    try{
+     const hSend=hitOpt||(window.HIT?{x:window.HIT.x||0,y:window.HIT.y||0}:{x:0,y:0});
+     const eSend=elevOpt!=null?elevOpt:(window.VOLEE_ELEV?window.VOLEE_ELEV.deg:4);
+     ONL.bc.postMessage({type:'fire',sender:ONL.myId,playerId:cur.id,ang,v,eff,tech:chosenTech,px:shooter.x,py:shooter.y,hit:hSend,elev:eSend});
+    }catch(e){}
+   }
   }
+  hideOnlineWaitBanner();
   return _origFireOnl.apply(this,arguments);
  };
 
  const _origEvalOnl=evaluate;
  evaluate=function(){
   const r=_origEvalOnl.apply(this,arguments);
+  if(phase==='ready'&&cur){
+   updateOnlineTurnNotif();
+  }
   if(ONL.active&&phase!=='run'){
    if(ONL.isHost){
     setTimeout(broadcastAuthSync,60);
@@ -7570,7 +7742,8 @@ function setAmbMenu(){
  }
 
  function showOnlineWaitBanner(playerName,color,isMyTurn){
-  if(phase==='menu'){hideOnlineWaitBanner();return}
+  if(phase==='menu'||phase==='run'){hideOnlineWaitBanner();return}
+  if(!isMyTurn&&ONL.active&&cur&&!cur.remote){hideOnlineWaitBanner();return}
   if(_turnBannerTimer){clearTimeout(_turnBannerTimer);_turnBannerTimer=null}
   const col=color||getTurnPlayerColor(cur);
   onlWaitBanner.style.borderColor=col;
@@ -7596,6 +7769,20 @@ function setAmbMenu(){
   onlWaitBanner.style.display='none';
   onlWaitBanner.style.opacity='1';
  }
+ window.__hideOnlBanner=hideOnlineWaitBanner;
+ window.__onlBroadcastOver=function(w,why,isDraw){
+  if(!ONL.active||!ONL.isHost||!ONL.bc)return;
+  try{
+   ONL.bc.postMessage({
+    type:'game_over',
+    sender:ONL.myId,
+    winnerId:w?w.id:null,
+    why:why||'',
+    isDraw:!!isDraw,
+    piles:Array.isArray(P)?P.map(p=>({id:p.id,pile:p.pile,out:!!p.out})):[]
+   });
+  }catch(e){}
+ };
 
  function updateOnlineTurnNotif(){
   if(!cur||phase==='menu'){hideOnlineWaitBanner();return}
@@ -7624,6 +7811,18 @@ function setAmbMenu(){
   }
  }
 
+ const _origOrderTurnOnl=orderTurn;
+ orderTurn=function(){
+  const r=_origOrderTurnOnl.apply(this,arguments);
+  if(phase==='ready'&&cur){
+   updateOnlineTurnNotif();
+   if(ONL.active&&ONL.isHost)setTimeout(broadcastAuthSync,60);
+  }else if(phase==='menu'||phase==='pause'){
+   hideOnlineWaitBanner();
+  }
+  return r;
+ };
+
  const _origNextTurnOnl=nextTurn;
  nextTurn=function(){
   const r=_origNextTurnOnl.apply(this,arguments);
@@ -7631,12 +7830,16 @@ function setAmbMenu(){
    updateOnlineTurnNotif();
    if(ONL.active&&ONL.isHost)setTimeout(broadcastAuthSync,60);
    if(ONL.active&&ONL.pendingFire&&cur.remote){
-    const pf=ONL.pendingFire;ONL.pendingFire=null;
-    setTimeout(()=>{
-     if(ONL.active&&phase==='ready'&&cur&&cur.remote){
-      executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
-     }
-    },80);
+    const pf=ONL.pendingFire;
+    const pfId=pf.playerId||pf.sender;
+    ONL.pendingFire=null;
+    if(cur.id===pfId){
+     setTimeout(()=>{
+      if(ONL.active&&phase==='ready'&&cur&&cur.remote&&cur.id===pfId){
+       executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
+      }
+     },80);
+    }
    }
   }else if(phase==='menu'||phase==='pause'){
    hideOnlineWaitBanner();
@@ -7658,9 +7861,13 @@ function setAmbMenu(){
    if(ONL._hbCount%2===0)broadcastAuthSync();
   }
   if(ONL.pendingFire&&phase==='ready'&&cur&&cur.remote){
-   const pf=ONL.pendingFire;ONL.pendingFire=null;
-   executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
-   return;
+   const pf=ONL.pendingFire;
+   const pfId=pf.playerId||pf.sender;
+   ONL.pendingFire=null;
+   if(cur.id===pfId){
+    executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
+    return;
+   }
   }
   const elapsed=Date.now()-(ONL._turnStartAt||Date.now());
   if(phase==='ready'&&cur){
@@ -8240,7 +8447,10 @@ function setAmbMenu(){
   }
   notifyOnlineLeave();ONL._leaveSent=false;
   clearPublicPreTimer();
+  if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
   ONL.inPublicPre=null;
+  broadcastPublicWaitStatus();
+  hideOnlineWaitBanner();
   ONL.active=false;
   $('onl-hud').style.display='none';
   if(_origMb)_origMb();
