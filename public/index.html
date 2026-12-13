@@ -2608,7 +2608,7 @@ document.addEventListener('visibilitychange',()=>{_docHidden=document.hidden;if(
 function loop(ts){
  if(_docHidden){last=ts;requestAnimationFrame(loop);return}
  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
- if(phase==='run'){let _ms=0;for(let _i=0;_i<B.length;_i++){const _s=Math.hypot(B[_i].vx,B[_i].vy);if(_s>_ms)_ms=_s;}const _sm=1.22+0.26*Math.min(1,_ms/165);acc+=dt*_sm;runT+=dt*_sm;trail();leaveTracks();let steps=0;while(acc>=DT&&steps<30){step();acc-=DT;steps++}if(acc>DT*5)acc=0;
+ if(phase==='run'){let _ms=0;for(let _i=0;_i<B.length;_i++){const _s=Math.hypot(B[_i].vx,B[_i].vy);if(_s>_ms)_ms=_s;}const _sm=1.342+0.286*Math.min(1,_ms/165);acc+=dt*_sm;runT+=dt*_sm;trail();leaveTracks();let steps=0;while(acc>=DT&&steps<34){step();acc-=DT;steps++}if(acc>DT*5)acc=0;
   const nearRest=B.every(b=>b.z<=.05&&b.vz<=.05&&Math.hypot(b.vx,b.vy)<.45&&Math.hypot(b.wx,b.wy)<.6);
   loop._slowT=nearRest?(loop._slowT||0)+dt:0;
   if(atRest()||loop._slowT>.22||runT>7.5){loop._slowT=0;acc=0;B.forEach(b=>{b.vx=b.vy=b.wx=b.wy=b.vz=0;b.z=0;b._rect=false;b._voleeAir=false});phase='pause';
