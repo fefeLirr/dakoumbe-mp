@@ -81,6 +81,26 @@ function calcScore(p) {
 }
 
 export class RoomDO extends DurableObject {
+  getPendingDuels() {
+    const now = Date.now();
+    this.pendingDuels = (this.pendingDuels || []).filter((d) => d && d.expiresAt > now);
+    return this.pendingDuels;
+  }
+
+  deliverPendingDuels(ws, uid, name) {
+    const duels = this.getPendingDuels();
+    const nm = String(name || "").trim().toLowerCase();
+    for (const d of duels) {
+      if (d.sender === uid) continue;
+      const matchUid = d.toUid && uid && d.toUid === uid;
+      const matchName = d.toName && nm && String(d.toName).trim().toLowerCase() === nm;
+      if (matchUid || matchName) {
+        try {
+          ws.send(JSON.stringify(d));
+        } catch {}
+      }
+    }
+  }
   async getLbMap() {
     if (!this.lbCache) {
       this.lbCache = (await this.ctx.storage.get("lb")) || {};
@@ -338,6 +358,9 @@ export class RoomDO extends DurableObject {
 
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ uid, isLobby });
+    if (isLobby) {
+      this.deliverPendingDuels(server, uid, "");
+    }
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -395,6 +418,7 @@ export class RoomDO extends DurableObject {
       }
 
       await this.broadcastLb();
+      this.deliverPendingDuels(ws, sender, name);
       return;
     }
 
@@ -404,6 +428,18 @@ export class RoomDO extends DurableObject {
         ws.send(JSON.stringify({ type: "lb_update", list, sender: "server" }));
       } catch {}
       return;
+    }
+
+    if (meta.isLobby) {
+      if (data.type === "duel_invite") {
+        const duels = this.getPendingDuels();
+        const item = { ...data, sender, expiresAt: data.expiresAt || (Date.now() + 60000) };
+        this.pendingDuels = duels.filter((d) => d.room !== item.room);
+        this.pendingDuels.push(item);
+      } else if (data.type === "duel_cancel" || data.type === "duel_accept" || data.type === "duel_refuse") {
+        const duels = this.getPendingDuels();
+        this.pendingDuels = duels.filter((d) => !(data.room && d.room === data.room));
+      }
     }
 
     const payload = JSON.stringify({ ...data, sender });
