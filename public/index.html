@@ -5653,13 +5653,16 @@ function setAmbMenu(){
  }
 
  function closeChannel(){
+  ONL._activeRoomCode='';
+  if(ONL.reconnTimer){clearTimeout(ONL.reconnTimer);ONL.reconnTimer=null}
   if(ONL.pingTimer){clearInterval(ONL.pingTimer);ONL.pingTimer=null}
   if(ONL.bc){try{ONL.bc.close()}catch(e){}ONL.bc=null}
-  if(ONL.ws){try{ONL.ws.close()}catch(e){}ONL.ws=null}
+  if(ONL.ws){const old=ONL.ws;ONL.ws=null;try{old.close()}catch(e){}}
  }
 
  function ensureChannel(code){
   closeChannel();
+  ONL._activeRoomCode=code||'';
   const wsBase=normalizeWsUrl(ONL.serverUrl);
   if(wsBase){
    ONL.netMode='connecting';
@@ -5668,6 +5671,7 @@ function setAmbMenu(){
    let ws;
    try{ws=new WebSocket(url)}catch(e){ONL.netMode='error';renderOnlineLobby();return}
    ONL.ws=ws;
+   ONL._roomLastMsg=Date.now();
    ONL.bc={
     postMessage(data){
      const payload=JSON.stringify(data);
@@ -5677,7 +5681,9 @@ function setAmbMenu(){
     close(){try{ws.close()}catch(e){}}
    };
    ws.onopen=()=>{
+    if(ONL.ws!==ws)return;
     ONL.netMode='cf';
+    ONL._roomLastMsg=Date.now();
     while(queue.length&&ws.readyState===1){try{ws.send(queue.shift())}catch(e){}}
     if(!ONL.isHost){
      const myName=cleanName($('pname').value)||'Joueur';
@@ -5686,20 +5692,41 @@ function setAmbMenu(){
      broadcastRoomState();
     }
     ONL.pingTimer=setInterval(()=>{
-     if(ws.readyState===1)try{ws.send(JSON.stringify({type:'ping',sender:ONL.myId,t:performance.now()}))}catch(e){}
+     if(ONL.ws!==ws)return;
+     if(ws.readyState===1){
+      if(Date.now()-(ONL._roomLastMsg||0)>15000){
+       try{ws.close()}catch(e){}
+       return;
+      }
+      try{ws.send(JSON.stringify({type:'ping',sender:ONL.myId,t:performance.now()}))}catch(e){}
+     }
     },5000);
     renderOnlineLobby();
    };
    ws.onmessage=(ev)=>{
+    ONL._roomLastMsg=Date.now();
     let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
     onlHandleMsg(msg);
    };
-   ws.onerror=()=>{ONL.netMode='error';renderOnlineLobby()};
+   ws.onerror=()=>{
+    if(ONL.ws===ws){ONL.netMode='connecting';renderOnlineLobby()}
+   };
    ws.onclose=()=>{
     if(ONL.ws===ws){
      if(ONL.pingTimer){clearInterval(ONL.pingTimer);ONL.pingTimer=null}
-     if(ONL.netMode==='cf')ONL.netMode='error';
-     renderOnlineLobby();
+     ONL.ws=null;
+     if(ONL._activeRoomCode===code){
+      ONL.netMode='connecting';
+      renderOnlineLobby();
+      if(ONL.reconnTimer)clearTimeout(ONL.reconnTimer);
+      ONL.reconnTimer=setTimeout(()=>{
+       ONL.reconnTimer=null;
+       if(ONL._activeRoomCode===code)ensureChannel(code);
+      },2000);
+     }else{
+      if(ONL.netMode==='cf')ONL.netMode='error';
+      renderOnlineLobby();
+     }
     }
    };
    return;
@@ -6086,30 +6113,69 @@ function setAmbMenu(){
   }catch(e){}
  }
 
+ function wakeUpOnlineConnections(){
+  if(document.hidden)return;
+  const now=Date.now();
+  // 1. Salon global (__DUEL_LOBBY__)
+  if(!ONL.duelWs||ONL.duelWs.readyState>=2){
+   ensureDuelChannel();
+  }else if(ONL.duelWs.readyState===1){
+   if(now-(ONL._duelLastMsg||0)>25000){
+    try{ONL.duelWs.close()}catch(e){}
+    ONL.duelWs=null;
+    ensureDuelChannel();
+   }else{
+    try{ONL.duelWs.send(JSON.stringify({type:'ping',t:now}))}catch(e){}
+    syncMyProfile();
+   }
+  }
+  // 2. Salon de partie en cours (si actif)
+  if(ONL._activeRoomCode){
+   if(!ONL.ws||ONL.ws.readyState>=2){
+    ensureChannel(ONL._activeRoomCode);
+   }else if(ONL.ws.readyState===1){
+    if(now-(ONL._roomLastMsg||0)>12000){
+     ensureChannel(ONL._activeRoomCode);
+    }else{
+     try{ONL.ws.send(JSON.stringify({type:'ping',sender:ONL.myId,t:performance.now()}))}catch(e){}
+    }
+   }
+  }
+ }
+
  function ensureDuelChannel(){
   if(ONL.duelWs&&(ONL.duelWs.readyState===0||ONL.duelWs.readyState===1))return;
   const wsBase=normalizeWsUrl(ONL.serverUrl);
   if(!wsBase)return;
   if(!ONL._duelVisBound){
    ONL._duelVisBound=true;
-   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){
-     if(!ONL.duelWs||ONL.duelWs.readyState!==1)ensureDuelChannel();
-     else syncMyProfile();
-    }
-   });
+   document.addEventListener('visibilitychange',wakeUpOnlineConnections);
+   window.addEventListener('online',wakeUpOnlineConnections);
+   window.addEventListener('pageshow',wakeUpOnlineConnections);
+   window.addEventListener('focus',wakeUpOnlineConnections);
   }
   try{
    const ws=new WebSocket(`${wsBase}?room=__DUEL_LOBBY__&uid=${encodeURIComponent(ONL.myId)}`);
    ONL.duelWs=ws;
+   ONL._duelLastMsg=Date.now();
    let pingIv=null;
    ws.onopen=()=>{
+    if(ONL.duelWs!==ws)return;
+    ONL._duelLastMsg=Date.now();
     syncMyProfile();
     pingIv=setInterval(()=>{
-     if(ws.readyState===1){try{ws.send(JSON.stringify({type:'ping',t:Date.now()}))}catch(e){}}
-    },25000);
+     if(ONL.duelWs!==ws)return;
+     if(ws.readyState===1){
+      if(Date.now()-(ONL._duelLastMsg||0)>35000){
+       try{ws.close()}catch(e){}
+       return;
+      }
+      try{ws.send(JSON.stringify({type:'ping',t:Date.now()}))}catch(e){}
+     }
+    },15000);
    };
    ws.onmessage=(ev)=>{
+    ONL._duelLastMsg=Date.now();
     let msg;try{msg=JSON.parse(ev.data)}catch(e){return}
     if(!msg)return;
     if(msg.type==='lb_update'&&Array.isArray(msg.list)){
