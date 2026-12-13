@@ -309,6 +309,11 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
 #hit-gauge-track::after{content:'';position:absolute;top:3px;bottom:3px;left:50%;width:1.5px;background:rgba(255,255,255,.55);transform:translateX(-.75px);pointer-events:none;z-index:2}
 #hit-gauge-fill{position:absolute;top:0;bottom:0;left:50%;width:0%;background:linear-gradient(90deg,#ffd36b,#f59e0b);pointer-events:none;z-index:1;transition:background .12s}
 #hit-gauge-knob{position:absolute;top:50%;left:50%;width:11px;height:18px;border-radius:6px;transform:translate(-50%,-50%);background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.55);pointer-events:none;z-index:3}
+#missed-duel-bar{display:none;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(255,196,76,.18),rgba(232,126,38,.18));border:1.5px solid rgba(255,211,107,.55);box-shadow:0 4px 16px rgba(0,0,0,.28);color:#fff6e2;margin-bottom:2px}
+#missed-duel-bar .mdb-open{flex:1;display:flex;align-items:center;gap:8px;background:none;border:none;color:inherit;text-align:left;cursor:pointer;padding:2px 0;font:inherit;font-size:12.8px;font-weight:700;min-width:0}
+#missed-duel-bar .mdb-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#missed-duel-bar .mdb-badge{flex-shrink:0;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#ffb830;color:#231206;font-size:11.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+#missed-duel-bar .mdb-ign{flex-shrink:0;padding:5px 10px;border-radius:9px;border:1px solid rgba(255,154,138,.45);background:rgba(255,95,70,.16);color:#ffd5cc;font-size:11.5px;font-weight:700;cursor:pointer}
 </style></head><body>
 
 <!-- 1. ÉCRAN TITRE TRÈS SIMPLE -->
@@ -452,6 +457,7 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
    <p>Visez juste, éjectez les billes et signez le Sans-dam !</p>
   </div>
 
+  <div id="missed-duel-bar"></div>
   <div id="res"></div>
 
   <!-- Carte Héro principale : Partie rapide en 1 geste -->
@@ -6113,6 +6119,152 @@ function setAmbMenu(){
   }catch(e){}
  }
 
+
+ function ldMissedDuels(){
+  try{
+   const raw=JSON.parse(localStorage.getItem('bac_missed_duels')||'[]');
+   return Array.isArray(raw)?raw:[];
+  }catch(e){return []}
+ }
+ function svMissedDuels(list){
+  ONL.missedDuels=Array.isArray(list)?list:[];
+  try{localStorage.setItem('bac_missed_duels',JSON.stringify(ONL.missedDuels))}catch(e){}
+ }
+ ONL.missedDuels=ldMissedDuels();
+
+ function fmtMissedAgo(ts){
+  const diff=Math.max(0,Math.floor((Date.now()-(ts||Date.now()))/1000));
+  if(diff<60)return "à l'instant";
+  const m=Math.floor(diff/60);
+  if(m<60)return `il y a ${m} min`;
+  const h=Math.floor(m/60);
+  if(h<24)return `il y a ${h} h`;
+  return `il y a ${Math.floor(h/24)} j`;
+ }
+
+ function clearMissedDuels(roomCode){
+  const cur=Array.isArray(ONL.missedDuels)?ONL.missedDuels:[];
+  const next=roomCode?cur.filter(d=>d&&d.room!==roomCode):[];
+  svMissedDuels(next);
+  renderMissedDuelBar();
+  if(ONL.duelWs&&ONL.duelWs.readyState===1){
+   try{
+    ONL.duelWs.send(JSON.stringify({
+     type:'clear_missed_duels',
+     sender:ONL.myId,
+     name:getMyPlayerName(),
+     room:roomCode||''
+    }));
+   }catch(e){}
+  }
+ }
+
+ function renderMissedDuelBar(){
+  const bar=$('missed-duel-bar');
+  if(!bar)return;
+  const list=Array.isArray(ONL.missedDuels)?ONL.missedDuels:[];
+  if(!list.length){
+   bar.style.display='none';
+   bar.innerHTML='';
+   return;
+  }
+  const n=list.length;
+  const label=n===1
+   ?`⚔️ ${list[0].fromName||'Un joueur'} vous a provoqué en duel`
+   :`⚔️ Vous avez des demandes de duels`;
+  bar.style.display='flex';
+  bar.innerHTML=`
+   <button type="button" class="mdb-open" id="mdb-open-btn" title="Cliquer pour consulter">
+    <span class="mdb-txt">${label}</span>
+    ${n>1?`<span class="mdb-badge">${n}</span>`:`<span style="font-size:11px;color:#ffd36b;flex-shrink:0">Consulter ▶</span>`}
+   </button>
+   <button type="button" class="mdb-ign" id="mdb-ign-btn">Ignorer</button>`;
+  $('mdb-open-btn').onclick=()=>openMissedDuelsModal();
+  $('mdb-ign-btn').onclick=()=>{
+   clearMissedDuels('');
+   showOnlToast('Notifications de duel ignorées.',false);
+  };
+ }
+
+ function openMissedDuelsModal(){
+  let ov=$('missed-duel-ov');
+  if(!ov){
+   ov=document.createElement('div');
+   ov.id='missed-duel-ov';
+   ov.className='ov h';
+   ov.style.cssText='z-index:92;background:rgba(10,5,2,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:center;justify-content:center';
+   ov.innerHTML=`
+    <div class="card" style="max-width:430px;width:92vw;max-height:82vh;display:flex;flex-direction:column;gap:10px">
+     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2 style="margin:0;font-size:17px;color:#ffd36b">⚔️ Demandes de duels manquées</h2>
+      <button id="mdm-close" class="sec" type="button" style="padding:5px 10px">✕</button>
+     </div>
+     <div id="mdm-list" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:56vh;padding-right:2px"></div>
+     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+      <button id="mdm-ign-all" class="sec" type="button" style="border-color:rgba(255,130,110,.5);color:#ffb3a3">Ignorer tout</button>
+      <button id="mdm-ok" type="button">Fermer</button>
+     </div>
+    </div>`;
+   document.body.appendChild(ov);
+   $('mdm-close').onclick=()=>ov.classList.add('h');
+   $('mdm-ok').onclick=()=>ov.classList.add('h');
+   $('mdm-ign-all').onclick=()=>{
+    clearMissedDuels('');
+    ov.classList.add('h');
+   };
+  }
+  const renderList=()=>{
+   const list=(Array.isArray(ONL.missedDuels)?ONL.missedDuels:[]).slice().reverse();
+   const box=$('mdm-list');
+   if(!list.length){
+    box.innerHTML='<div style="font-size:13px;color:#d6c7ab;text-align:center;padding:14px 6px">Aucune demande en attente.</div>';
+    return;
+   }
+   box.innerHTML=list.map((d,i)=>{
+    const st=d.stats||{rank:'?',marbles:0,rareCount:0,rareVal:0};
+    const cfg=d.duelCfg?`${d.duelCfg.ter==='auto'?'Terrain favorable':(TERS[d.duelCfg.ter]?.nom||d.duelCfg.ter)} · Mise ${d.duelCfg.mise} · Capital ${d.duelCfg.start}`:'';
+    return `
+     <div style="padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,211,107,.28);display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+       <b style="color:#ffd36b;font-size:13.5px">⚔️ ${d.fromName||'Joueur'}</b>
+       <small style="color:#d6c7ab;font-size:11px">${fmtMissedAgo(d.createdAt||d.expiresAt)}</small>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:11.5px">
+       <span style="padding:2px 6px;border-radius:6px;background:rgba(255,211,107,.14);color:#ffd36b">🏅 #${st.rank}</span>
+       <span style="padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.1);color:#fff2d6">⚪ ${st.marbles||0}</span>
+       <span style="padding:2px 6px;border-radius:6px;background:rgba(124,208,255,.15);color:#7cd0ff">💎 ${st.rareCount||0}</span>
+      </div>
+      ${cfg?`<div style="font-size:11.5px;color:#e9d8b8">⚙️ ${cfg}</div>`:''}
+      <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:2px">
+       <button type="button" class="sec" data-mdm-del="${i}" style="padding:5px 9px;font-size:11.5px">Ignorer</button>
+       <button type="button" data-mdm-re="${i}" style="padding:5px 10px;font-size:11.5px">⚔️ Relancer un duel</button>
+      </div>
+     </div>`;
+   }).join('');
+   box.querySelectorAll('button[data-mdm-del]').forEach(b=>{
+    b.onclick=()=>{
+     const item=list[+b.dataset.mdmDel];
+     if(item)clearMissedDuels(item.room);
+     renderList();
+     if(!ONL.missedDuels.length)ov.classList.add('h');
+    };
+   });
+   box.querySelectorAll('button[data-mdm-re]').forEach(b=>{
+    b.onclick=()=>{
+     const item=list[+b.dataset.mdmRe];
+     if(item){
+      clearMissedDuels(item.room);
+      ov.classList.add('h');
+      openDuelConfigModal(item.fromName||'Joueur',item.sender||'');
+     }
+    };
+   });
+  };
+  renderList();
+  ov.classList.remove('h');
+  sfx('ping');
+ }
+
  function wakeUpOnlineConnections(){
   if(document.hidden)return;
   const now=Date.now();
@@ -6183,6 +6335,11 @@ function setAmbMenu(){
      svOnlLb(msg.list.map(x=>({...x,isMe:(x.uid&&x.uid===ONL.myId)})));
      renderRanking();
      renderOnlineLobby();
+     return;
+    }
+    if(msg.type==='missed_duels'&&Array.isArray(msg.list)){
+     svMissedDuels(msg.list);
+     renderMissedDuelBar();
      return;
     }
     if(msg.sender===ONL.myId)return;
@@ -6380,6 +6537,11 @@ function setAmbMenu(){
    if(left<=0){
     clearInterval(ONL.duelTimer);ONL.duelTimer=null;
     onlReqBox.style.display='none';onlReqBox.dataset.room='';
+    const cur=Array.isArray(ONL.missedDuels)?ONL.missedDuels:[];
+    if(!cur.some(d=>d&&d.room===roomCode)){
+     svMissedDuels([...cur,{...msg,createdAt:msg.createdAt||Date.now()}]);
+     renderMissedDuelBar();
+    }
    }
   };
   updCd();
@@ -6995,6 +7157,7 @@ function setAmbMenu(){
  $('onl-close').onclick=()=>{cancelPendingDuel();$('onl-ov').classList.add('h');sfx('ping')};
  onlOv.onclick=e=>{if(e.target===$('onl-ov')){cancelPendingDuel();$('onl-ov').classList.add('h')}};
  ensureDuelChannel();
+ renderMissedDuelBar();
  document.querySelectorAll('#onl-view-seg button').forEach(b=>{
   b.onclick=()=>{
    ONL.tab=b.dataset.v;
