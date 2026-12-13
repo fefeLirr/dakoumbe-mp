@@ -5861,9 +5861,40 @@ function setAmbMenu(){
    setTimeout(()=>applyAuthoritativeSync(msg),150);
    return;
   }
-  if(msg.type==='leave'&&ONL.isHost){
+  if(msg.type==='leave'){
+   const leaver=ONL.players.find(p=>p.id===msg.sender)||(Array.isArray(P)?P.find(p=>p.id===msg.sender):null);
+   const leaverName=msg.name||(leaver&&leaver.name)||'Un joueur';
+   const wasHost=!!msg.wasHost;
    ONL.players=ONL.players.filter(p=>p.id!==msg.sender);
-   broadcastRoomState();
+   showOnlToast(`🚪 ${leaverName} a quitté la partie`,true);
+   if(typeof say==='function'&&ONL.active)say(`🚪 <b>${leaverName}</b> a quitté la partie.`);
+   if(typeof sfx==='function')sfx('miss');
+   // Si l'hôte a quitté, le premier joueur humain restant reprend le rôle d'hôte
+   if(wasHost&&!ONL.isHost){
+    const nextHost=ONL.players.find(p=>p.isHuman);
+    if(nextHost&&nextHost.id===ONL.myId){
+     ONL.isHost=true;
+     showOnlToast('👑 Vous êtes maintenant l’hôte de la partie',false);
+    }
+   }
+   if(ONL.active&&Array.isArray(P)){
+    const pObj=P.find(p=>p.id===msg.sender);
+    if(pObj){
+     pObj.isHuman=false;
+     pObj.remote=true;
+     pObj.ai=true;
+     if(!/\(Bot\)$/.test(pObj.name))pObj.name=`${pObj.name} (Bot)`;
+     if(ONL.isHost&&phase==='ready'&&cur&&cur.id===msg.sender){
+      ONL._turnStartAt=Date.now();
+      setTimeout(()=>{if(ONL.active&&phase==='ready'&&cur&&cur.id===msg.sender)_origAiAct();},400);
+     }
+    }
+    hud();
+   }
+   if(ONL.isHost){
+    broadcastRoomState();
+    if(ONL.active)broadcastAuthSync();
+   }
    renderOnlineLobby();
    return;
   }
@@ -6008,26 +6039,45 @@ function setAmbMenu(){
 
  function broadcastAuthSync(){
   if(!ONL.active||!ONL.isHost||!ONL.bc)return;
+  ONL._syncSeq=(ONL._syncSeq||0)+1;
   try{
    ONL.bc.postMessage({
     type:'sync',
+    seq:ONL._syncSeq,
     sender:ONL.myId,
     mode,
     phase,
+    roundNo,
+    terId:TER?TER.id:null,
     qi,
     curId:cur?cur.id:null,
     canPlace:!!canPlace,
+    shooterPos:shooter?{x:+shooter.x.toFixed(3),y:+shooter.y.toFixed(3),o:shooter.o}:null,
     players:ONL.players,
     orderIds:Array.isArray(order)?order.map(p=>p.id):[],
-    balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
-    piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
+    balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot,ex:!!b.ex})),
+    piles:P.map(p=>({id:p.id,pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,isHuman:!!p.isHuman,name:p.name,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
    });
   }catch(e){}
  }
 
  function applyAuthoritativeSync(msg){
   if(!ONL.active||!msg)return;
+  if(typeof msg.seq==='number'){
+   if(ONL._lastSyncSeq&&msg.seq<ONL._lastSyncSeq)return;
+   ONL._lastSyncSeq=msg.seq;
+  }
+  // Si une bille est encore en mouvement localement, on met en file la synchro pour l'appliquer dès l'arrêt
+  if(phase==='run'){
+   ONL._pendingSync=msg;
+   return;
+  }
+  ONL._pendingSync=null;
   if(msg.mode)mode=msg.mode;
+  if(typeof msg.roundNo==='number')roundNo=msg.roundNo;
+  if(msg.terId&&TERS[msg.terId]&&TER&&TER.id!==msg.terId){
+   TER=TERS[msg.terId];makeTerrain();
+  }
   if(Array.isArray(msg.players)&&msg.players.length){
    ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
    msg.players.forEach(pl=>{
@@ -6047,37 +6097,49 @@ function setAmbMenu(){
     P[i].out=msg.piles[i].out;
     P[i].elimR=msg.piles[i].elimR;
     P[i].last=msg.piles[i].last;
+    if(typeof msg.piles[i].isHuman==='boolean'){
+     P[i].isHuman=msg.piles[i].isHuman;
+     if(!P[i].isHuman){P[i].remote=true;P[i].ai=true;}
+    }
+    if(msg.piles[i].name)P[i].name=msg.piles[i].name;
    }
   }
-  if(Array.isArray(msg.balls)&&phase!=='run'){
+  if(Array.isArray(msg.balls)){
    const nonShot=B.filter(b=>!b.shot),tgtNonShot=msg.balls.filter(b=>!b.shot);
    if(nonShot.length===tgtNonShot.length){
     for(let i=0;i<nonShot.length;i++){
      nonShot[i].x=tgtNonShot[i].x;nonShot[i].y=tgtNonShot[i].y;nonShot[i].z=0;
+     nonShot[i].o=tgtNonShot[i].o;nonShot[i].ex=!!tgtNonShot[i].ex;
      nonShot[i].vx=nonShot[i].vy=nonShot[i].vz=nonShot[i].wx=nonShot[i].wy=0;
     }
    }else{
     const keepShot=B.filter(b=>b.shot);
-    B=tgtNonShot.map(d=>mk(d.x,d.y,d.o,false)).concat(keepShot);
+    B=tgtNonShot.map(d=>{const m=mk(d.x,d.y,d.o,false);m.ex=!!d.ex;return m;}).concat(keepShot);
    }
   }
-  // Resynchronise le tour actif si désynchronisé avec l'hôte (évite le jeu figé)
-  if(msg.phase==='ready'&&msg.curId&&phase!=='run'){
+  // Resynchronise le tour actif et la position du tireur avec l'hôte (cohérence garantie)
+  if(msg.phase==='ready'&&msg.curId){
    const tgtP=P.find(p=>p.id===msg.curId);
-   if(tgtP&&(!cur||cur.id!==tgtP.id||phase!=='ready')){
+   if(tgtP){
+    const turnChanged=!cur||cur.id!==tgtP.id||phase!=='ready';
     if(typeof msg.qi==='number')qi=msg.qi;
     cur=tgtP;
-    const oldShot=B.find(b=>b.shot);
-    if(oldShot)B=B.filter(b=>!b.shot);
-    const l=tgtP.last;
-    shooter=mk(l?l.x:25+Math.random()*20,l?l.y:100,tgtP.i,true);
-    B.push(shooter);
-    canPlace=typeof msg.canPlace==='boolean'?msg.canPlace:!l;
-    phase='ready';
-    ONL._turnStartAt=Date.now();
-    updateOnlineTurnNotif();
-    if(cur.remote)aiAct();
-    else sfx('ping');
+    canPlace=typeof msg.canPlace==='boolean'?msg.canPlace:!tgtP.last;
+    if(turnChanged||!shooter){
+     B=B.filter(b=>!b.shot);
+     const sp=msg.shooterPos;
+     const l=tgtP.last;
+     shooter=mk(sp?sp.x:(l?l.x:35),sp?sp.y:(l?l.y:100),tgtP.i,true);
+     B.push(shooter);
+     phase='ready';
+     ONL._turnStartAt=Date.now();
+     updateOnlineTurnNotif();
+     if(cur.remote)aiAct();
+     else sfx('ping');
+    }else if(msg.shooterPos&&cur.remote){
+     shooter.x=msg.shooterPos.x;shooter.y=msg.shooterPos.y;shooter.z=0;
+     shooter.vx=shooter.vy=shooter.vz=shooter.wx=shooter.wy=0;
+    }
    }
   }
   if(ONL.pendingFire&&phase==='ready'&&cur&&cur.remote){
@@ -7483,8 +7545,13 @@ function setAmbMenu(){
  const _origEvalOnl=evaluate;
  evaluate=function(){
   const r=_origEvalOnl.apply(this,arguments);
-  if(ONL.active&&ONL.isHost&&phase!=='run'){
-   setTimeout(broadcastAuthSync,80);
+  if(ONL.active&&phase!=='run'){
+   if(ONL.isHost){
+    setTimeout(broadcastAuthSync,60);
+   }else if(ONL._pendingSync){
+    const ps=ONL._pendingSync;ONL._pendingSync=null;
+    setTimeout(()=>applyAuthoritativeSync(ps),40);
+   }
   }
   return r;
  };
@@ -7582,6 +7649,14 @@ function setAmbMenu(){
  ONL.watchdogTimer=setInterval(()=>{
   if(phase==='menu'){hideOnlineWaitBanner();return}
   if(!ONL.active)return;
+  if(!ONL.isHost&&ONL._pendingSync&&phase!=='run'){
+   const ps=ONL._pendingSync;ONL._pendingSync=null;
+   applyAuthoritativeSync(ps);
+  }
+  if(ONL.isHost&&phase==='ready'){
+   ONL._hbCount=(ONL._hbCount||0)+1;
+   if(ONL._hbCount%2===0)broadcastAuthSync();
+  }
   if(ONL.pendingFire&&phase==='ready'&&cur&&cur.remote){
    const pf=ONL.pendingFire;ONL.pendingFire=null;
    executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
@@ -7639,7 +7714,7 @@ function setAmbMenu(){
    }
    addMarbles(-ONL.entryFee);
   }
-  ONL.active=true;
+  ONL.active=true;ONL._leaveSent=false;ONL._lastSyncSeq=0;ONL._pendingSync=null;ONL._syncSeq=0;
   ONL.tStage=0;
   ONL.tWins=0;
   const cat=getRareCatalogue();
@@ -8127,9 +8202,15 @@ function setAmbMenu(){
  });
  $('onl-start').onclick=()=>{syncOnlCfgFromUI();launchOnlineSession(ONL.kind,false)};
 
- window.addEventListener('beforeunload',()=>{
-  if(ONL.bc&&!ONL.isHost){try{ONL.bc.postMessage({type:'leave',sender:ONL.myId})}catch(e){}}
- });
+ function notifyOnlineLeave(){
+  if(!ONL.bc||ONL._leaveSent)return;
+  ONL._leaveSent=true;
+  const me=ONL.players.find(p=>p.id===ONL.myId);
+  const myName=(me&&me.name)||cleanName($('pname')&&$('pname').value)||'Un joueur';
+  try{ONL.bc.postMessage({type:'leave',sender:ONL.myId,name:myName,wasHost:!!ONL.isHost})}catch(e){}
+ }
+ window.addEventListener('beforeunload',notifyOnlineLeave);
+ window.addEventListener('pagehide',notifyOnlineLeave);
 
  const abandonOv=document.createElement('div');
  abandonOv.id='onl-abandon-ov';
@@ -8157,7 +8238,7 @@ function setAmbMenu(){
    addMarbles(-4);
    recordOnlineResult(-4,false);
   }
-  if(ONL.bc&&!ONL.isHost){try{ONL.bc.postMessage({type:'leave',sender:ONL.myId})}catch(e){}}
+  notifyOnlineLeave();ONL._leaveSent=false;
   clearPublicPreTimer();
   ONL.inPublicPre=null;
   ONL.active=false;
