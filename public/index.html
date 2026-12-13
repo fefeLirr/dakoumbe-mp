@@ -5925,6 +5925,8 @@ function setAmbMenu(){
    }
    return;
   }
+  if(msg.type==='round_end'&&!ONL.isHost){onlApplyRoundEnd(msg);return}
+  if(msg.type==='match_end'&&!ONL.isHost){onlApplyMatchEnd(msg);return}
   if(msg.type==='sync_req'&&ONL.isHost){
    broadcastAuthSync();
    return;
@@ -6146,6 +6148,7 @@ function setAmbMenu(){
    const pf=ONL.pendingFire;ONL.pendingFire=null;
    executeRemoteFire(pf.ang,pf.v,pf.eff,pf.tech,pf.px,pf.py,pf.hit,pf.elev);
   }
+  if(ONL._awaitHost&&ONL._awaitHost.kind==='turn'&&msg.phase==='ready'){ONL._awaitHost=null;updateOnlineTurnNotif()}
   hud();
  }
 
@@ -7764,6 +7767,7 @@ function setAmbMenu(){
  }
 
  function startOnlineMatchRound(stageIdx,fixedTerId,fixedWx){
+  ONL._awaitHost=null;ONL._overSent=false;ONL._overDone=false;ONL._roundSentFor=-1;ONL._roundDoneFor=-1;ONL._pendingRoundEnd=null;ONL._matchEndMsg=null;
   GID++;setAmbMenu();
   const dCfg=ONL.duelCfg;
   const chosenTerId=fixedTerId||((dCfg&&dCfg.ter&&dCfg.ter!=='auto'&&TERS[dCfg.ter])?dCfg.ter:pickOnlineTerrain());
@@ -8273,6 +8277,145 @@ function setAmbMenu(){
   }
   ONL.active=false;$('onl-hud').style.display='none';if(_origMb)_origMb();
  };
+
+ /* ===== BARRIÈRE D'ATTENTE EN LIGNE : l'hôte est l'arbitre, les autres joueurs attendent (pastille) =====
+    Avant : chaque joueur calculait seul la fin des tirs, des manches et de la partie (résultats aléatoires
+    différents) et pouvait jouer en même temps que les autres. Maintenant, chez les invités, la fin d'un tir,
+    d'une manche ou de la partie n'est validée qu'avec le verdict de l'hôte ; une pastille d'attente s'affiche. */
+ function onlSyncNeeded(){return !!(ONL.active&&ONL.bc&&!isBotsOnlyOnlineGame())}
+ function onlIsFollower(){return onlSyncNeeded()&&!ONL.isHost}
+ function onlPilesSnapshot(){return Array.isArray(P)?P.map(p=>({id:p.id,pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR})):[]}
+ function onlApplyPiles(list){
+  if(!Array.isArray(list))return;
+  list.forEach(s=>{const q=P.find(x=>x.id===s.id);if(q){q.pile=s.pile;q.tir=s.tir;q.out=s.out;q.elimR=s.elimR}});
+ }
+ function showOnlineSyncPastille(txt){
+  if(phase==='menu'){hideOnlineWaitBanner();return}
+  if(_turnBannerTimer){clearTimeout(_turnBannerTimer);_turnBannerTimer=null}
+  const col='#ffd36b';
+  onlWaitBanner.style.borderColor=col;
+  onlWaitBanner.style.boxShadow=`0 12px 36px rgba(0,0,0,.68), 0 0 22px ${col}66`;
+  onlWaitBanner.innerHTML=`<span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${col};box-shadow:0 0 10px ${col};flex:0 0 auto"></span><span>${txt}</span>`;
+  onlWaitBanner.style.display='flex';
+  onlWaitBanner.style.opacity='1';
+ }
+ function onlAwaitHost(kind,txt,args){
+  phase='pause';shooter=null;
+  if(!ONL._awaitHost||ONL._awaitHost.kind!==kind)ONL._awaitHost={kind,since:Date.now(),lastReq:0};
+  if(args)ONL._awaitHost.args=args;
+  showOnlineSyncPastille(txt);
+  updOnlineHud('⏳ Synchronisation…');
+ }
+
+ // Fin de tir : l'invité attend le tour officiel envoyé par l'hôte
+ const _syncEndTurn=endTurn;
+ endTurn=function(){
+  if(onlIsFollower()){onlAwaitHost('turn','⏳ Tir joué · en attente de l’hôte…');return}
+  return _syncEndTurn.apply(this,arguments);
+ };
+ const _syncNextTurn=nextTurn;
+ nextTurn=function(){
+  if(onlIsFollower()){onlAwaitHost('turn','⏳ En attente du prochain tour de l’hôte…');return}
+  return _syncNextTurn.apply(this,arguments);
+ };
+ // Rejouer (bille sortie) : validé par l'hôte avant que l'invité ne retire
+ const _syncEval=evaluate;
+ evaluate=function(){
+  const r=_syncEval.apply(this,arguments);
+  if(onlIsFollower()&&mode==='play'&&phase==='ready'&&cur&&!cur.remote){
+   onlAwaitHost('turn','⏳ Validation du tir par l’hôte…');
+  }
+  return r;
+ };
+
+ // Fin de manche : l'hôte diffuse le résultat, les invités l'appliquent
+ const _syncEndRound=endRound;
+ endRound=function(t){
+  if(!onlSyncNeeded())return _syncEndRound.apply(this,arguments);
+  if(ONL.isHost){
+   if(ONL._roundSentFor!==roundNo){
+    ONL._roundSentFor=roundNo;
+    try{ONL.bc.postMessage({type:'round_end',sender:ONL.myId,rn:roundNo,t:t||'',piles:onlPilesSnapshot()})}catch(e){}
+   }
+   return _syncEndRound.apply(this,arguments);
+  }
+  if(ONL._applyingRoundEnd)return _syncEndRound.apply(this,arguments);
+  if(ONL._roundDoneFor===roundNo)return;
+  onlAwaitHost('round','⏳ Fin de manche · en attente de l’hôte…',[t]);
+  if(ONL._pendingRoundEnd&&ONL._pendingRoundEnd.rn===roundNo){
+   const m=ONL._pendingRoundEnd;ONL._pendingRoundEnd=null;onlApplyRoundEnd(m);
+  }
+ };
+ function onlApplyRoundEnd(msg){
+  if(!onlIsFollower()||!msg)return;
+  if(typeof msg.rn==='number'){
+   if(msg.rn<roundNo||ONL._roundDoneFor===msg.rn)return;
+   if(msg.rn>roundNo){ONL._pendingRoundEnd=msg;return}
+  }
+  ONL._roundDoneFor=roundNo;
+  ONL._awaitHost=null;ONL._pendingRoundEnd=null;
+  onlApplyPiles(msg.piles);
+  phase='pause';shooter=null;
+  ONL._applyingRoundEnd=true;
+  try{endRound(msg.t||'')}finally{ONL._applyingRoundEnd=false}
+ }
+ const _syncNewRound=newRound;
+ newRound=function(){
+  if(ONL.active&&ONL._awaitHost&&ONL._awaitHost.kind!=='turn'){ONL._awaitHost=null;hideOnlineWaitBanner()}
+  return _syncNewRound.apply(this,arguments);
+ };
+
+ // Fin de partie : une seule issue, décidée par l'hôte
+ const _syncOver=over;
+ over=function(w,why,isDraw){
+  if(!onlSyncNeeded())return _syncOver.apply(this,arguments);
+  if(ONL.isHost){
+   if(!ONL._overSent){
+    ONL._overSent=true;
+    try{ONL.bc.postMessage({type:'match_end',sender:ONL.myId,wid:w?w.id:null,why:why||'',isDraw:!!isDraw,piles:onlPilesSnapshot()})}catch(e){}
+   }
+   return _syncOver.apply(this,arguments);
+  }
+  if(ONL._overDone)return;
+  if(ONL._matchEndMsg){
+   const m=ONL._matchEndMsg;ONL._matchEndMsg=null;ONL._overDone=true;ONL._awaitHost=null;
+   hideOnlineWaitBanner();
+   onlApplyPiles(m.piles);
+   const win=m.wid?(P.find(x=>x.id===m.wid)||null):null;
+   return _syncOver.call(this,win,m.why||why,!!m.isDraw);
+  }
+  onlAwaitHost('over','⏳ Fin de partie · en attente de l’hôte…',[w,why,isDraw]);
+ };
+ function onlApplyMatchEnd(msg){
+  if(!onlIsFollower()||!msg||ONL._overDone)return;
+  ONL._matchEndMsg=msg;
+  over(null,msg.why,!!msg.isDraw);
+ }
+
+ // Surveillance : redemande l'état à l'hôte, reprend la main si on devient hôte, secours si l'hôte ne répond pas
+ if(ONL._barrierTimer)clearInterval(ONL._barrierTimer);
+ ONL._barrierTimer=setInterval(()=>{
+  const a=ONL._awaitHost;
+  if(!a)return;
+  if(!ONL.active||phase==='menu'){ONL._awaitHost=null;return}
+  if(ONL.isHost){
+   ONL._awaitHost=null;hideOnlineWaitBanner();
+   if(a.kind==='round'&&a.args)_syncEndRound.apply(null,a.args);
+   else if(a.kind==='over'&&a.args)_syncOver.apply(null,a.args);
+   else if(a.kind==='turn')_syncNextTurn();
+   return;
+  }
+  const now=Date.now(),el=now-a.since;
+  if(now-(a.lastReq||0)>2500&&ONL.bc){a.lastReq=now;try{ONL.bc.postMessage({type:'sync_req',sender:ONL.myId})}catch(e){}}
+  if(el>8000&&a.kind!=='turn'&&a.args){
+   ONL._awaitHost=null;hideOnlineWaitBanner();
+   if(a.kind==='round'){ONL._roundDoneFor=roundNo;ONL._applyingRoundEnd=true;try{_syncEndRound.apply(null,a.args)}finally{ONL._applyingRoundEnd=false}}
+   else{ONL._overDone=true;_syncOver.apply(null,a.args)}
+  }else if(el>20000&&a.kind==='turn'){
+   a.since=now;
+   showOnlToast('⚠️ Connexion lente avec l’hôte…',true);
+  }
+ },700);
 })();
 
 
