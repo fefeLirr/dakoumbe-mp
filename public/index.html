@@ -7596,7 +7596,7 @@ function setAmbMenu(){
    if(!_rb){
     _rb=document.createElement('div');
     _rb.id='onl-rare-banner';
-    _rb.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9998;max-width:92vw;padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(40,24,8,.96),rgba(78,48,12,.96));border:1.5px solid rgba(255,211,107,.85);box-shadow:0 8px 24px rgba(0,0,0,.45);color:#fff6e0;font-size:13px;line-height:1.35;text-align:center;display:flex;align-items:center;gap:10px';
+    _rb.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9998;max-width:92vw;padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(40,24,8,.96),rgba(78,48,12,.96));border:1.5px solid rgba(255,211,107,.85);box-shadow:0 8px 24px rgba(0,0,0,.45);color:#fff6e0;font-size:13px;line-height:1.35;text-align:center;display:flex;align-items:center;gap:10px';
     document.body.appendChild(_rb);
    }
    _rb.innerHTML=`<span class="rare-orb" style="width:20px;height:20px;margin-right:0"></span><div style="text-align:left"><div style="font-weight:800;color:#ffd36b;font-size:12px;letter-spacing:.04em;text-transform:uppercase">Bille spéciale aléatoire à gagner</div><div><b>${_r.nm}</b> · Valeur : <b style="color:#8fe6a8">${_r.cost} FCFA</b></div></div><button type="button" onclick="this.parentNode.style.display='none'" style="margin-left:4px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:3px 7px;cursor:pointer;font-size:12px">✕</button>`;
@@ -7736,13 +7736,13 @@ function setAmbMenu(){
     <button class="sec" id="onl-close" type="button" style="min-width:36px;min-height:36px;padding:4px 10px">✕</button>
    </div>
    <div id="onl-profile-card" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:rgba(255,211,107,.07);border:1px solid rgba(255,211,107,.22);border-radius:13px">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-     <span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1">
-      <span style="font-size:15px">👤</span>
-      <input id="onl-prof-name" maxlength="16" placeholder="Ton pseudo…" autocomplete="nickname" enterkeyhint="done" style="flex:1;min-width:110px;background:rgba(0,0,0,.28);border:1px solid rgba(255,211,107,.38);border-radius:8px;color:#fff6e5;font-weight:800;font-size:14px;padding:6px 10px;outline:none">
-      <button id="onl-prof-acct" type="button" class="sec" style="min-height:32px;padding:4px 8px;font-size:12px;border-color:rgba(255,211,107,.28);color:#fff2d6" title="Récupérer un ancien compte">🔑</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px">
+     <span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 160px">
+      <span style="font-size:15px;flex:0 0 auto">👤</span>
+      <input id="onl-prof-name" maxlength="16" placeholder="Ton pseudo…" autocomplete="nickname" enterkeyhint="done" style="flex:1 1 90px;min-width:0;background:rgba(0,0,0,.28);border:1px solid rgba(255,211,107,.38);border-radius:8px;color:#fff6e5;font-weight:800;font-size:14px;padding:6px 10px;outline:none">
+      <button id="onl-prof-acct" type="button" class="sec" style="flex:0 0 auto;min-height:32px;padding:4px 8px;font-size:12px;border-color:rgba(255,211,107,.28);color:#fff2d6" title="Récupérer un ancien compte">🔑</button>
      </span>
-     <span id="onl-prof-rank" style="font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:rgba(255,211,107,.16);color:#ffd36b;white-space:nowrap">🏅 #—</span>
+     <span id="onl-prof-rank" style="flex:0 0 auto;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:rgba(255,211,107,.16);color:#ffd36b;white-space:nowrap">🏅 #—</span>
     </div>
     <div style="display:flex;gap:8px;font-size:12.5px">
      <span id="onl-prof-norm" style="padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.07);color:#fff2d6">⚪ 0 billes</span>
