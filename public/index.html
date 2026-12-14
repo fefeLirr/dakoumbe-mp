@@ -625,6 +625,17 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
     </div>
    </div>
 
+   <div class="cfg-row">
+    <div class="cfg-lbl">Nombre de manches</div>
+    <div class="pills pills-lg" data-bind="rounds">
+     <button type="button" data-v="1">1</button>
+     <button type="button" data-v="2" class="on">2</button>
+     <button type="button" data-v="3">3</button>
+     <button type="button" data-v="5">5</button>
+     <button type="button" data-v="0">∞ Libre</button>
+    </div>
+   </div>
+
    <div class="cfg-2col">
     <div class="cfg-row">
      <div class="cfg-lbl">Mise au cadre</div>
@@ -710,6 +721,7 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
  <select id="ter"><option value="alea">Hasard</option><option value="terre">Terre</option><option value="sable">Sable</option><option value="allee">Allée</option><option value="paves">Pavés</option><option value="mouille">Mouillé</option></select>
  <select id="wxs"><option value="alea">Variable</option><option value="soleil">Soleil</option><option value="vent">Vent</option><option value="pluie">Pluie</option><option value="brume">Brume</option></select>
  <select id="fmt"><option value="libre">Libre</option><option value="tournoi">Tournoi</option><option value="subite">Subite</option></select>
+ <select id="rounds"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="5">5</option><option value="0">Libre</option></select>
  <select id="amb"><option value="auto">Auto</option><option value="matin">Matin</option><option value="midi">Midi</option><option value="apres">Après</option><option value="gold">Gold</option><option value="sunset">Sunset</option></select>
  <select id="prog"><option value="0">Libre</option><option value="1">Carrière</option></select>
  <select id="diff"><option value="0">Facile</option><option value="1" selected>Normal</option><option value="2">Expert</option></select>
@@ -1739,7 +1751,7 @@ function fire(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
 /* ---------- Déroulement ---------- */
 function startGame(){
  GID++;setAmbMenu();NAMES[0]=cleanName($('pname').value)||'Joueur';GS={shots:0,hits:0,won:0,gain:0,lost:0,sans:0,prison:0,miss:0,rounds:0,rw:0,tech:{},saved:0};
- {const tv=$('ter').value;TER=TERS[tv==='alea'?['sable','terre','allee','paves','mouille'][Math.floor(Math.random()*5)]:tv];makeTerrain()}cfg={n:+$('n').value,start:+$('start').value,mise:+$('mise').value,lay:$('lay').value,diff:+$('diff').value,prog:$('prog').value==='1',fmt:$('fmt').value};
+ {const tv=$('ter').value;TER=TERS[tv==='alea'?['sable','terre','allee','paves','mouille'][Math.floor(Math.random()*5)]:tv];makeTerrain()}cfg={n:+$('n').value,start:+$('start').value,mise:+$('mise').value,lay:$('lay').value,diff:+$('diff').value,prog:$('prog').value==='1',fmt:$('fmt').value,rounds:($('rounds')?+$('rounds').value:2)};
  CAR=cfg.prog?{lvl:1,lives:3,base:cfg.diff,gain:0,res:null,go:0,judged:0}:null;if(!cfg.prog&&cfg.fmt!=='tournoi')wxStart();
  (tbarE.style.display='none',tbarE.dataset.active='');annE.style.opacity=0;if(cfg.fmt==='tournoi')return tourStart();fin=false;if(!cfg.prog){setFrame(30,30,'rect');LY=14}
  P=[];for(let i=0;i<cfg.n;i++)P.push({i,name:NAMES[i],ai:i>0,pile:cfg.start,r0:cfg.start,tir:true,out:false,elimR:false,last:null});
@@ -1755,6 +1767,13 @@ function newRound(fromNet){
    if(cfg.fmt==='subite'&&a.length>1&&a[0].pile>a[1].pile)return over(a[0]);
    if(0){if(fin)return over(a[0]);if(a.length>2){const lo=a[a.length-1];lo.out=true;koTxt=`<b>${lo.name}</b> est éliminé du tournoi.<br>`;if(lo.i===0)koMsg='<b>Vous êtes éliminé du tournoi.</b>'}}}
   fin=false}
+ if(cfg.fmt==='libre'&&!cfg.prog&&cfg.rounds>0&&roundNo>=cfg.rounds){
+  const a=P.filter(p=>!p.out).sort((x,y)=>y.pile-x.pile);
+  if(a.length===1||(a.length>1&&a[0].pile>a[1].pile)){
+   return over(a[0],`<b>Fin des ${cfg.rounds} manche${cfg.rounds>1?'s':''} !</b> <b>${a[0].name}</b> remporte la partie avec <b>${a[0].pile}</b> bille${a[0].pile>1?'s':''}.`);
+  }
+  koTxt=`<b>Égalité après ${cfg.rounds} manche${cfg.rounds>1?'s':''} : manche décisive !</b><br>`;
+ }
  if(checkZeroMarbleEnd(false))return;
  const lost=P.filter(p=>!p.out&&p.pile<cfg.mise+(p.tir?0:1));
  lost.forEach(p=>p.out=true);
@@ -1773,7 +1792,7 @@ HZ=cfg.fmt==='tournoi'&&TR?Math.min(1,THZ[TR.rd]+(roundNo-1)*.05):Math.min(1,(ro
   f1=roundNo===1?`Départ : <b>${cfg.start}</b> billes chacun · mise <b>${cfg.mise}</b> par manche · relief du terrain <b>${RELN}</b>.<br>${venLabel()}<br>${todLab()}${AMB.auto?' · la lumière évolue au fil des manches':''}<br>`:'';
  if(cfg.fmt==='tournoi'&&roundNo>1)return tourNext();
  if(cfg.fmt==='tournoi'){const gid=GID;annShow(`<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd36b;font-weight:800;margin-bottom:2px">🔔 Début de la manche ${roundNo}</div>`+tourInfo()+'<br><span style="opacity:.88;font-size:12px">Lancer d’ordre : approchez la ligne sans la dépasser</span>',2600);say('ROUND 1 : préparez-vous…');startIntroTravelling(()=>{if(gid===GID){refWhistle();orderTurn()}});return}
- const rBadge=fin?'🏆 Finale !':(cfg.fmt==='subite'&&roundNo>1?'🔥 Mort subite':(cfg.prog?`🎯 Palier ${PG.n}/10 · Manche ${roundNo}`:`🔔 Manche ${roundNo}`));
+ const rBadge=fin?'🏆 Finale !':(cfg.fmt==='subite'&&roundNo>1?'🔥 Mort subite':(cfg.prog?`🎯 Palier ${PG.n}/10 · Manche ${roundNo}`:(cfg.rounds>0&&roundNo>cfg.rounds?'🔥 Manche décisive':(cfg.rounds>0?`🔔 Manche ${roundNo}/${cfg.rounds}`:`🔔 Manche ${roundNo}`))));
  annShow(`<div style="font-size:15px;font-weight:800;color:#ffd36b">${rBadge} — Début de manche</div><div style="font-size:12px;opacity:.9;margin-top:2px">${TER.nom} · Mise ${cfg.mise} bille${cfg.mise>1?'s':''} · Lancer d’ordre</div>`,2200);
  say(el+koTxt+f1+(fin?'<b>Finale !</b><br>':cfg.fmt==='subite'&&roundNo>1?'<b>Égalité : manche de mort subite.</b><br>':'')+(cfg.prog?`<b>Palier ${PG.n}/10</b> : ${PG.txt}<br>`:'')+`<b>Manche ${roundNo}</b> (${TER.nom}) — lancer d'ordre : approchez la ligne sans la dépasser`);
  if(_onlAct0&&window.__ONL.isHost&&typeof window.__onlBroadcastNewRound==='function'){
@@ -4737,9 +4756,10 @@ $('go').addEventListener('click',()=>{ac();ambInit()});
  /* 6. Pilules du tiroir Partie rapide + résumé dynamique */
  const terNames={alea:'Sol au hasard',terre:'Terre battue',sable:'Sable fin',allee:'Allée',paves:'Pavés',mouille:'Terre mouillée'};
  function updateFreeSummary(){
-  const f=$('fmt').value==='subite'?' · Mort subite':'';
+  const rv=$('rounds')?+$('rounds').value:2;
+  const rTxt=$('fmt').value==='subite'?'1 manche (Mort subite)':(rv>0?`${rv} manche${rv>1?'s':''}`:'Manches libres');
   const r=$('reg')&&$('reg').value==='cm'?'🇨🇲 Cameroun · ':'';
-  $('free-sum').textContent=`${r}${$('n').value} joueurs · ${terNames[$('ter').value]||'Terre'} · Mise ${$('mise').value} billes${f}`;
+  $('free-sum').textContent=`${r}${$('n').value} joueurs · ${rTxt} · ${terNames[$('ter').value]||'Terre'} · Mise ${$('mise').value} billes`;
  }
  updateFreeSummary();
  document.querySelectorAll('.pills[data-bind]').forEach(grp=>{
@@ -7741,12 +7761,10 @@ function setAmbMenu(){
  function integrateMidGamePlayer(uid,name,ping){
   if(!ONL.active)return false;
   const stCap=(ONL.duelCfg&&ONL.duelCfg.start)||cfg.start||15;
-  const miseVal=(ONL.duelCfg&&ONL.duelCfg.mise)||cfg.mise||2;
   const missedRounds=Math.max(0,(typeof roundNo==='number'?roundNo:1)-1);
-  // Si le joueur entre après une ou plusieurs manches, on considère qu'il a perdu la/les manche(s) précédente(s)
-  const penalty=missedRounds*miseVal;
-  const basePile=Math.max(miseVal+1,stCap-penalty);
-  const startPile=(mode==='play')?Math.max(1,basePile-miseVal):basePile;
+  // Aucune déduction de billes lorsqu'un joueur rejoint après une ou plusieurs manches terminées
+  const basePile=stCap;
+  const startPile=stCap;
   let existing=P.find(p=>p.id===uid);
   if(existing){
    const cleanNm=name.replace(/\s*\(Bot\)$/,'')||name;
@@ -7788,7 +7806,7 @@ function setAmbMenu(){
    }
    order.push(targetPl);
    if(typeof say==='function'&&missedRounds>0){
-    say(`🆕 <b>${name}</b> rejoint en dernière position (manche${missedRounds>1?'s':''} précédente${missedRounds>1?'s':''} perdue${missedRounds>1?'s':''} : −${penalty} billes).`);
+    say(`🆕 <b>${name}</b> rejoint en dernière position (manche${missedRounds>1?'s':''} précédente${missedRounds>1?'s':''} perdue${missedRounds>1?'s':''}, sans déduction de billes).`);
    }
   }
   updOnlineHud();
