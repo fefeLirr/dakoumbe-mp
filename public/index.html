@@ -982,7 +982,6 @@ function tourScore(){if(roundNo<1)return false;const a=P[0],b=P[1];let w;
  TR.lw=w;cfg.lay=TLAY[TR.rd];makeTerrain();resize();
  koTxt=`<b>${P[w].name}</b> gagne le round ${roundNo}.`;
  
- if(a.pile<=0||b.pile<=0){if(checkZeroMarbleEnd(false))return true;}
  if(a.pile<cfg.mise+1||b.pile<cfg.mise+1)P.forEach(p=>{p.pile=cfg.start;p.out=false;p.tir=true});tbar();return false}
 const annE=document.createElement('div');annE.id='round-ann';annE.style.cssText='position:fixed;left:10px;right:10px;top:15%;max-width:420px;margin:0 auto;background:rgba(28,16,7,.94);border:1.5px solid rgba(255,211,107,.58);border-radius:14px;padding:10px 14px;font-size:13.5px;line-height:1.45;color:#fff6e2;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.55);z-index:9;pointer-events:none;opacity:0;transition:opacity .25s ease';document.body.appendChild(annE);
 let annT=0;function annShow(h,ms){annE.innerHTML=h;annE.style.opacity=1;clearTimeout(annT);annT=setTimeout(()=>annE.style.opacity=0,ms)}
@@ -1820,7 +1819,7 @@ function deposit(){
 }
 function checkZeroMarbleEnd(inRound){
  if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost)return false;
- if(mode==='lab'||(typeof CH!=='undefined'&&CH&&!CH.ended))return false;
+ if(mode==='lab'||(typeof CH!=='undefined'&&CH&&!CH.ended)||(cfg&&((cfg.fmt==='tournoi'&&TR)||(cfg.prog&&CAR))))return false;
  if(!P||!P.length)return false;
  const newlyOut=[];
  P.forEach(pl=>{
@@ -1864,7 +1863,7 @@ function checkZeroMarbleEnd(inRound){
 function nextTurn(){
  if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost)return;
  if(checkZeroMarbleEnd(true))return;
- if(!(window.__ONL&&window.__ONL.active)&&cfg.fmt!=='tournoi'&&mode!=='order'&&P[0]&&!P[0].out&&P[0].elimR){P[0].out=true;GID++;B=[];return over(null,'<b>Vous n\'avez plus de billes</b> : la partie s\'arrête.')}
+ if(!(window.__ONL&&window.__ONL.active)&&cfg.fmt!=='tournoi'&&!(cfg.prog&&CAR)&&mode!=='order'&&P[0]&&!P[0].out&&P[0].elimR){P[0].out=true;GID++;B=[];return over(null,'<b>Vous n\'avez plus de billes</b> : la partie s\'arrête.')}
  if(cfg.prog&&PG.lim&&shotCnt>=PG.lim){B.filter(b=>!b.shot).forEach(b=>P[b.o].pile++);B=[];return endRound('Limite de tirs atteinte : billes rendues.')}
  if(!B.some(b=>!b.shot))return endRound('Cadre vidé !');
  let p=null,note='';
