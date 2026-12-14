@@ -5826,6 +5826,46 @@ function setAmbMenu(){
   if(msg.type==='join'&&ONL.isHost){
    const reqName=cleanName(msg.name)||'Invité';
    if(ONL.active){
+    // Reconnexion d'un joueur déjà présent dans la partie (ex: remplacé temporairement par un bot)
+    const reconnP=Array.isArray(P)?P.find(p=>p.id===msg.sender):null;
+    if(reconnP){
+     const cleanNm=reqName.replace(/\s*\(Bot\)$/,'')||reqName;
+     reconnP.isHuman=true;
+     reconnP.remote=(msg.sender!==ONL.myId);
+     reconnP.ai=(msg.sender!==ONL.myId);
+     reconnP.name=cleanNm;
+     if(typeof reconnP.i==='number')NAMES[reconnP.i]=cleanNm;
+     const exOnl=ONL.players.find(p=>p.id===msg.sender);
+     if(exOnl){exOnl.name=cleanNm;exOnl.isHuman=true;exOnl.remote=(msg.sender!==ONL.myId);exOnl.ping=msg.ping||24;}
+     else ONL.players.push({id:msg.sender,name:cleanNm,remote:(msg.sender!==ONL.myId),isHuman:true,ping:msg.ping||24});
+     if(ONL.bc){
+      try{
+       ONL.bc.postMessage({
+        type:'join_accepted',
+        target:msg.sender,
+        sender:ONL.myId,
+        reconnected:true,
+        kind:ONL.kind,
+        entryFee:ONL.entryFee,
+        duelCfg:ONL.duelCfg,
+        players:ONL.players,
+        roundNo,tStage:ONL.tStage||0,
+        terId:TER&&TER.id?TER.id:'terre',
+        wx:[WX.ax||0,WX.ay||0],
+        mode,phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,orderIds:Array.isArray(order)?order.map(p=>p.id):[],
+        balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot,ex:!!b.ex})),
+        piles:P.map(p=>({pile:p.pile,r0:p.r0,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,isHuman:!!p.isHuman,name:p.name,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
+       });
+      }catch(e){}
+     }
+     hud();
+     broadcastRoomState();
+     broadcastAuthSync();
+     showOnlToast(`🔄 ${cleanNm} est de retour dans la partie !`,false);
+     if(typeof say==='function')say(`🔄 <b>${cleanNm}</b> s'est reconnecté et reprend le contrôle !`);
+     sfx('ok');
+     return;
+    }
     if(ONL.players.some(p=>p.id===msg.sender))return;
     // En salon public (pré-séance), intégration directe dans la partie en cours
     if(String(ONL.roomCode||'').startsWith('PUB-')){
@@ -5840,16 +5880,18 @@ function setAmbMenu(){
          entryFee:ONL.entryFee,
          duelCfg:ONL.duelCfg,
          players:ONL.players,
+         roundNo,tStage:ONL.tStage||0,
          terId:TER&&TER.id?TER.id:'terre',
          wx:[WX.ax||0,WX.ay||0],
          mode,phase,qi,curId:cur?cur.id:null,canPlace:!!canPlace,orderIds:Array.isArray(order)?order.map(p=>p.id):[],
-         balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot})),
-         piles:P.map(p=>({pile:p.pile,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
+         balls:B.map(b=>({x:+b.x.toFixed(3),y:+b.y.toFixed(3),o:b.o,shot:!!b.shot,ex:!!b.ex})),
+         piles:P.map(p=>({pile:p.pile,r0:p.r0,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR,isHuman:!!p.isHuman,name:p.name,last:p.last?{x:+p.last.x.toFixed(3),y:+p.last.y.toFixed(3)}:null}))
         });
        }catch(e){}
       }
       broadcastRoomState();
       broadcastAuthSync();
+      if(typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
       showOnlToast(`✅ ${reqName} a rejoint la partie en cours !`,false);
       sfx('ok');
      }
@@ -5891,7 +5933,15 @@ function setAmbMenu(){
    }
    if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
    if(msg.duelCfg)ONL.duelCfg=msg.duelCfg;
-   showOnlToast('✅ Demande acceptée ! Entrée dans la partie…',false);
+   if(ONL.active&&Array.isArray(P)&&P.some(p=>p.id===ONL.myId)){
+    const meP=P.find(p=>p.id===ONL.myId);
+    if(meP){meP.isHuman=true;meP.remote=false;meP.ai=false;meP.name=getMyPlayerName();}
+    applyAuthoritativeSync(msg);
+    hud();
+    showOnlToast('🔄 Reconnecté ! Vous reprenez le contrôle.',false);
+    return;
+   }
+   showOnlToast(msg.reconnected?'🔄 Reconnexion à la partie en cours…':'✅ Demande acceptée ! Entrée dans la partie…',false);
    launchOnlineSession(msg.kind,true,msg);
    setTimeout(()=>applyAuthoritativeSync(msg),150);
    return;
@@ -6126,6 +6176,7 @@ function setAmbMenu(){
 
  function broadcastAuthSync(){
   if(!ONL.active||!ONL.isHost||!ONL.bc)return;
+  if(String(ONL.roomCode||'').startsWith('PUB-')&&typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
   ONL._syncSeq=(ONL._syncSeq||0)+1;
   try{
    ONL.bc.postMessage({
@@ -6359,6 +6410,7 @@ function setAmbMenu(){
     if(typeof msg.piles[i].isHuman==='boolean'){
      P[i].isHuman=msg.piles[i].isHuman;
      if(!P[i].isHuman){P[i].remote=true;P[i].ai=true;}
+     else{const _isMe=P[i].id===ONL.myId;P[i].remote=!_isMe;P[i].ai=!_isMe;}
     }
     if(msg.piles[i].name)P[i].name=msg.piles[i].name;
    }
@@ -7000,13 +7052,13 @@ function setAmbMenu(){
      }
      if(msg.pubId){
       if(!ONL.pubWaiting[msg.pubId])ONL.pubWaiting[msg.pubId]={};
-      ONL.pubWaiting[msg.pubId][msg.sender]=Date.now();
+      ONL.pubWaiting[msg.pubId][msg.sender]={ts:Date.now(),inProgress:!!msg.inProgress,roundNo:msg.roundNo||0};
      }
      renderPublicPreSessions();
      return;
     }
     if(msg.type==='pub_wait_req'){
-     if(ONL.inPublicPre&&typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
+     if((ONL.inPublicPre||(ONL.active&&String(ONL.roomCode||'').startsWith('PUB-')))&&typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
      return;
     }
     const myName=(getMyPlayerName()).trim().toLowerCase();
@@ -7496,26 +7548,35 @@ function setAmbMenu(){
   ONL._pubWaitLeft=0;
  }
 
- function getPublicWaitCount(pubId){
+ function getPublicWaitInfo(pubId){
   if(!ONL.pubWaiting)ONL.pubWaiting={};
   const map=ONL.pubWaiting[pubId];
-  if(!map)return 0;
+  if(!map)return {count:0,inProgress:false,roundNo:0};
   const now=Date.now();
-  let count=0;
+  let count=0,inProgress=false,rNo=0;
   for(const uid in map){
-   if(now-map[uid]<16000)count++;
-   else delete map[uid];
+   const ent=map[uid];
+   const ts=typeof ent==='number'?ent:(ent&&ent.ts?ent.ts:0);
+   if(now-ts<20000){
+    count++;
+    if(ent&&ent.inProgress){inProgress=true;if(ent.roundNo>rNo)rNo=ent.roundNo;}
+   }else delete map[uid];
   }
-  return count;
+  return {count,inProgress,roundNo:rNo};
  }
+ function getPublicWaitCount(pubId){return getPublicWaitInfo(pubId).count;}
 
  function broadcastPublicWaitStatus(){
   if(!ONL.duelWs||ONL.duelWs.readyState!==1)return;
+  const activePub=(ONL.active&&String(ONL.roomCode||'').startsWith('PUB-'))?PUBLIC_PRESESSIONS.find(x=>x.code===ONL.roomCode):null;
+  const pubId=ONL.inPublicPre?ONL.inPublicPre.id:(activePub?activePub.id:null);
   try{
    ONL.duelWs.send(JSON.stringify({
     type:'pub_wait',
     sender:ONL.myId,
-    pubId:ONL.inPublicPre?ONL.inPublicPre.id:null,
+    pubId,
+    inProgress:!!activePub,
+    roundNo:activePub?(roundNo||1):0,
     waitLeft:ONL.inPublicPre?(ONL._pubWaitLeft||0):0
    }));
   }catch(e){}
@@ -7637,24 +7698,32 @@ function setAmbMenu(){
     if(ps)joinPublicPreSession(ps);
    });
   }
-  const waitCounts=PUBLIC_PRESESSIONS.map(ps=>{
+  const waitInfos=PUBLIC_PRESESSIONS.map(ps=>{
    const isCur=activePs&&activePs.id===ps.id;
-   const remoteCnt=getPublicWaitCount(ps.id);
-   return isCur?Math.max(ONL.players.length,remoteCnt+1):remoteCnt;
+   const info=getPublicWaitInfo(ps.id);
+   const myInProg=!!(ONL.active&&ONL.roomCode===ps.code);
+   return {
+    count:isCur?Math.max(ONL.players.length,info.count+1):(myInProg?Math.max(P.length,info.count+1):info.count),
+    inProgress:info.inProgress||myInProg,
+    roundNo:myInProg?(roundNo||1):info.roundNo
+   };
   });
-  const renderKey=(activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle')+'|'+waitCounts.join(',');
+  const renderKey=(activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle')+'|'+waitInfos.map(x=>`${x.count}:${x.inProgress?1:0}:${x.roundNo}`).join(',');
   if(preList._lastKey!==renderKey){
    preList._lastKey=renderKey;
    preList.innerHTML=PUBLIC_PRESESSIONS.map((ps,idx)=>{
     const isCur=activePs&&activePs.id===ps.id;
-    const wCount=waitCounts[idx]||0;
-    const waitBadge=wCount>0
-     ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(45,189,110,.24);border:1px solid rgba(143,230,168,.5);color:#8fe6a8;font-weight:800">👥 ${wCount} en attente</small>`
-     :`<small style="margin-left:6px;opacity:.58">0 en attente</small>`;
+    const wi=waitInfos[idx]||{count:0,inProgress:false,roundNo:0};
+    const wCount=wi.count||0;
+    const waitBadge=wi.inProgress
+     ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,180,60,.24);border:1px solid rgba(255,211,107,.6);color:#ffd36b;font-weight:800">🎮 Partie en cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`
+     :(wCount>0
+      ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(45,189,110,.24);border:1px solid rgba(143,230,168,.5);color:#8fe6a8;font-weight:800">👥 ${wCount} en attente</small>`
+      :`<small style="margin-left:6px;opacity:.58">0 en attente</small>`);
     return `
-    <div class="onl-prow" data-join-pre="${ps.id}" style="flex-wrap:wrap;gap:6px;cursor:pointer;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':''}">
+    <div class="onl-prow" data-join-pre="${ps.id}" style="flex-wrap:wrap;gap:6px;cursor:pointer;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':(wi.inProgress?'border-color:rgba(255,211,107,.45);background:rgba(255,180,60,.08);':'')}">
      <span>
-      <span class="onl-dot" style="background:${isCur?'#ffd36b':(wCount>0?'#2dbd6e':'#777')}"></span>
+      <span class="onl-dot" style="background:${isCur||wi.inProgress?'#ffd36b':(wCount>0?'#2dbd6e':'#777')}"></span>
       <b>${ps.title}</b>
       <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
       ${waitBadge}
@@ -7662,7 +7731,7 @@ function setAmbMenu(){
      <span>
       ${isCur
        ?`<small style="color:#8fe6a8;font-weight:800">⏳ ${ONL._pubWaitLeft||0}s…</small>`
-       :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:5px 11px;font-size:12px;background:rgba(45,189,110,.22);border-color:rgba(143,230,168,.5);color:#c8f7d6">▶ Rejoindre</button>`}
+       :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:5px 11px;font-size:12px;background:${wi.inProgress?'rgba(255,180,60,.22)':'rgba(45,189,110,.22)'};border-color:${wi.inProgress?'rgba(255,211,107,.55)':'rgba(143,230,168,.5)'};color:${wi.inProgress?'#ffe7a8':'#c8f7d6'}">▶ ${wi.inProgress?'Rejoindre la partie':'Rejoindre'}</button>`}
      </span>
     </div>`;
    }).join('');
@@ -7672,8 +7741,17 @@ function setAmbMenu(){
  function integrateMidGamePlayer(uid,name,ping){
   if(!ONL.active)return false;
   const stCap=(ONL.duelCfg&&ONL.duelCfg.start)||cfg.start||15;
+  const miseVal=(ONL.duelCfg&&ONL.duelCfg.mise)||cfg.mise||2;
+  const missedRounds=Math.max(0,(typeof roundNo==='number'?roundNo:1)-1);
+  // Si le joueur entre après une ou plusieurs manches, on considère qu'il a perdu la/les manche(s) précédente(s)
+  const penalty=missedRounds*miseVal;
+  const basePile=Math.max(miseVal+1,stCap-penalty);
+  const startPile=(mode==='play')?Math.max(1,basePile-miseVal):basePile;
   let existing=P.find(p=>p.id===uid);
   if(existing){
+   const cleanNm=name.replace(/\s*\(Bot\)$/,'')||name;
+   existing.isHuman=true;existing.remote=(uid!==ONL.myId);existing.ai=(uid!==ONL.myId);existing.name=cleanNm;
+   if(typeof existing.i==='number')NAMES[existing.i]=cleanNm;
    if(Array.isArray(order)&&!order.includes(existing))order.push(existing);
    return true;
   }
@@ -7687,21 +7765,21 @@ function setAmbMenu(){
    NAMES[slotIdx]=name;
    oldBot.id=uid;oldBot.name=name;oldBot.isHuman=true;oldBot.remote=(uid!==ONL.myId);oldBot.ai=(uid!==ONL.myId);
    oldBot.out=false;oldBot.elimR=false;oldBot.tir=true;
-   if(oldBot.pile<=0)oldBot.pile=stCap;
+   oldBot.r0=basePile;oldBot.pile=startPile;
    targetPl=oldBot;
    const onlIdx=ONL.players.findIndex(p=>p.id===oldBotId||!p.isHuman);
    if(onlIdx>=0)ONL.players[onlIdx]={id:uid,name,remote:(uid!==ONL.myId),isHuman:true,ping:ping||24};
   }else{
    const slotIdx=P.length;
    NAMES[slotIdx]=name;
-   targetPl={i:slotIdx,id:uid,name,ai:(uid!==ONL.myId),remote:(uid!==ONL.myId),isHuman:true,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null,_fromLine:false};
+   targetPl={i:slotIdx,id:uid,name,ai:(uid!==ONL.myId),remote:(uid!==ONL.myId),isHuman:true,pile:startPile,r0:basePile,tir:true,out:false,elimR:false,last:null,_fromLine:false};
    P.push(targetPl);
    if(!ONL.players.some(p=>p.id===uid)){
     ONL.players.push({id:uid,name,remote:(uid!==ONL.myId),isHuman:true,ping:ping||24});
    }
    cfg.n=P.length;
   }
-  // Intègre effectivement le joueur en dernière position de l'ordre de jeu pour le prochain tour
+  // Intègre activement le joueur en dernière position de l'ordre de jeu
   if(Array.isArray(order)&&targetPl){
    const curOrderIdx=order.indexOf(targetPl);
    if(curOrderIdx>=0){
@@ -7709,6 +7787,9 @@ function setAmbMenu(){
     if(typeof qi==='number'&&curOrderIdx<=qi&&qi>0)qi--;
    }
    order.push(targetPl);
+   if(typeof say==='function'&&missedRounds>0){
+    say(`🆕 <b>${name}</b> rejoint en dernière position (manche${missedRounds>1?'s':''} précédente${missedRounds>1?'s':''} perdue${missedRounds>1?'s':''} : −${penalty} billes).`);
+   }
   }
   updOnlineHud();
   hud();
