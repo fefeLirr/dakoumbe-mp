@@ -893,7 +893,7 @@ const TECHS={
  volee:{label:'À la volée',spd:1.0641,vz:0,damp:1,wobble:.0007,maxRange:1.05,err:1.32,hit:1.1,roll:1,verr:.0308,tip:'Tir quasi rectiligne lancé depuis la paume : légère perte de puissance à l’impact au sol (plus marquée si elle retombe tôt), et impact en l’air moins précis avec perte d’énergie.'},
  bombe:{label:'Bombé',spd:.88,vz:0,damp:.06,wobble:0,maxRange:.72,err:2.0064,hit:1.55,roll:1,verr:.05984,tip:'Lobé : tombe d’en haut, gros choc puis roule après l’impact, précision modérée.'},
  pichenette:{label:'Pichenette',spd:.68,vz:0,damp:.96,wobble:.00015,maxRange:.40,err:.1936,hit:1.05,roll:1.32,verr:.0088,tip:'Précis à courte distance avec une poussée modérée, sa vitesse s’épuise vite.'},
- roule:{label:'Roulé dosé',spd:1.05,vz:0,damp:.88,wobble:.00105,maxRange:.98,err:1.1,hit:1.02,roll:.42,verr:.0264,tip:'Si trop fort, la bille décolle légèrement au début (imprécise à courte distance) puis se stabilise plus loin.'}
+ roule:{label:'Roulé dosé',spd:1.05,vz:0,damp:.88,wobble:.000966,maxRange:.98,err:1.012,hit:1.02,roll:.42,verr:.024288,tip:'Si trop fort, la bille décolle légèrement au début (imprécise à courte distance) puis se stabilise plus loin.'}
 };
 function groundRangeEst(tKey,v,ang=null){
  const t=TECHS[tKey]||TECHS.roule,base=v*v/(2*AR*t.roll*(TER.fr*WX.fr))*.9*t.maxRange;
@@ -1782,7 +1782,7 @@ function step(){
   const dHit=sh_&&sh_._ox!=null?Math.hypot(sh_.x-sh_._ox,sh_.y-sh_._oy):18;
   const vTouchMul=sh_&&sh_.tech==='volee'&&sh_._landD!=null?(voleeTouchPowerMul(sh_._landD)*Math.max(.68,1-Math.max(0,dHit-sh_._landD)*.010)):1;
   const diveBoost=sh_?(sh_.tech==='bombe'?(sh_.z<=.1?1.13:Math.min(1.31,TECHS.bombe.hit*.90)):sh_.tech==='pichenette'?(dHit<=14.5?.86:Math.max(.35,.86-(dHit-14.5)*.036)):sh_.tech==='roule'?((dHit<18?.58+dHit/18*.22:Math.min(1.02,.80+(dHit-18)/26*.22))*(1-(sh_._windLoss||0))):sh_.tech==='volee'?Math.min(1.12,TECHS.volee.hit*.92)*voleeElevPowerMul(sh_._elev||0)*vTouchMul*airEnergyMul*(1-(sh_._windLoss||0)):Math.min(1.14,TECHS[sh_.tech].hit*.90)):1;
-  const hitJit=sh_?(sh_.tech==='pichenette'&&dHit<=16?.32:sh_.tech==='roule'?(dHit<18?1.65:.52):sh_.tech==='volee'?voleeErrMul(dHit,sh_._elev||0)*(shAirHit?1.42:1):1):1;
+  const hitJit=sh_?(sh_.tech==='pichenette'&&dHit<=16?.32:sh_.tech==='roule'?(dHit<18?1.518:.4784):sh_.tech==='volee'?voleeErrMul(dHit,sh_._elev||0)*(shAirHit?1.42:1):1):1;
   if(vn>0||relH>0){
    const rSpd=Math.hypot(rvx,rvy)||1;
    // cos(theta) sur la surface circulaire : 1 = plein fouet, proche de 0 = frôlement angulaire
@@ -2352,6 +2352,7 @@ cv.addEventListener('pointerup',()=>{
 cv.addEventListener('pointercancel',()=>{drag=null;aim=null});
 const mb=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#fff" stroke-opacity=".6"/>`,GR_='#2dbd6e',RD_='#e5483b',ln=(d,w)=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="${w||'5 4'}"/>`;
 const TUT=[
+ {t:'Visée & jauge de puissance',s:null,g:mb(156,42,GR_)+'<path d="M132 33l-9 9 9 9" fill="none" stroke="#40da73" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M112 31l-10 11 10 11" fill="none" stroke="#a8d855" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 29l-11 13 11 13" fill="none" stroke="#ffd140" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 27l-12 15 12 15" fill="none" stroke="#ff8c3a" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 25l-13 17 13 17" fill="none" stroke="#ff3b30" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>',d:'Glissez vers l’arrière depuis votre bille pour viser et charger la puissance : plus vous étirez loin, plus le tir est puissant. En vue avancée (mode Avancé), la jauge de puissance apparaît directement derrière votre bille sous forme de bouts de flèches discontinus qui s’ajoutent au fur et à mesure, du vert (faible) au jaune/orange (moyen) jusqu’au rouge (puissance maximale).',u:'Astuce : relâchez près de la bille pour un tir doux, ou étirez jusqu’au rouge pour un choc maximal.'},
  {t:'1. À la volée',s:[4,3,4],g:mb(20,60,GR_)+mb(150,60,RD_)+ln('M28 60H138')+'<path d="M160 52l10-8M162 60h12M160 68l10 8" stroke="#ffd36b" stroke-width="2"/>',d:'Trajectoire aérienne rectiligne (sans cloche) qui survole le sol avant l’impact. Plus la visée aérienne est lointaine, moins le tir est puissant et précis (jusqu’à −12 % à pleine portée).',u:'Quand : billes groupées ou cible lointaine.'},
  {t:'2. Bombé',s:[3,3,5],g:mb(20,60,GR_)+mb(150,60,RD_)+'<path d="M24 54Q85 -22 146 54" fill="none" stroke="#ffd36b" stroke-width="2" stroke-dasharray="2 4"/><ellipse cx="150" cy="70" rx="15.5" ry="4.8" fill="none" stroke="#ffd36b"/>',d:'Lobé : la bille monte en cloche, retombe dans le cercle doré (précision modérée) et frappe très fort. Elle reste sur place : si elle est dans le cadre et sort une bille, c’est le SANS-DAM !',u:'Quand : viser le Sans-dam en tenant compte de la légère dispersion.'},
  {t:'3. Pichenette',s:[2,5,4],g:mb(20,60,GR_)+mb(85,60,RD_)+ln('M28 60H74','3 3'),d:'Détente sèche du pouce : tir chirurgical et très puissant à courte portée, mais la bille s’essouffle et perd vite sa force de loin.',u:'Quand : cible proche à éjecter net.'},
@@ -2630,7 +2631,7 @@ function draw2D(){
    }
    ctx.strokeStyle=tech==='bombe'?'rgba(255,211,107,.95)':'rgba(255,255,255,.9)';ctx.lineWidth=.3;
    ctx.globalAlpha=aq?.4:1;ctx.beginPath();ctx.arc(endX,endY,R,0,7);ctx.stroke();ctx.globalAlpha=1;if(tech==='bombe')arc(dx,dy,L,true);if(aq)aimFacet2D(aq);
-   const pcol=aimPowerCol(aim.v,t);ctx.save();ctx.lineCap='round';ctx.strokeStyle=pcol;ctx.lineWidth=.48;ctx.beginPath();ctx.moveTo(shooter.x,shooter.y);ctx.lineTo(aim.fx,aim.fy);ctx.stroke();ctx.fillStyle=pcol;ctx.beginPath();ctx.arc(aim.fx,aim.fy,.52,0,7);ctx.fill();ctx.restore();
+   drawPowerGauge2D(shooter.x,shooter.y,aim.fx,aim.fy,aim.v,t);
   }
  }
  drawFX(true);
@@ -2723,13 +2724,80 @@ function gseg(a,b,c,d){
  if(z1<n){const t=(n-z1)/(z2-z1);a+=(c-a)*t;b+=(d-b)*t}else if(z2<n){const t=(n-z2)/(z1-z2);c+=(a-c)*t;d+=(b-d)*t}
  const p=proj(a,b,0),q=proj(c,d,0);return p&&q?[p,q]:null;
 }
-function aimPowerCol(v,t){
+function aimPowerRatio(v,t){
  const mx=VMAX*(t&&t.spd?t.spd:1);
- const p=Math.max(0,Math.min(1,mx>0?v/mx:0));
- if(p<.35)return 'rgba(76,217,123,.8)';
- if(p<.70)return 'rgba(255,211,107,.8)';
- if(p<.90)return 'rgba(255,140,58,.8)';
- return 'rgba(255,69,58,.8)';
+ return Math.max(0,Math.min(1,mx>0?v/mx:0));
+}
+function aimChevronCol(u){
+ const c=Math.max(0,Math.min(1,u));
+ let r,g,b;
+ if(c<0.5){
+  const k=c/0.5;
+  r=Math.round(64+(255-64)*k);
+  g=Math.round(218+(209-218)*k);
+  b=Math.round(115+(64-115)*k);
+ }else{
+  const k=(c-0.5)/0.5;
+  r=255;
+  g=Math.round(209+(59-209)*k);
+  b=Math.round(64+(48-64)*k);
+ }
+ return `rgba(${r},${g},${b},.95)`;
+}
+function aimPowerCol(v,t){
+ return aimChevronCol(aimPowerRatio(v,t));
+}
+function drawPowerGauge2D(sx,sy,fx,fy,v,t){
+ if(document.body.classList.contains('hud-simple'))return;
+ const p=aimPowerRatio(v,t);
+ const dx=fx-sx,dy=fy-sy,dist=Math.hypot(dx,dy);
+ if(dist<0.9||p<=0.01)return;
+ const ux=dx/dist,uy=dy/dist,px=-uy,py=ux;
+ const maxChev=8;
+ const count=Math.max(1,Math.min(maxChev,Math.ceil(p*maxChev)));
+ const startD=R*1.45,usable=Math.max(0.6,dist-startD);
+ const step=count>1?usable/(count-1):0;
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ for(let i=0;i<count;i++){
+  const u=i/(maxChev-1);
+  const d=count>1?startD+i*step:Math.max(startD,dist);
+  const tipX=sx+ux*d,tipY=sy+uy*d;
+  const wing=1.05+u*0.45,back=0.88+u*0.32;
+  const x1=tipX-ux*back+px*wing,y1=tipY-uy*back+py*wing;
+  const x2=tipX-ux*back-px*wing,y2=tipY-uy*back-py*wing;
+  ctx.strokeStyle='rgba(15,12,8,.42)';ctx.lineWidth=0.72+u*0.16;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(tipX,tipY);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.strokeStyle=aimChevronCol(u);ctx.lineWidth=0.44+u*0.14;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(tipX,tipY);ctx.lineTo(x2,y2);ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawPowerGauge3D(sx,sy,fx,fy,v,t){
+ if(document.body.classList.contains('hud-simple'))return;
+ const p=aimPowerRatio(v,t);
+ const dx=fx-sx,dy=fy-sy,dist=Math.hypot(dx,dy);
+ if(dist<0.9||p<=0.01)return;
+ const ux=dx/dist,uy=dy/dist,px=-uy,py=ux;
+ const maxChev=8;
+ const count=Math.max(1,Math.min(maxChev,Math.ceil(p*maxChev)));
+ const startD=R*1.45,usable=Math.max(0.6,dist-startD);
+ const step=count>1?usable/(count-1):0;
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ for(let i=0;i<count;i++){
+  const u=i/(maxChev-1);
+  const d=count>1?startD+i*step:Math.max(startD,dist);
+  const tipX=sx+ux*d,tipY=sy+uy*d;
+  const wing=1.1+u*0.45,back=0.92+u*0.32;
+  const x1=tipX-ux*back+px*wing,y1=tipY-uy*back+py*wing;
+  const x2=tipX-ux*back-px*wing,y2=tipY-uy*back-py*wing;
+  const col=aimChevronCol(u);
+  const lw=0.44+u*0.14;
+  gline(x1,y1,tipX,tipY,lw+0.26,'rgba(15,12,8,.4)');
+  gline(x2,y2,tipX,tipY,lw+0.26,'rgba(15,12,8,.4)');
+  gline(x1,y1,tipX,tipY,lw,col);
+  gline(x2,y2,tipX,tipY,lw,col);
+ }
+ ctx.restore();
 }
 function gline(a,b,c,d,lw,col){
  const s=gseg(a,b,c,d);if(!s)return;ctx.strokeStyle=col;ctx.lineWidth=Math.max(.8,lw*CB.foc/((s[0][2]+s[1][2])/2));
@@ -2802,7 +2870,7 @@ function draw3D(){
    gring(lx,ly,R*.95,.28,col);gline(lx-R*.75,ly,lx+R*.75,ly,.24,col);gline(lx,ly-R*.75,lx,ly+R*.75,.24,col);
   }else{
    const aq=hb?(vtr?aimInfo(hb,vtr.hit.gx,vtr.hit.gy,vtr.hit.dx,vtr.hit.dy,vtr.hit.airZ):aimInfo(hb,endX,endY,dx,dy,0)):null;
-   const pcol=aimPowerCol(aim.v,t);gline(shooter.x,shooter.y,aim.fx,aim.fy,.5,pcol);gring(aim.fx,aim.fy,R*.42,.26,pcol);
+   drawPowerGauge3D(shooter.x,shooter.y,aim.fx,aim.fy,aim.v,t);
    if(vtr){
     // Ombre au sol de la trajectoire aérienne courbée par le vent
     c.save();c.strokeStyle='rgba(25,18,12,.38)';c.lineWidth=1.5;c.setLineDash([5,5]);c.beginPath();let mv=false;
@@ -3495,7 +3563,7 @@ const LAB_TUTO_STEPS=[
   id:'basics',
   badge:'Atelier 1/9 · Les bases',
   title:'Apprendre à viser et tirer',
-  desc:'Glissez vers l’arrière depuis votre bille pour viser et doser la puissance, puis relâchez pour éjecter la bille hors du cadre.',
+  desc:'Glissez vers l’arrière depuis votre bille pour viser et charger la puissance, puis relâchez. En vue avancée (mode Avancé), la jauge de puissance s’affiche juste derrière votre bille en bouts de flèches qui s’ajoutent plus vous tirez : du vert (faible) au jaune/orange (moyen) jusqu’au rouge (fort).',
   ter:'terre',
   reqTech:null,
   defTech:'volee',
