@@ -232,6 +232,8 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100dvh;touch-action:none;disp
 .pause-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pause-sep{border:0;height:1px;width:100%;margin:6px 0;background:linear-gradient(90deg,transparent,rgba(255,211,107,.34),transparent)}
 .pause-grid button{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 10px}
+#pause-lab-tuto{background:linear-gradient(180deg,#8d96a3,#67707c);color:#ffffff;border:1.5px solid #cdd5df;box-shadow:0 3px 12px rgba(0,0,0,.38);font-weight:800;letter-spacing:.01em}
+#pause-lab-tuto:active{transform:scale(.97);filter:brightness(1.07)}
 button.act{font:800 14px/1.1 system-ui,sans-serif;background:linear-gradient(180deg,#ffe082,#f2a922);color:#241304;border:0;border-radius:11px;padding:11px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 button.sec{font:700 13px/1.1 system-ui,sans-serif;background:rgba(68,45,23,.9);color:#f6e9d0;border:1px solid rgba(255,211,107,.22);border-radius:11px;padding:9px 13px;cursor:pointer}
 select,.card input{font:inherit;background:#2e1e10;color:#f6e9d0;border:1px solid #6b4a28;border-radius:9px;padding:8px}
@@ -2312,7 +2314,7 @@ $('go').onclick=()=>{const nm=cleanName($('pname').value);if(!nm){openName('Il f
 $('sb').textContent=muted?'🔇':'🔊';
 $('sb').onclick=()=>{muted=!muted;$('sb').textContent=muted?'🔇':'🔊';try{localStorage.setItem('bac_mute',muted?'1':'0')}catch(e){}ac();sfx('ok')};
 document.addEventListener('pointerdown',ac);
-$('mb').onclick=()=>{cancelIntroTravelling();GID++;bk.classList.add('h');document.body.classList.remove('lab-on');$('lab').classList.add('h');if(mode==='lab')mode='';phase='menu';$('menu').querySelector('h1').textContent='Billes au cadre';$('res').innerHTML='';refreshBest();$('menu').classList.remove('h')};
+$('mb').onclick=()=>{cancelIntroTravelling();if(typeof closeLabTuto==='function')closeLabTuto(false,true);if($('lab-tuto-hud'))$('lab-tuto-hud').classList.add('h');if($('lab-tuto-ov'))$('lab-tuto-ov').classList.add('h');GID++;bk.classList.add('h');document.body.classList.remove('lab-on');$('lab').classList.add('h');if(mode==='lab')mode='';if(typeof syncPauseLabTutoBtn==='function')syncPauseLabTutoBtn();phase='menu';$('menu').querySelector('h1').textContent='Billes au cadre';$('res').innerHTML='';refreshBest();$('menu').classList.remove('h')};
 
 /* ---------- Affichage ---------- */
 function hud(){
@@ -3826,8 +3828,9 @@ function openLabTuto(i){
  }
  startLabTutoStep(i||0,true);
 }
-function closeLabTuto(keepAdv){
+function closeLabTuto(keepAdv,exitingLab){
  clearTimeout(LAB_TUTO.demoTimer);
+ const wasActive=LAB_TUTO.active;
  LAB_TUTO.active=false;
  LAB_TUTO.demoActive=false;
  LAB_TUTO.demoRunningShot=false;
@@ -3836,13 +3839,13 @@ function closeLabTuto(keepAdv){
  labTutoHighlightUI(null);
  const hudEl=$('lab-tuto-hud');if(hudEl)hudEl.classList.add('h');
  const ov=$('lab-tuto-ov');if(ov)ov.classList.add('h');
- if(!keepAdv&&LAB_TUTO.savedHudMode&&typeof window.setHudDisplayMode==='function'){
+ if(wasActive&&!keepAdv&&LAB_TUTO.savedHudMode&&typeof window.setHudDisplayMode==='function'){
   window.setHudDisplayMode(LAB_TUTO.savedHudMode);
  }
- if(!keepAdv&&LAB_TUTO.savedView){
+ if(wasActive&&!keepAdv&&LAB_TUTO.savedView){
   view=LAB_TUTO.savedView;if(typeof syncEyeBtn==='function')syncEyeBtn();
  }
- if(mode==='lab'){
+ if(mode==='lab'&&!exitingLab){
   setTech(tech||'volee');
   labReset();
   say('<b>Entraînement libre</b> : testez tous les sols et techniques à volonté !');
@@ -3875,7 +3878,7 @@ if($('ltuto-btn'))$('ltuto-btn').onclick=()=>{openLabTuto(0);ac();sfx('ping')};
 document.querySelectorAll('#lab [data-t]').forEach(x=>x.onclick=()=>{if(mode!=='lab')return;setTerrain(x.dataset.t);labReset();syncLabLayout()});
 $('lt').onclick=()=>{if(phase==='run'||mode!=='lab')return;labReset();fire(-Math.PI/2+(Math.random()-.5)*.06,95+Math.random()*50,calcAutoEff(115,tech),tech)};
 $('lc').onclick=clearTrails;if($('lv'))$('lv').onclick=()=>$('vb').click();
-if($('lq'))$('lq').onclick=()=>{if(typeof closeLabTuto==='function'&&window.LAB_TUTO&&window.LAB_TUTO.active)closeLabTuto(false);GID++;document.body.classList.remove('lab-on');$('lab').classList.add('h');syncLabLayout();B=[];mode='';phase='menu';$('menu').classList.remove('h')};
+if($('lq'))$('lq').onclick=()=>{if(typeof closeLabTuto==='function')closeLabTuto(false,true);if($('lab-tuto-hud'))$('lab-tuto-hud').classList.add('h');if($('lab-tuto-ov'))$('lab-tuto-ov').classList.add('h');GID++;document.body.classList.remove('lab-on');$('lab').classList.add('h');syncLabLayout();B=[];mode='';if(typeof syncPauseLabTutoBtn==='function')syncPauseLabTutoBtn();phase='menu';$('menu').classList.remove('h')};
 
 /* ---------- Joueur, statistiques, mémoire des scores ---------- */
 let GS=null,DB=null;const SK='bac_stats2';
