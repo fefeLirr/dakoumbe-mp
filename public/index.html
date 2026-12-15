@@ -5479,16 +5479,32 @@ function setAmbMenu(){
  document.head.appendChild(st);
 
  const EK='bac_eco_v1';
+ const COINS_RESET_KEY='bac_coins_reset_0_v1';
  let ECO=null;
  function ldEco(){
   if(ECO)return ECO;
   try{ECO=JSON.parse(localStorage.getItem(EK))}catch(e){}
   if(!ECO||typeof ECO!=='object')ECO={};
-  ECO.coins=typeof ECO.coins==='number'?ECO.coins:150;
+  ECO.coins=typeof ECO.coins==='number'?ECO.coins:0;
+  try{
+   if(!localStorage.getItem(COINS_RESET_KEY)){
+    ECO.coins=0;
+    localStorage.setItem(COINS_RESET_KEY,'1');
+    localStorage.setItem(EK,JSON.stringify(ECO));
+   }
+  }catch(e){}
   ECO.marbles=typeof ECO.marbles==='number'?ECO.marbles:30;
   ECO.done=ECO.done||{};ECO.sp=ECO.sp||{big:0,gold:0};
-  ECO.own=ECO.own||{m_classique:1,t_std:1,f_bois:1};
-  ECO.eq=ECO.eq||{marble:'m_classique',trail:'t_std',frame:'f_bois'};
+  ECO.own=ECO.own||{m_classique:1};
+  ECO.eq=ECO.eq||{marble:'m_classique',trail:'',frame:''};
+  try{
+   if(!localStorage.getItem('bac_items_reset_normal_v1')){
+    ECO.own={m_classique:1};
+    ECO.eq={marble:'m_classique',trail:'',frame:''};
+    localStorage.setItem('bac_items_reset_normal_v1','1');
+    localStorage.setItem(EK,JSON.stringify(ECO));
+   }
+  }catch(e){}
   return ECO;
  }
  function svEco(){try{localStorage.setItem(EK,JSON.stringify(ECO))}catch(e){}}
@@ -5500,26 +5516,26 @@ function setAmbMenu(){
  const SHOP={
   marble:[
    {id:'m_classique',nm:'Agate Rouge',ds:'Bille traditionnelle en verre soufflé',cost:0,col:'#e5483b',v1:'#e5483b',v2:'#fff2d6'},
-   {id:'m_emeraude',nm:'Émeraude de Kribi',ds:'Verre vert profond à veines dorées',cost:200,col:'#14b866',v1:'#0e9f57',v2:'#ffd36b'},
-   {id:'m_or',nm:'Or Royal Ashanti',ds:'Cœur d’or pur et éclats solaires',cost:400,col:'#f5b81c',v1:'#ffd36b',v2:'#b85d00'},
-   {id:'m_obsidienne',nm:'Obsidienne Mandara',ds:'Perle volcanique noire et braise rouge',cost:550,col:'#2b2635',v1:'#191622',v2:'#ff4d3d'},
-   {id:'m_saphir',nm:'Saphir du Fleuve',ds:'Cristal bleu intense aux spires blanches',cost:350,col:'#1d7dfa',v1:'#1769e0',v2:'#b8ecff'},
-   {id:'m_cameroun',nm:'Lion Indomptable',ds:'Vert-Rouge-Jaune tricolore de prestige',cost:650,col:'#007a5e',v1:'#ce1126',v2:'#fcd116',tricol:['#007a5e','#ce1126','#fcd116']},
-   {id:'m_galaxie',nm:'Nébuleuse du Sahel',ds:'Verre cosmique violet et poussière d’étoiles',cost:850,col:'#9b4dff',v1:'#8833ff',v2:'#48f0ff'}
+   {id:'m_emeraude',nm:'Émeraude de Kribi',ds:'Verre vert profond à veines dorées',cost:1500,col:'#14b866',v1:'#0e9f57',v2:'#ffd36b'},
+   {id:'m_saphir',nm:'Saphir du Fleuve',ds:'Cristal bleu intense aux spires blanches',cost:2200,col:'#1d7dfa',v1:'#1769e0',v2:'#b8ecff'},
+   {id:'m_or',nm:'Or Royal Ashanti',ds:'Cœur d’or pur et éclats solaires',cost:3000,col:'#f5b81c',v1:'#ffd36b',v2:'#b85d00'},
+   {id:'m_obsidienne',nm:'Obsidienne Mandara',ds:'Perle volcanique noire et braise rouge',cost:4200,col:'#2b2635',v1:'#191622',v2:'#ff4d3d'},
+   {id:'m_cameroun',nm:'Lion Indomptable',ds:'Vert-Rouge-Jaune tricolore de prestige',cost:5500,col:'#007a5e',v1:'#ce1126',v2:'#fcd116',tricol:['#007a5e','#ce1126','#fcd116']},
+   {id:'m_galaxie',nm:'Nébuleuse du Sahel',ds:'Verre cosmique violet et poussière d’étoiles',cost:7500,col:'#9b4dff',v1:'#8833ff',v2:'#48f0ff'}
   ],
   trail:[
-   {id:'t_std',nm:'Poussière naturelle',ds:'Sillon et poussière du terrain',cost:0,col:null},
+   {id:'t_std',nm:'Poussière naturelle',ds:'Sillon et poussière du terrain',cost:150,col:null},
    {id:'t_or',nm:'Comète d’Or',ds:'Étincelles dorées derrière vos tirs',cost:250,col:'#ffd36b'},
    {id:'t_feu',nm:'Flamme Ardente',ds:'Sillage de braises incandescentes',cost:450,col:'#ff5a2a'},
    {id:'t_azur',nm:'Éclair Azur',ds:'Traînée électrique bleu turquoise',cost:450,col:'#3be8ff'}
   ],
   frame:[
-   {id:'f_bois',nm:'Tracé à la craie',ds:'Bordure de cadre traditionnelle',cost:0,col:null},
+   {id:'f_bois',nm:'Tracé à la craie',ds:'Bordure de cadre traditionnelle',cost:150,col:null},
    {id:'f_or',nm:'Cadre Impérial',ds:'Lignes dorées lumineuses au sol',cost:300,col:'rgba(255,211,107,.95)'},
    {id:'f_jade',nm:'Cadre d’Émeraude',ds:'Tracé vert jade éclatant',cost:300,col:'rgba(82,242,155,.92)'}
   ]
  };
- const getEq=(cat)=>SHOP[cat].find(x=>x.id===ldEco().eq[cat])||SHOP[cat][0];
+ const getEq=(cat)=>{const id=ldEco().eq[cat];return SHOP[cat].find(x=>x.id===id)||(cat==='marble'?SHOP.marble[0]:{id:'',col:null});};
  var ORBC={};
  function orbURL(it){
   if(ORBC[it.id])return ORBC[it.id];
@@ -6092,7 +6108,7 @@ function setAmbMenu(){
     const it=SHOP[curShopCat].find(x=>x.id===b.dataset.sid);if(!it)return;
     if(!e.own[it.id]){
      if(e.coins<it.cost){sfx('miss');return}
-     e.coins-=it.cost;e.own[it.id]=1;if(curShopCat==='marble'&&it.cost>0){try{const ov=JSON.parse(localStorage.getItem('bac_onl_vault_v1')||'null')||{coins:200,marbles:30,rareOwn:{}};ov.rareOwn=ov.rareOwn||{};ov.rareOwn[it.id]=(ov.rareOwn[it.id]||0)+1;localStorage.setItem('bac_onl_vault_v1',JSON.stringify(ov));}catch(err){}}sfx('toto');
+     e.coins-=it.cost;e.own[it.id]=1;if(curShopCat==='marble'&&it.cost>0){try{const ov=JSON.parse(localStorage.getItem('bac_onl_vault_v1')||'null')||{coins:0,marbles:30,rareOwn:{}};ov.rareOwn=ov.rareOwn||{};ov.rareOwn[it.id]=(ov.rareOwn[it.id]||0)+1;localStorage.setItem('bac_onl_vault_v1',JSON.stringify(ov));}catch(err){}}sfx('toto');
     }else sfx('ok');
     e.eq[curShopCat]=it.id;svEco();renderShop();
    };
@@ -6232,17 +6248,29 @@ function setAmbMenu(){
  ];
 
  const ONL_VAULT_KEY='bac_onl_vault_v1';
+ const ONL_COINS_RESET_KEY='bac_onl_coins_reset_0_v1';
  function ldOnlVault(){
   try{
    const v=JSON.parse(localStorage.getItem(ONL_VAULT_KEY)||'null');
    if(v&&typeof v==='object'){
-    v.coins=typeof v.coins==='number'?v.coins:200;
+    v.coins=typeof v.coins==='number'?v.coins:0;
     v.marbles=typeof v.marbles==='number'?v.marbles:30;
     v.rareOwn=v.rareOwn||{};
+    if(!localStorage.getItem(ONL_COINS_RESET_KEY)){
+     v.coins=0;
+     localStorage.setItem(ONL_COINS_RESET_KEY,'1');
+     localStorage.setItem(ONL_VAULT_KEY,JSON.stringify(v));
+    }
+    if(!localStorage.getItem('bac_onl_rare_reset_normal_v1')){
+     v.rareOwn={};
+     localStorage.setItem('bac_onl_rare_reset_normal_v1','1');
+     localStorage.setItem(ONL_VAULT_KEY,JSON.stringify(v));
+    }
     return v;
    }
   }catch(e){}
-  return {coins:200,marbles:30,rareOwn:{}};
+  try{localStorage.setItem(ONL_COINS_RESET_KEY,'1');}catch(e){}
+  return {coins:0,marbles:30,rareOwn:{}};
  }
  function svOnlVault(v){
   try{localStorage.setItem(ONL_VAULT_KEY,JSON.stringify(v))}catch(e){}
@@ -7247,7 +7275,7 @@ function setAmbMenu(){
     const me=(ldOnlLb().find(x=>x.isMe))||{};
     const endpoint=authMode==='register'?'/account/register':'/account/login';
     const payload=authMode==='register'
-     ?{name:nm,uid:ONL.myId,marbles:(typeof vlt.marbles==='number'?vlt.marbles:30),coins:vlt.coins||200,rareOwn:getMyMergedRareOwn(),rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
+     ?{name:nm,uid:ONL.myId,marbles:(typeof vlt.marbles==='number'?vlt.marbles:30),coins:(typeof vlt.coins==='number'?vlt.coins:0),rareOwn:getMyMergedRareOwn(),rareCount:getMyRareCount(),rareVal:getMyRareVal(),w:me.w||0}
      :{name:nm};
     const r=await fetch(httpBase+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json().catch(()=>({ok:false,error:'Réponse serveur invalide.'}));
