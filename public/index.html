@@ -7179,12 +7179,22 @@ function setAmbMenu(){
         <option value="6">6 billes</option>
        </select>
       </label>
-      <label style="grid-column:1 / -1;display:flex;flex-direction:column;gap:4px">
+      <label style="display:flex;flex-direction:column;gap:4px">
        <span style="opacity:.8">Disposition du cadre</span>
        <select id="odc-lay" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
         <option value="ligne" selected>Ligne</option>
         <option value="tas">Tas</option>
         <option value="cercle">Cercle</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.8">Manches</span>
+       <select id="odc-rounds" style="padding:7px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff2d6;border:1px solid rgba(255,211,107,.35)">
+        <option value="1">1 manche</option>
+        <option value="2" selected>2 manches</option>
+        <option value="3">3 manches</option>
+        <option value="5">5 manches</option>
+        <option value="0">∞ Libre</option>
        </select>
       </label>
      </div>
@@ -7210,7 +7220,8 @@ function setAmbMenu(){
     wx:$('odc-wx').value,
     start:+$('odc-start').value||15,
     mise:+$('odc-mise').value||4,
-    lay:$('odc-lay').value||'ligne'
+    lay:$('odc-lay').value||'ligne',
+    rounds:$('odc-rounds')?+$('odc-rounds').value:2
    };
    ov.classList.add('h');
    sendDuelInvite(targets,duelCfg);
@@ -7441,7 +7452,7 @@ function setAmbMenu(){
    <div class="onl-lb-row ${r.isMe?'me':''}" data-md-row="${!r.isMe&&mdOn?idx:''}" style="gap:6px;flex-wrap:wrap;${checked?'border-color:rgba(255,211,107,.75);background:rgba(255,211,107,.16);':''}${mdOn&&!r.isMe?'cursor:pointer;':''}">
     <span style="display:flex;align-items:center;gap:6px">
      ${mdOn&&!r.isMe?`<input type="checkbox" data-md-idx="${idx}" ${checked?'checked':''} style="accent-color:#ffd36b;width:16px;height:16px;cursor:pointer">`:''}
-     <b>${medals[idx]||'#'+(idx+1)}</b> ${r.online?'<span title="En ligne" style="color:#4cd97b">●</span> ':''}${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''}
+     <b>${medals[idx]||'#'+(idx+1)}</b> ${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''} ${(r.online||r.isMe)?'<small style="padding:1px 6px;border-radius:999px;background:rgba(45,189,110,.2);border:1px solid rgba(76,217,123,.5);color:#4cd97b;font-size:10.5px;font-weight:700">● Online</small>':'<small style="padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:#aaa;font-size:10.5px;font-weight:700">● Offline</small>'}
     </span>
     <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
      <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
@@ -7490,9 +7501,11 @@ function setAmbMenu(){
  }
 
  const PUBLIC_PRESESSIONS=[
-  {id:'pub1',code:'PUB-COUR',title:'Cour ouverte · Rapide',ter:'allee',wx:'soleil',mise:2,start:15,lay:'ligne',waitSec:15},
-  {id:'pub2',code:'PUB-TERRE',title:'Terre battue · Classique',ter:'terre',wx:'auto',mise:4,start:15,lay:'ligne',waitSec:15},
-  {id:'pub3',code:'PUB-SABLE',title:'Sable fin · Enjeu +',ter:'sable',wx:'auto',mise:5,start:20,lay:'tas',waitSec:15}
+  {id:'pub1',code:'PUB-COUR',title:'Cour ouverte · Rapide',ter:'allee',wx:'soleil',mise:2,start:15,lay:'ligne',rounds:2,waitSec:15},
+  {id:'pub2',code:'PUB-TERRE',title:'Terre battue · Classique',ter:'terre',wx:'auto',mise:4,start:15,lay:'ligne',rounds:2,waitSec:15},
+  {id:'pub3',code:'PUB-SABLE',title:'Sable fin · Enjeu +',ter:'sable',wx:'auto',mise:5,start:20,lay:'tas',rounds:2,waitSec:15},
+  {id:'pub4',code:'PUB-PAVES',title:'Pavés · Technique',ter:'paves',wx:'auto',mise:3,start:15,lay:'cercle',rounds:2,waitSec:15},
+  {id:'pub5',code:'PUB-MOUILLE',title:'Terre mouillée · Défi',ter:'mouille',wx:'pluie',mise:4,start:20,lay:'ligne',rounds:2,waitSec:15}
  ];
 
  const TER_LABELS={auto:'Aléatoire',terre:'Terre battue',sable:'Sable fin',allee:'Allée',paves:'Pavés',mouille:'Terre mouillée'};
@@ -7630,7 +7643,7 @@ function setAmbMenu(){
   ONL.kind='match';
   ONL.roomCode=ps.code;
   ONL.entryFee=ps.mise;
-  ONL.duelCfg={ter:ps.ter,wx:ps.wx,start:ps.start,mise:ps.mise,lay:ps.lay};
+  ONL.duelCfg={ter:ps.ter,wx:ps.wx,start:ps.start,mise:ps.mise,lay:ps.lay,rounds:(typeof ps.rounds==='number'?ps.rounds:2)};
   // Ne pas se proclamer hôte tout de suite : on laisse un éventuel hôte déjà présent répondre
   ONL.isHost=false;
   const myName=getMyPlayerName();
@@ -7829,13 +7842,14 @@ function setAmbMenu(){
 
  function renderPublicLobby(){
   renderPublicPreSessions();
-  const listEl=$('onl-pub-list');
-  if(!listEl)return;
   const all=ldOnlLb().sort((a,b)=>(b.online?1:0)-(a.online?1:0)||calcRankScore(b)-calcRankScore(a));
   const connected=all.filter(r=>!r.isMe&&r.online);
-  const others=all.filter(r=>!r.isMe&&!r.online);
+  const onlineTotal=all.filter(r=>r.online||r.isMe).length;
   const cntEl=$('onl-pub-count');
-  if(cntEl)cntEl.textContent=`(${connected.length} en ligne)`;
+  if(cntEl)cntEl.textContent=`${onlineTotal} personne${onlineTotal>1?'s':''} en ligne`;
+  const listEl=$('onl-pub-list');
+  if(!listEl)return;
+  const others=all.filter(r=>!r.isMe&&!r.online);
   const mdOn=!!ONL.multiDuelMode;
   if(!Array.isArray(ONL.multiDuelSel))ONL.multiDuelSel=[];
   const selKey=r=>(r.uid||r.name);
@@ -7957,6 +7971,7 @@ function setAmbMenu(){
     if($('onl-cfg-start'))$('onl-cfg-start').value=String(ONL.duelCfg.start||15);
     if($('onl-cfg-mise'))$('onl-cfg-mise').value=String(ONL.duelCfg.mise||4);
     if($('onl-cfg-lay'))$('onl-cfg-lay').value=ONL.duelCfg.lay||'ligne';
+    if($('onl-cfg-rounds'))$('onl-cfg-rounds').value=String(typeof ONL.duelCfg.rounds==='number'?ONL.duelCfg.rounds:2);
    }
   }
   $('onl-start').style.display=ONL.tab==='lobby'?'block':'none';
@@ -8245,10 +8260,12 @@ function setAmbMenu(){
     wx:$('onl-cfg-wx').value||'auto',
     start:+$('onl-cfg-start').value||15,
     mise:+$('onl-cfg-mise').value||4,
-    lay:$('onl-cfg-lay').value||'ligne'
+    lay:$('onl-cfg-lay').value||'ligne',
+    rounds:$('onl-cfg-rounds')?+$('onl-cfg-rounds').value:2
    };
   }
-  const dCfg=ONL.duelCfg||{ter:'auto',wx:'auto',start:15,mise:ONL.entryFee||4,lay:'ligne'};
+  const dCfg=ONL.duelCfg||{ter:'auto',wx:'auto',start:15,mise:ONL.entryFee||4,lay:'ligne',rounds:2};
+  if(typeof dCfg.rounds!=='number')dCfg.rounds=2;
   ONL.duelCfg=dCfg;
   if(dCfg.mise)ONL.entryFee=dCfg.mise;
   const terId=(netCfg&&netCfg.terId&&TERS[netCfg.terId])?netCfg.terId:((dCfg&&dCfg.ter&&dCfg.ter!=='auto'&&TERS[dCfg.ter])?dCfg.ter:pickOnlineTerrain());
@@ -8294,7 +8311,8 @@ function setAmbMenu(){
   const stCap=(dCfg&&dCfg.start)||15;
   const miseVal=(dCfg&&dCfg.mise)||4;
   const layVal=(dCfg&&dCfg.lay)||'ligne';
-  cfg={n:list.length,start:stCap,mise:miseVal,lay:layVal,diff:+$('diff').value,prog:false,fmt:'libre'};
+  const roundsVal=(dCfg&&typeof dCfg.rounds==='number')?dCfg.rounds:2;
+  cfg={n:list.length,start:stCap,mise:miseVal,lay:layVal,diff:+$('diff').value,prog:false,fmt:'libre',rounds:roundsVal};
   GS={shots:0,hits:0,won:0,gain:0,lost:0,sans:0,prison:0,miss:0,rounds:0,rw:0,tech:{},saved:1};
   P=list.map((pl,i)=>{
    const isMe=pl.id===ONL.myId;
@@ -8507,17 +8525,9 @@ function setAmbMenu(){
     </div>
     <div class="onl-box" style="border-color:rgba(92,192,255,.28)">
      <div class="onl-sec-hd">
-      <span class="onl-sec-title" style="color:#9ad8ff">🌍 Joueurs en ligne <span id="onl-pub-count" style="color:#8fe6a8">(0)</span></span>
-      <button class="sec" id="onl-pub-md-btn" type="button" style="padding:5px 10px;font-size:12px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Multi-duel</button>
+      <span class="onl-sec-title" style="color:#9ad8ff">🌍 Personnes en ligne</span>
+      <span id="onl-pub-count" style="font-size:13px;font-weight:800;color:#8fe6a8">0 en ligne</span>
      </div>
-     <div id="onl-pub-md-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(255,211,107,.12);border:1px solid rgba(255,211,107,.35);font-size:12px">
-      <span id="onl-pub-md-count" style="color:#ffd36b;font-weight:700">Sélectionnez jusqu’à 3 adversaires</span>
-      <span style="display:flex;gap:6px;align-items:center">
-       <button class="sec" id="onl-pub-md-cancel" type="button" style="padding:5px 9px;font-size:12px">Annuler</button>
-       <button class="act" id="onl-pub-md-send" type="button" style="padding:5px 11px;font-size:12px" disabled>⚔️ Envoyer (0)</button>
-      </span>
-     </div>
-     <div class="onl-plist" id="onl-pub-list"></div>
     </div>
    </div>
    <div id="onl-lobby-pane" style="display:none;flex-direction:column;gap:12px">
@@ -8579,12 +8589,22 @@ function setAmbMenu(){
         <option value="brume">🌫️ Brume</option>
        </select>
       </label>
-      <label style="display:flex;flex-direction:column;gap:4px;grid-column:1 / -1">
+      <label style="display:flex;flex-direction:column;gap:4px">
        <span style="opacity:.82">Disposition</span>
        <select id="onl-cfg-lay" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
         <option value="ligne" selected>Ligne</option>
         <option value="tas">Tas</option>
         <option value="cercle">Cercle</option>
+       </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px">
+       <span style="opacity:.82">Manches</span>
+       <select id="onl-cfg-rounds" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
+        <option value="1">1 manche</option>
+        <option value="2" selected>2 manches</option>
+        <option value="3">3 manches</option>
+        <option value="5">5 manches</option>
+        <option value="0">∞ Libre</option>
        </select>
       </label>
      </div>
@@ -8743,7 +8763,8 @@ function setAmbMenu(){
     wx:$('onl-cfg-wx').value||'auto',
     start:+$('onl-cfg-start').value||15,
     mise:miseVal,
-    lay:$('onl-cfg-lay').value||'ligne'
+    lay:$('onl-cfg-lay').value||'ligne',
+    rounds:$('onl-cfg-rounds')?+$('onl-cfg-rounds').value:2
    };
    ONL.entryFee=miseVal;
    if(ONL.isHost){
@@ -8752,7 +8773,7 @@ function setAmbMenu(){
    }
   }
  };
- ['onl-cfg-ter','onl-cfg-wx','onl-cfg-start','onl-cfg-mise','onl-cfg-lay'].forEach(id=>{
+ ['onl-cfg-ter','onl-cfg-wx','onl-cfg-start','onl-cfg-mise','onl-cfg-lay','onl-cfg-rounds'].forEach(id=>{
   if($(id))$(id).onchange=syncOnlCfgFromUI;
  });
  $('onl-start').onclick=()=>{syncOnlCfgFromUI();launchOnlineSession(ONL.kind,false)};
