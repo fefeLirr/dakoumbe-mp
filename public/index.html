@@ -315,6 +315,37 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
 #missed-duel-bar .mdb-badge{flex-shrink:0;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#ffb830;color:#231206;font-size:11.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
 #missed-duel-bar .mdb-ign{flex-shrink:0;padding:5px 10px;border-radius:9px;border:1px solid rgba(255,154,138,.45);background:rgba(255,95,70,.16);color:#ffd5cc;font-size:11.5px;font-weight:700;cursor:pointer}
 
+/* ===== TUTO ENTRAÎNEMENT INTERACTIF ===== */
+#lab-tuto-hud{
+ position:fixed;top:max(54px,calc(env(safe-area-inset-top,0px) + 52px));left:50%;transform:translateX(-50%);
+ z-index:28;width:min(540px,calc(100vw - 20px));box-sizing:border-box;
+ background:rgba(24,14,6,.92);border:1.5px solid rgba(255,211,107,.45);border-radius:16px;
+ padding:10px 12px;color:#fff6e8;box-shadow:0 10px 28px rgba(0,0,0,.5);
+ backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+ display:flex;flex-direction:column;gap:7px;pointer-events:auto
+}
+#lab-tuto-hud.h{display:none!important}
+.lth-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lth-badge{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#ffd36b;background:rgba(255,211,107,.14);border:1px solid rgba(255,211,107,.35);padding:3px 9px;border-radius:999px}
+.lth-dots{display:flex;gap:5px;align-items:center}
+.lth-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22);border:0;padding:0;cursor:pointer;transition:transform .15s,background .15s}
+.lth-dot.on{background:#ffd36b;transform:scale(1.25)}
+.lth-dot.done{background:#4cd97b}
+.lth-close{background:transparent;border:1px solid rgba(255,255,255,.22);color:#e8d8c3;border-radius:999px;padding:3px 9px;font-size:11.5px;cursor:pointer}
+.lth-title{font:800 15px/1.2 Georgia,serif;color:#fff6e8;margin:0}
+.lth-desc{font-size:12.5px;line-height:1.38;color:#ead9c2;margin:0}
+.lth-status{font-size:12px;font-weight:700;padding:5px 9px;border-radius:10px;background:rgba(255,211,107,.12);border:1px solid rgba(255,211,107,.3);color:#ffe4a0}
+.lth-status.ok{background:rgba(45,189,110,.2);border-color:rgba(76,217,123,.55);color:#8fe6a8}
+.lth-status.err{background:rgba(229,72,59,.2);border-color:rgba(255,120,105,.55);color:#ffb3a6}
+.lth-status.demo{background:rgba(92,192,255,.18);border-color:rgba(124,208,255,.5);color:#bfe7ff}
+.lth-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.lth-actions .lth-g{display:flex;gap:6px;align-items:center}
+.lth-btn{padding:6px 10px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff6e8}
+.lth-btn:hover{background:rgba(255,255,255,.16)}
+.lth-btn.pri{background:linear-gradient(180deg,#f5c26b,#d9932e);color:#241305;border-color:#ffd36b}
+.tbtn.tuto-req{box-shadow:0 0 0 2px #ffd36b,0 0 14px rgba(255,211,107,.55)!important}
+.tuto-hi{box-shadow:0 0 0 2px #ffd36b,0 0 16px rgba(255,211,107,.65)!important;border-radius:12px}
+
 /* ===== TUTO ENTRAÎNEMENT ===== */
 #lab-tuto-ov .card{max-width:440px;width:92vw;padding:18px 18px 16px;text-align:left;position:relative}
 .lt-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
@@ -419,6 +450,28 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
 </div>
 
 
+<!-- HUD TUTO INTERACTIF ENTRAÎNEMENT -->
+<div id="lab-tuto-hud" class="h">
+ <div class="lth-top">
+  <span class="lth-badge" id="lth-badge">Atelier 1/8</span>
+  <div class="lth-dots" id="lth-dots"></div>
+  <button class="lth-close" id="lth-close" type="button">Quitter ✕</button>
+ </div>
+ <h3 class="lth-title" id="lth-title">Apprendre à tirer</h3>
+ <p class="lth-desc" id="lth-desc"></p>
+ <div class="lth-status" id="lth-status">🎬 Démonstration…</div>
+ <div class="lth-actions">
+  <div class="lth-g">
+   <button class="lth-btn" id="lth-demo" type="button">▶ Démo</button>
+   <button class="lth-btn" id="lth-retry" type="button">↺ Réessayer</button>
+  </div>
+  <div class="lth-g">
+   <button class="lth-btn" id="lth-prev" type="button">←</button>
+   <button class="lth-btn pri" id="lth-next" type="button">Passer →</button>
+  </div>
+ </div>
+</div>
+
 <!-- TUTO MODE ENTRAÎNEMENT -->
 <div id="lab-tuto-ov" class="ov h">
  <div class="card">
@@ -444,12 +497,13 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
    <button class="sec" id="sn-dup" type="button">🎶 Musique</button>
    <button class="sec" id="vb-dup" type="button">👁️ Vue : debout</button>
    <button class="sec" id="tb-pause" type="button">📖 Règles du jeu</button>
+   <button class="sec h" id="pause-lab-tuto" type="button" style="grid-column:1/-1">🎓 Tutos entraînement : Activés</button>
   </div>
   <div class="cfg-row" style="margin:2px 0 4px">
    <div class="cfg-lbl">Affichage des commandes en jeu</div>
    <div class="pills" id="pause-hud-seg" data-hud-seg="1">
     <button type="button" data-hud="simple" class="on">Simple</button>
-    <button type="button" data-hud="manuel">Manuel</button>
+    <button type="button" data-hud="manuel">Avancée</button>
    </div>
   </div>
   <hr class="pause-sep">
@@ -750,19 +804,15 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
    <div class="skin-grid" data-skin-grp="1">
     <button type="button" class="skin-card on" data-skin="africain" aria-label="Main classique">
      <img alt="Main classique" data-skin-prev="africain">
-     <span>Classique</span>
     </button>
     <button type="button" class="skin-card" data-skin="metis" aria-label="Main métisse">
      <img alt="Main métisse" data-skin-prev="metis">
-     <span>Métisse</span>
     </button>
     <button type="button" class="skin-card" data-skin="asiatique" aria-label="Main asiatique">
      <img alt="Main asiatique" data-skin-prev="asiatique">
-     <span>Asiatique</span>
     </button>
     <button type="button" class="skin-card" data-skin="blanc" aria-label="Main claire">
      <img alt="Main claire" data-skin-prev="blanc">
-     <span>Claire</span>
     </button>
    </div>
   </div>
@@ -770,9 +820,10 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
    <div class="cfg-lbl">Affichage des commandes en jeu</div>
    <div class="pills" id="prof-hud-seg" data-hud-seg="1">
     <button type="button" data-hud="simple" class="on">Simple</button>
-    <button type="button" data-hud="manuel">Manuel</button>
+    <button type="button" data-hud="manuel">Avancée</button>
    </div>
   </div>
+  <hr class="pause-sep">
   <button class="act" id="nm-ok" type="button" style="width:100%;padding:13px">✓ Enregistrer</button>
  </div>
 </div>
@@ -782,10 +833,10 @@ const FR={x0:20,y0:43,x1:50,y1:73,cx:35,cy:58,w:30,h:30};
 const COLS=['#e5483b','#2f8fe0','#2dbd6e','#f2b01e'],NAMES=['Vous','Adèm','Kofi','Sènami'];
 const Z0_VOLEE=3.2,G_VOLEE=G*.45,TER_RND=1.62;
 const TECHS={
- volee:{label:'À la volée',spd:1.0641,vz:0,damp:1,wobble:.0007,maxRange:1.05,err:1.5,hit:1.1,roll:1,verr:.035,tip:'Tir quasi rectiligne lancé depuis la paume : légère perte de puissance à l’impact au sol (plus marquée si elle retombe tôt), et impact en l’air moins précis avec perte d’énergie.'},
- bombe:{label:'Bombé',spd:.88,vz:0,damp:.06,wobble:0,maxRange:.72,err:2.28,hit:1.55,roll:1,verr:.068,tip:'Lobé : tombe d’en haut, gros choc puis roule après l’impact, précision modérée.'},
- pichenette:{label:'Pichenette',spd:.68,vz:0,damp:.96,wobble:.00015,maxRange:.40,err:.22,hit:1.05,roll:1.32,verr:.010,tip:'Précis à courte distance avec une poussée modérée, sa vitesse s’épuise vite.'},
- roule:{label:'Roulé dosé',spd:1.05,vz:0,damp:.88,wobble:.00105,maxRange:.98,err:1.25,hit:1.02,roll:.42,verr:.030,tip:'Si trop fort, la bille décolle légèrement au début (imprécise à courte distance) puis se stabilise plus loin.'}
+ volee:{label:'À la volée',spd:1.0641,vz:0,damp:1,wobble:.0007,maxRange:1.05,err:1.32,hit:1.1,roll:1,verr:.0308,tip:'Tir quasi rectiligne lancé depuis la paume : légère perte de puissance à l’impact au sol (plus marquée si elle retombe tôt), et impact en l’air moins précis avec perte d’énergie.'},
+ bombe:{label:'Bombé',spd:.88,vz:0,damp:.06,wobble:0,maxRange:.72,err:2.0064,hit:1.55,roll:1,verr:.05984,tip:'Lobé : tombe d’en haut, gros choc puis roule après l’impact, précision modérée.'},
+ pichenette:{label:'Pichenette',spd:.68,vz:0,damp:.96,wobble:.00015,maxRange:.40,err:.1936,hit:1.05,roll:1.32,verr:.0088,tip:'Précis à courte distance avec une poussée modérée, sa vitesse s’épuise vite.'},
+ roule:{label:'Roulé dosé',spd:1.05,vz:0,damp:.88,wobble:.00105,maxRange:.98,err:1.1,hit:1.02,roll:.42,verr:.0264,tip:'Si trop fort, la bille décolle légèrement au début (imprécise à courte distance) puis se stabilise plus loin.'}
 };
 function groundRangeEst(tKey,v,ang=null){
  const t=TECHS[tKey]||TECHS.roule,base=v*v/(2*AR*t.roll*(TER.fr*WX.fr))*.9*t.maxRange;
@@ -1017,7 +1068,15 @@ function chrStop(){clearInterval(chrT);chrT=null;chrE.textContent=''}
 function chrStart(sec,p){chrStop();chrN=sec;chrE.textContent='⏱ '+chrN;const gid=GID;chrT=setInterval(()=>{if(gid!==GID||phase!=='ready'||cur!==p||!shooter)return chrStop();chrN--;chrE.textContent='⏱ '+chrN;
  if(chrN<=0){chrStop();ftext(shooter.x,shooter.y,'Temps écoulé','#ffb3a0');sfx('miss');cur.last=canPlace?null:{x:shooter.x,y:shooter.y};B=B.filter(b=>b!==shooter);aim=null;say(`Temps écoulé pour ${cur.name}`);hud();endTurn()}},1000)}
 const TALL=['volee','bombe','pichenette','roule'];
-function techOK(k){if(!cfg.prog||mode!=='play'||!PG||!PG.tc)return true;const c=PG.tc;return c[0]==='no'?!c[1].includes(k):c[0]==='only'?c[1].includes(k):!(cur&&cur.lt===k)}
+function techOK(k){
+ if(mode==='lab'&&window.LAB_TUTO&&window.LAB_TUTO.active&&window.LAB_TUTO.reqTech){
+  const r=window.LAB_TUTO.reqTech;
+  return Array.isArray(r)?r.includes(k):r===k;
+ }
+ if(!cfg.prog||mode!=='play'||!PG||!PG.tc)return true;
+ const c=PG.tc;
+ return c[0]==='no'?!c[1].includes(k):c[0]==='only'?c[1].includes(k):!(cur&&cur.lt===k);
+}
 function setFrame(w,h,sh){FR.shape=sh||'rect';if(FR.shape==='cercle')h=w;FR.w=w;FR.h=h;FR.cx=35;FR.cy=58;FR.x0=35-w/2;FR.x1=35+w/2;FR.y0=58-h/2;FR.y1=58+h/2}
 function applyProg(){const L=CAR?CAR.lvl:roundNo,t=PRG[Math.min(9,L-1)];const nn=Math.min(10,L);PG={n:nn,lim:t[5],txt:t[6],tc:t[8],ex:nn<=3?0:nn<=6?1:2,pri:nn<5?0:nn<9?1:2,chr:nn<6?0:[20,18,15,12,10][nn-6]};
  PG.txt+=[' · sorties simples',' · série : dès la 2e sortie d’affilée, +1 bille de prime',' · Sans-dam exigé : prime de +2 si réussi'][PG.ex]+(PG.pri?` · prisonnière : −${PG.pri} bille${PG.pri>1?'s':''}`:'')+(PG.chr?` · ⏱ ${PG.chr} s par tir`:'');setFrame(t[0],t[1],t[7]);P.forEach(q=>q.lt=null);LY=t[2];cfg.lay=t[4];shotCnt=0;if(CAR)cfg.diff=carDiff(L);
@@ -2719,7 +2778,7 @@ function draw3D(){
  hand3D();
  drawFX(false);
 }
-function draw(){view==='top'?draw2D():draw3D()}
+function draw(){view==='top'?draw2D():draw3D();if(typeof drawLabTutoDemo==='function')drawLabTutoDemo();}
 const EYE_STAND='<svg viewBox="0 0 24 24"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3.2"/></svg>';
 const EYE_TOP='<svg viewBox="0 0 24 24"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/></svg>';
 function syncEyeBtn(){
@@ -2740,7 +2799,7 @@ function syncGuideBtn(){
  if(noGuide&&$('pow'))$('pow').textContent='';
 }
 if($('guide-btn')){$('guide-btn').onclick=()=>{noGuide=!noGuide;try{localStorage.setItem('dak_noGuide',noGuide?'1':'0')}catch(e){}syncGuideBtn()};syncGuideBtn();}
-$('vb').onclick=()=>{view=view==='stand'?'top':'stand';syncEyeBtn();ac();sfx('ping')};
+$('vb').onclick=()=>{view=view==='stand'?'top':'stand';syncEyeBtn();if(typeof onLabTutoViewToggle==='function')onLabTutoViewToggle();ac();sfx('ping')};
 let last=0,acc=0;
 const MENUEL=document.getElementById('menu');
 let _docHidden=false;
@@ -3328,6 +3387,9 @@ function labReset(){
  if(typeof hud==='function')hud();
 }
 function labAfterShot(){
+ if(window.LAB_TUTO&&window.LAB_TUTO.active){
+  if(typeof evalLabTutoShot==='function'){evalLabTutoShot();return;}
+ }
  if(!shooter){labReset();return}
  const outs=B.filter(b=>!b.shot&&sd(b.x,b.y)>OUTM);
  if(outs.length){
@@ -3365,77 +3427,455 @@ $('lb').onclick=()=>{
 };
 const LAB_TUTO_STEPS=[
  {
-  badge:'Bienvenue en entraînement',
-  title:'Apprendre à jouer en 30 secondes',
-  sub:'Découvrez rapidement les règles du Dakoumbé et les 4 façons de tirer avant de vous lancer, ou passez directement à la pratique.',
-  items:[
-   {ico:'🎯',t:'Objectif du jeu',d:'Éjectez les billes adverses hors du cadre de sable pour les gagner et garder la main.'},
-   {ico:'🧱',t:'Bille prisonnière',d:'Si votre bille s’arrête dans le cadre, vous la perdez : votre nouvelle bille repart depuis la ligne de référence, sans pouvoir la déplacer.'},
-   {ico:'🧪',t:'Terrain libre',d:'Ici en entraînement, testez tous les sols et toutes les techniques sans limite.'}
-  ],
-  nextLbl:'Voir comment tirer →'
+  id:'basics',
+  badge:'Atelier 1/8 · Les bases',
+  title:'Apprendre à viser et tirer',
+  desc:'Glissez vers l’arrière depuis votre bille pour viser et doser la puissance, puis relâchez pour éjecter la bille hors du cadre.',
+  ter:'terre',
+  reqTech:null,
+  defTech:'volee',
+  advMode:null,
+  shooter:[35,82],
+  targets:[[35,52]],
+  demo:{ang:-Math.PI/2,v:112,tech:'volee',elev:4,hitY:0},
+  eval:(res)=>{
+   if(res.outs>=1)return {ok:true,msg:'✅ Super ! Vous maîtrisez le geste de tir.'};
+   return {ok:false,msg:'↺ Presque ! Glissez bien droit vers le bas pour viser la bille, puis relâchez.'};
+  }
  },
  {
-  badge:'Étape 1 / 3 · Les bases',
-  title:'Viser, doser et tirer',
-  sub:'Tout se joue au doigt (ou à la souris) en deux gestes simples.',
-  items:[
-   {ico:'📍',t:'1. Placer votre bille',d:'Quand la position est libre, touchez le terrain pour placer votre bille où vous voulez.'},
-   {ico:'🏹',t:'2. Glisser en arrière',d:'Tirez vers l’arrière depuis votre bille : plus vous étirez, plus le tir est puissant et rapide.'},
-   {ico:'✨',t:'3. Relâcher pour lancer',d:'Relâchez pour tirer. Vous pouvez aussi ajuster le point d’impact sur la bille pour donner de l’effet.'}
-  ],
-  nextLbl:'Les 4 techniques →'
+  id:'volee',
+  badge:'Atelier 2/8 · À la volée',
+  title:'À la volée : survoler sol lourd & obstacle',
+  desc:'Sur le sable (qui freine vite) avec une bille devant, le tir au sol bloque. Utilisez « À la volée » pour passer par les airs et sortir la cible du fond.',
+  ter:'sable',
+  reqTech:'volee',
+  defTech:'volee',
+  advMode:null,
+  shooter:[35,88],
+  targets:[[35,48],[35,66]],
+  demo:{ang:-Math.PI/2,v:132,tech:'volee',elev:6,hitY:0},
+  eval:(res)=>{
+   if(res.tech!=='volee')return {ok:false,msg:'↺ Sélectionnez obligatoirement le tir « À la volée ».'};
+   if(res.outs>=1)return {ok:true,msg:'✅ Parfait ! La volée survole le sable et frappe fort à distance.'};
+   return {ok:false,msg:'↺ Étirez un peu plus vers l’arrière pour franchir le sable et sortir la bille.'};
+  }
  },
  {
-  badge:'Étape 2 / 3 · Techniques',
-  title:'Les 4 façons de tirer',
-  sub:'Choisissez la technique adaptée à la distance et à la position des billes.',
-  items:[
-   {ico:'🕊️',t:'À la volée',d:'Tir aérien tendu : idéal pour frapper une cible précise à moyenne ou longue distance.'},
-   {ico:'🎳',t:'Roulé',d:'La bille roule au sol : très stable et précis pour pousser ou glisser sur un sol lisse.'},
-   {ico:'💣',t:'Bombe',d:'Tir en cloche puissant : parfait pour écraser un paquet de billes au centre du cadre.'},
-   {ico:'👌',t:'Pichenette',d:'Tir court et chirurgical : redoutable de près pour déloger une bille sans s’exposer.'}
-  ],
-  nextLbl:'Dernières astuces →'
+  id:'roule',
+  badge:'Atelier 3/8 · Roulé dosé',
+  title:'Roulé dosé : précision sur sol lisse',
+  desc:'Sur une allée lisse, le « Roulé dosé » garde une trajectoire très stable. Évitez de forcer au maximum pour garder toute la précision.',
+  ter:'allee',
+  reqTech:'roule',
+  defTech:'roule',
+  advMode:null,
+  shooter:[35,82],
+  targets:[[35,51]],
+  demo:{ang:-Math.PI/2,v:98,tech:'roule',elev:0,hitY:0},
+  eval:(res)=>{
+   if(res.tech!=='roule')return {ok:false,msg:'↺ Utilisez le tir « Roulé » pour cet exercice.'};
+   if(res.outs>=1)return {ok:true,msg:'✅ Bien joué ! Le roulé dosé est redoutable sur sol lisse.'};
+   return {ok:false,msg:'↺ Visez bien droit avec une puissance moyenne.'};
+  }
  },
  {
-  badge:'Étape 3 / 3 · Astuces',
-  title:'Règles clés & sensations',
-  sub:'Quelques réflexes pour progresser vite dès vos premières parties.',
-  items:[
-   {ico:'📏',t:'Rejouer depuis la ligne',d:'Après avoir perdu une bille dans le cadre, votre nouvelle bille de réserve se joue obligatoirement depuis la ligne de référence.'},
-   {ico:'🏜️',t:'Adapter son tir au sol',d:'Le sable freine vite, les pavés font rebondir, la terre mouillée colle : testez-les avec les boutons en bas.'},
-   {ico:'👁️',t:'Changer de vue',d:'Utilisez le bouton œil pour passer de la vue debout à la vue de dessus.'}
-  ],
-  nextLbl:'C’est parti ! 🎯'
+  id:'bombe',
+  badge:'Atelier 4/8 · Bombé',
+  title:'Bombé : écraser un paquet de billes',
+  desc:'Quand plusieurs billes sont groupées, le « Bombé » tombe d’en haut avec un gros impact pour disperser le paquet et viser le Sans-dam.',
+  ter:'terre',
+  reqTech:'bombe',
+  defTech:'bombe',
+  advMode:null,
+  shooter:[35,82],
+  targets:[[35,53],[33.2,51.5],[36.8,51.5]],
+  demo:{ang:-Math.PI/2,v:95,tech:'bombe',elev:0,hitY:0},
+  eval:(res)=>{
+   if(res.tech!=='bombe')return {ok:false,msg:'↺ Choisissez le tir « Bombé ».'};
+   if(res.outs>=1)return {ok:true,msg:'✅ Impact massif ! Le Bombé est idéal sur les paquets regroupés.'};
+   return {ok:false,msg:'↺ Ajustez la distance pour faire retomber le cercle doré sur le paquet.'};
+  }
+ },
+ {
+  id:'pichenette',
+  badge:'Atelier 5/8 · Pichenette',
+  title:'Pichenette : tir chirurgical de près',
+  desc:'La cible est tout près du bord du cadre : utilisez la « Pichenette » pour la sortir net sans envoyer votre propre bille prisonnière dans le cadre.',
+  ter:'terre',
+  reqTech:'pichenette',
+  defTech:'pichenette',
+  advMode:null,
+  shooter:[35,78.5],
+  targets:[[35,70.5]],
+  demo:{ang:-Math.PI/2,v:64,tech:'pichenette',elev:0,hitY:-0.35},
+  eval:(res)=>{
+   if(res.tech!=='pichenette')return {ok:false,msg:'↺ Sélectionnez la « Pichenette ».'};
+   if(res.outs>=1&&!res.trapped)return {ok:true,msg:'✅ Chirurgical ! Cible sortie et votre bille reste en sécurité.'};
+   if(res.outs>=1&&res.trapped)return {ok:false,msg:'↺ Cible sortie, mais votre bille est restée dans le cadre ! Dosez un peu moins fort.'};
+   return {ok:false,msg:'↺ Visez la bille proche du bord avec une pichenette nette.'};
+  }
+ },
+ {
+  id:'views_menus',
+  badge:'Atelier 6/8 · Menus, Angle & Vues',
+  title:'Menus, angle de vue et mode Simple / Avancé',
+  desc:'<b>• Menus en haut :</b> touchez <b>Pause ⏸</b> pour le son, les règles, les tutos et les commandes ; touchez <b>👁️</b> pour changer d’angle de vue.<br><b>• Angle de vue (👁️) :</b> la vue <b>Debout</b> aide à juger la hauteur des lancers (Volée, Bombé) ; la vue <b>Dessus</b> offre un alignement précis au millimètre.<br><b>• Vue Simple vs Avancée :</b> activable dans <b>Pause ⏸ → Affichage des commandes</b>. <b>Simple</b> reste épurée et rapide ; <b>Avancée</b> débloque la hauteur de volée et le Rétro / Coulé.',
+  ter:'terre',
+  reqTech:null,
+  defTech:'roule',
+  advMode:'views',
+  shooter:[35,84],
+  targets:[[35,54]],
+  demo:{ang:-Math.PI/2,v:104,tech:'roule',elev:0,hitY:0,view:'top'},
+  eval:(res)=>{
+   if(res.outs>=1&&res.viewChanged)return {ok:true,msg:'✅ Parfait ! Vous maîtrisez le changement d’angle et les menus. Passons au mode Avancé !'};
+   if(res.outs>=1)return {ok:true,msg:'✅ Bien joué ! Pensez à tester 👁️ (Debout / Dessus) et Pause ⏸ (Simple / Avancée) en partie.'};
+   return {ok:false,msg:'↺ Changez d’angle avec 👁️ si besoin pour bien aligner, puis éjectez la bille !'};
+  }
+ },
+ {
+  id:'adv_elev',
+  badge:'Atelier 7/8 · Mode Avancé (Volée)',
+  title:'Hauteur de volée : tir haut ou rasant',
+  desc:'En mode Avancé, la jauge « Montée » règle la hauteur du lancer : plus haut pour un tir plus précis et plus long dans les airs ; plus bas pour un tir rasant qui roule davantage après le rebond. Montez la jauge puis sortez la cible !',
+  ter:'sable',
+  reqTech:'volee',
+  defTech:'volee',
+  advMode:'elev',
+  shooter:[35,90],
+  targets:[[35,47]],
+  demo:{ang:-Math.PI/2,v:136,tech:'volee',elev:9,hitY:0},
+  eval:(res)=>{
+   if(res.elev<6)return {ok:false,msg:'↺ Montez d’abord la jauge « Montée » (en bas à gauche) avant de tirer !'};
+   if(res.outs>=1)return {ok:true,msg:'✅ Excellent ! Vous savez ajuster la hauteur de volée selon la distance.'};
+   return {ok:false,msg:'↺ Hauteur bien réglée ! Maintenant visez la cible du fond avec assez de puissance.'};
+  }
+ },
+ {
+  id:'adv_hit',
+  badge:'Atelier 8/8 · Mode Avancé (Rétro / Coulé)',
+  title:'Rétro et Coulé (Roulé & Pichenette)',
+  desc:'En Roulé ou Pichenette, le point d’impact change la suite du choc : vers le bas (Rétro) freine votre bille pour éviter de rester dans le cadre ; vers le haut (Coulé) la fait avancer après l’impact. Réglez en Rétro et sortez la cible !',
+  ter:'allee',
+  reqTech:['roule','pichenette'],
+  defTech:'roule',
+  advMode:'hit',
+  shooter:[35,79],
+  targets:[[35,68]],
+  demo:{ang:-Math.PI/2,v:92,tech:'roule',elev:0,hitY:-0.65},
+  eval:(res)=>{
+   if(res.hitY>-0.2)return {ok:false,msg:'↺ Réglez d’abord le point d’impact en Rétro (vers le bas / −) avant de tirer !'};
+   if(res.outs>=1&&!res.trapped)return {ok:true,msg:'🏆 Bravo ! Parcours d’entraînement terminé ! Vous maîtrisez tous les tirs, les vues et le mode Avancé.'};
+   if(res.outs>=1&&res.trapped)return {ok:false,msg:'↺ La cible est sortie mais votre bille est restée dans le cadre : accentuez le Rétro !'};
+   return {ok:false,msg:'↺ Effet Rétro actif ! Visez bien droit pour sortir la cible.'};
+  }
  }
 ];
-let _ltIdx=0;
-function renderLabTuto(){
- const ov=$('lab-tuto-ov');if(!ov)return;
- const s=LAB_TUTO_STEPS[_ltIdx]||LAB_TUTO_STEPS[0];
- $('lt-step-lbl').textContent=s.badge;
- $('lt-body').innerHTML=`<h2 class="lt-title">${s.title}</h2><p class="lt-sub">${s.sub}</p><div class="lt-list">${s.items.map(it=>`<div class="lt-item"><div class="lt-ico">${it.ico}</div><div><b>${it.t}</b><span>${it.d}</span></div></div>`).join('')}</div>`;
- $('lt-dots').innerHTML=LAB_TUTO_STEPS.map((_,i)=>`<span class="lt-dot${i===_ltIdx?' on':''}"></span>`).join('');
- $('lt-prev').style.visibility=_ltIdx>0?'visible':'hidden';
- $('lt-next').textContent=s.nextLbl||'Suivant →';
+
+const LAB_TUTO={
+ active:false,
+ idx:0,
+ done:{},
+ reqTech:null,
+ demoActive:false,
+ demoRunningShot:false,
+ demoT0:0,
+ demoDur:1150,
+ demoCfg:null,
+ demoTimer:null,
+ savedHudMode:null,
+ savedView:null,
+ viewChanged:false,
+ passedCur:false
+};
+window.LAB_TUTO=LAB_TUTO;
+
+function syncPauseLabTutoBtn(){
+ const b=$('pause-lab-tuto');if(!b)return;
+ const show=(mode==='lab');
+ b.classList.toggle('h',!show);
+ if(show){
+  b.textContent=LAB_TUTO.active?'🎓 Tutos entraînement : Activés':'🎓 Tutos entraînement : Désactivés';
+ }
 }
+window.syncPauseLabTutoBtn=syncPauseLabTutoBtn;
+
+function onLabTutoViewToggle(){
+ if(!LAB_TUTO.active||mode!=='lab')return;
+ const step=LAB_TUTO_STEPS[LAB_TUTO.idx];
+ if(step&&step.id==='views_menus'&&!LAB_TUTO.demoActive&&!LAB_TUTO.demoRunningShot){
+  LAB_TUTO.viewChanged=true;
+  const lbl=view==='top'?'Vue de dessus (2D)':'Vue debout (3D)';
+  updateLabTutoHud(`👁️ ${lbl} activée ! Observez l’alignement puis sortez la bille.`,'');
+ }
+}
+window.onLabTutoViewToggle=onLabTutoViewToggle;
+
+function labTutoHighlightUI(step){
+ const ew=$('elev-wrap'),hw=$('hit-wrap'),vb=$('vb'),po=$('pause-open');
+ if(ew)ew.classList.remove('tuto-hi');
+ if(hw)hw.classList.remove('tuto-hi');
+ if(vb)vb.classList.remove('tuto-hi');
+ if(po)po.classList.remove('tuto-hi');
+ document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('tuto-req'));
+ if(!LAB_TUTO.active||!step)return;
+ if(step.reqTech){
+  const list=Array.isArray(step.reqTech)?step.reqTech:[step.reqTech];
+  document.querySelectorAll('.tbtn').forEach(b=>{
+   if(list.includes(b.dataset.tech))b.classList.add('tuto-req');
+  });
+ }
+ if(step.advMode==='elev'&&ew)ew.classList.add('tuto-hi');
+ if(step.advMode==='hit'&&hw)hw.classList.add('tuto-hi');
+ if(step.advMode==='views'){
+  if(vb)vb.classList.add('tuto-hi');
+  if(po)po.classList.add('tuto-hi');
+ }
+}
+
+function updateLabTutoHud(statusText,statusKind){
+ const hudEl=$('lab-tuto-hud');if(!hudEl)return;
+ const step=LAB_TUTO_STEPS[LAB_TUTO.idx];if(!step)return;
+ $('lth-badge').textContent=step.badge;
+ $('lth-title').textContent=step.title;
+ $('lth-desc').innerHTML=step.desc;
+ const st=$('lth-status');
+ if(st&&statusText!=null){
+  st.textContent=statusText;
+  st.className='lth-status'+(statusKind?' '+statusKind:'');
+ }
+ const dots=$('lth-dots');
+ if(dots){
+  dots.innerHTML=LAB_TUTO_STEPS.map((s,i)=>`<button type="button" class="lth-dot${i===LAB_TUTO.idx?' on':''}${LAB_TUTO.done[s.id]?' done':''}" data-lt-jump="${i}" title="${s.title}"></button>`).join('');
+  dots.querySelectorAll('[data-lt-jump]').forEach(btn=>{
+   btn.onclick=()=>{startLabTutoStep(+btn.dataset.ltJump,true);ac();sfx('ping')};
+  });
+ }
+ if($('lth-prev'))$('lth-prev').style.visibility=LAB_TUTO.idx>0?'visible':'hidden';
+ const nxt=$('lth-next');
+ if(nxt){
+  if(LAB_TUTO.idx===LAB_TUTO_STEPS.length-1){
+   nxt.textContent=LAB_TUTO.passedCur?'Terminer ✓':'Finir';
+  }else{
+   nxt.textContent=LAB_TUTO.passedCur?'Étape suivante →':'Passer →';
+  }
+ }
+ syncPauseLabTutoBtn();
+}
+
+function setupLabTutoScene(step,isDemo){
+ clearTimeout(LAB_TUTO.demoTimer);
+ LAB_TUTO.demoActive=false;
+ LAB_TUTO.demoRunningShot=false;
+ LAB_TUTO.reqTech=step.reqTech||null;
+ if(!isDemo)LAB_TUTO.viewChanged=false;
+ if(step.ter&&TER.id!==step.ter)setTerrain(step.ter);
+ if(step.advMode==='elev'||step.advMode==='hit'){
+  if(typeof window.setHudDisplayMode==='function')window.setHudDisplayMode('manuel');
+ }else{
+  if(typeof window.setHudDisplayMode==='function')window.setHudDisplayMode('simple');
+ }
+ if(!isDemo&&step.id==='views_menus'&&view!=='stand'){
+  view='stand';if(typeof syncEyeBtn==='function')syncEyeBtn();
+ }
+ B=step.targets.map(p=>mk(p[0],p[1],1,false));
+ shooter=mk(step.shooter[0],step.shooter[1],0,true);
+ B.push(shooter);
+ clearTrails();
+ canPlace=false;aim=null;drag=null;phase='ready';
+ setTech(step.defTech||'volee');
+ if(!isDemo){
+  if(step.advMode==='elev'&&window.VOLEE_ELEV){window.VOLEE_ELEV.deg=2;}
+  if(step.advMode==='hit'&&window.HIT){window.HIT.x=0;window.HIT.y=0;}
+  if(typeof window.syncHitUI==='function')window.syncHitUI();
+ }
+ labTutoHighlightUI(step);
+ if(typeof hud==='function')hud();
+}
+
+function playLabTutoDemo(){
+ const step=LAB_TUTO_STEPS[LAB_TUTO.idx];if(!step||!LAB_TUTO.active)return;
+ setupLabTutoScene(step,true);
+ const d=step.demo;
+ if(d.view&&view!==d.view){view=d.view;if(typeof syncEyeBtn==='function')syncEyeBtn();}
+ if(window.VOLEE_ELEV&&typeof d.elev==='number')window.VOLEE_ELEV.deg=d.elev;
+ if(window.HIT&&typeof d.hitY==='number'){window.HIT.x=0;window.HIT.y=d.hitY;}
+ if(typeof window.syncHitUI==='function')window.syncHitUI();
+ setTech(d.tech||step.defTech||'volee');
+ LAB_TUTO.demoActive=true;
+ LAB_TUTO.demoRunningShot=false;
+ LAB_TUTO.demoT0=performance.now();
+ LAB_TUTO.demoCfg=d;
+ updateLabTutoHud(d.view==='top'?'🎬 Démo en vue de dessus (2D) : observez la précision d’alignement…':'🎬 Regardez la démonstration…','demo');
+}
+
+function startLabTutoStep(idx,withDemo){
+ LAB_TUTO.active=true;
+ LAB_TUTO.idx=Math.max(0,Math.min(LAB_TUTO_STEPS.length-1,idx||0));
+ LAB_TUTO.passedCur=false;
+ LAB_TUTO.viewChanged=false;
+ const hudEl=$('lab-tuto-hud');if(hudEl)hudEl.classList.remove('h');
+ const ov=$('lab-tuto-ov');if(ov)ov.classList.add('h');
+ if(withDemo!==false){
+  playLabTutoDemo();
+ }else{
+  const step=LAB_TUTO_STEPS[LAB_TUTO.idx];
+  setupLabTutoScene(step,false);
+  updateLabTutoHud(step.id==='views_menus'?'👉 Essayez le bouton 👁️ (angle de vue) ou ⏸ (Pause), puis sortez la bille !':'👉 À vous de jouer ! Reproduisez le geste.','');
+ }
+ syncPauseLabTutoBtn();
+}
+
+function evalLabTutoShot(){
+ const step=LAB_TUTO_STEPS[LAB_TUTO.idx];
+ if(!step){closeLabTuto();return;}
+ if(LAB_TUTO.demoRunningShot){
+  LAB_TUTO.demoRunningShot=false;
+  window.__onlNoDispersion=false;
+  LAB_TUTO.demoTimer=setTimeout(()=>{
+   if(!LAB_TUTO.active||mode!=='lab')return;
+   setupLabTutoScene(step,false);
+   updateLabTutoHud(step.id==='views_menus'?'👉 À vous ! Testez 👁️ pour passer en vue de dessus, puis sortez la bille.':'👉 À vous de jouer ! Essayez de réussir l’exercice.','');
+  },750);
+  return;
+ }
+ const outs=B.filter(b=>!b.shot&&sd(b.x,b.y)>OUTM);
+ if(outs.length){
+  B=B.filter(b=>!outs.includes(b));
+  ftext(shooter?shooter.x:35,(shooter?shooter.y:60)-3,'+'+outs.length,'#ffd36b');
+ }
+ const trapped=shooter?(sd(shooter.x,shooter.y)<1):false;
+ const res={
+  outs:outs.length,
+  trapped,
+  tech:shooter?shooter.tech:tech,
+  elev:shooter?(shooter._elev||0):(window.VOLEE_ELEV?window.VOLEE_ELEV.deg:4),
+  hitY:shooter?(shooter._hitY||0):(window.HIT?window.HIT.y:0),
+  viewChanged:LAB_TUTO.viewChanged
+ };
+ const verdict=step.eval(res);
+ if(verdict.ok){
+  LAB_TUTO.done[step.id]=true;
+  LAB_TUTO.passedCur=true;
+  sfx('ok');
+  updateLabTutoHud(verdict.msg,'ok');
+ }else{
+  sfx('err');
+  updateLabTutoHud(verdict.msg,'err');
+  LAB_TUTO.demoTimer=setTimeout(()=>{
+   if(!LAB_TUTO.active||mode!=='lab'||LAB_TUTO.passedCur)return;
+   setupLabTutoScene(step,false);
+  },1200);
+ }
+ phase='ready';aim=null;drag=null;canPlace=false;
+ if(typeof hud==='function')hud();
+}
+
+function drawLabTutoDemo(){
+ if(!LAB_TUTO.active||!LAB_TUTO.demoActive||!shooter||mode!=='lab')return;
+ const d=LAB_TUTO.demoCfg;if(!d)return;
+ const now=performance.now();
+ const u=Math.min(1,(now-LAB_TUTO.demoT0)/LAB_TUTO.demoDur);
+ const ease=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+ const t=TECHS[d.tech]||TECHS.volee;
+ const pw=Math.pow(Math.min(1,d.v/(VMAX*t.spd)),1/1.4);
+ const pullDist=Math.max(8,pw*22)*ease;
+ const fx=shooter.x-Math.cos(d.ang)*pullDist;
+ const fy=shooter.y-Math.sin(d.ang)*pullDist;
+ aim={ang:d.ang,v:d.v*ease,fx,fy};
+
+ let sx,sy,ex,ey;
+ if(view==='top'){
+  sx=OX+shooter.x*S;sy=OY+shooter.y*S;
+  ex=OX+fx*S;ey=OY+fy*S;
+ }else{
+  const p0=proj(shooter.x,shooter.y,0),p1=proj(fx,fy,0);
+  if(!p0||!p1)return;
+  sx=p0[0];sy=p0[1];ex=p1[0];ey=p1[1];
+ }
+ ctx.save();
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ ctx.strokeStyle='rgba(255,211,107,.85)';
+ ctx.lineWidth=3;
+ ctx.setLineDash([6,4]);
+ ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+ ctx.setLineDash([]);
+ ctx.fillStyle='rgba(255,211,107,.28)';
+ ctx.beginPath();ctx.arc(ex,ey,18,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#ffd36b';ctx.lineWidth=2.2;
+ ctx.beginPath();ctx.arc(ex,ey,12,0,Math.PI*2);ctx.stroke();
+ ctx.font='20px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText('👆',ex+4,ey+14);
+ ctx.restore();
+
+ if(u>=1){
+  LAB_TUTO.demoActive=false;
+  LAB_TUTO.demoRunningShot=true;
+  aim=null;
+  window.__onlNoDispersion=true;
+  fire(d.ang,d.v,calcAutoEff(d.v,d.tech),d.tech,{x:0,y:d.hitY||0},d.elev);
+  window.__onlNoDispersion=false;
+ }
+}
+
 function openLabTuto(i){
- _ltIdx=Math.max(0,Math.min(LAB_TUTO_STEPS.length-1,i||0));
- renderLabTuto();
- $('lab-tuto-ov').classList.remove('h');
+ if(!LAB_TUTO.active){
+  LAB_TUTO.savedHudMode=document.body.classList.contains('hud-simple')?'simple':'manuel';
+  LAB_TUTO.savedView=view;
+ }
+ startLabTutoStep(i||0,true);
 }
-function closeLabTuto(){
- $('lab-tuto-ov').classList.add('h');
+function closeLabTuto(keepAdv){
+ clearTimeout(LAB_TUTO.demoTimer);
+ LAB_TUTO.active=false;
+ LAB_TUTO.demoActive=false;
+ LAB_TUTO.demoRunningShot=false;
+ LAB_TUTO.reqTech=null;
+ window.__onlNoDispersion=false;
+ labTutoHighlightUI(null);
+ const hudEl=$('lab-tuto-hud');if(hudEl)hudEl.classList.add('h');
+ const ov=$('lab-tuto-ov');if(ov)ov.classList.add('h');
+ if(!keepAdv&&LAB_TUTO.savedHudMode&&typeof window.setHudDisplayMode==='function'){
+  window.setHudDisplayMode(LAB_TUTO.savedHudMode);
+ }
+ if(!keepAdv&&LAB_TUTO.savedView){
+  view=LAB_TUTO.savedView;if(typeof syncEyeBtn==='function')syncEyeBtn();
+ }
+ if(mode==='lab'){
+  setTech(tech||'volee');
+  labReset();
+  say('<b>Entraînement libre</b> : testez tous les sols et techniques à volonté !');
+ }
+ syncPauseLabTutoBtn();
 }
-if($('lt-skip'))$('lt-skip').onclick=()=>{closeLabTuto();ac();sfx('ping')};
-if($('lt-prev'))$('lt-prev').onclick=()=>{if(_ltIdx>0){_ltIdx--;renderLabTuto();ac();sfx('ping')}};
-if($('lt-next'))$('lt-next').onclick=()=>{ac();sfx('ping');if(_ltIdx<LAB_TUTO_STEPS.length-1){_ltIdx++;renderLabTuto()}else{closeLabTuto()}};
+if($('lth-close'))$('lth-close').onclick=()=>{closeLabTuto(false);ac();sfx('ping')};
+if($('lth-demo'))$('lth-demo').onclick=()=>{playLabTutoDemo();ac();sfx('ping')};
+if($('lth-retry'))$('lth-retry').onclick=()=>{startLabTutoStep(LAB_TUTO.idx,false);ac();sfx('ping')};
+if($('lth-prev'))$('lth-prev').onclick=()=>{if(LAB_TUTO.idx>0){startLabTutoStep(LAB_TUTO.idx-1,true);ac();sfx('ping')}};
+if($('lth-next'))$('lth-next').onclick=()=>{
+ ac();sfx('ping');
+ if(LAB_TUTO.idx<LAB_TUTO_STEPS.length-1){
+  startLabTutoStep(LAB_TUTO.idx+1,true);
+ }else{
+  closeLabTuto(true);
+ }
+};
+if($('pause-lab-tuto'))$('pause-lab-tuto').onclick=()=>{
+ if(mode!=='lab')return;
+ ac();sfx('ping');
+ if(LAB_TUTO.active){
+  closeLabTuto(false);
+ }else{
+  $('pause-ov').classList.add('h');
+  openLabTuto(LAB_TUTO.idx||0);
+ }
+};
 if($('ltuto-btn'))$('ltuto-btn').onclick=()=>{openLabTuto(0);ac();sfx('ping')};
 document.querySelectorAll('#lab [data-t]').forEach(x=>x.onclick=()=>{if(mode!=='lab')return;setTerrain(x.dataset.t);labReset();syncLabLayout()});
 $('lt').onclick=()=>{if(phase==='run'||mode!=='lab')return;labReset();fire(-Math.PI/2+(Math.random()-.5)*.06,95+Math.random()*50,calcAutoEff(115,tech),tech)};
 $('lc').onclick=clearTrails;if($('lv'))$('lv').onclick=()=>$('vb').click();
-if($('lq'))$('lq').onclick=()=>{GID++;document.body.classList.remove('lab-on');$('lab').classList.add('h');syncLabLayout();B=[];mode='';phase='menu';$('menu').classList.remove('h')};
+if($('lq'))$('lq').onclick=()=>{if(typeof closeLabTuto==='function'&&window.LAB_TUTO&&window.LAB_TUTO.active)closeLabTuto(false);GID++;document.body.classList.remove('lab-on');$('lab').classList.add('h');syncLabLayout();B=[];mode='';phase='menu';$('menu').classList.remove('h')};
 
 /* ---------- Joueur, statistiques, mémoire des scores ---------- */
 let GS=null,DB=null;const SK='bac_stats2';
@@ -4799,12 +5239,12 @@ $('go').addEventListener('click',()=>{ac();ambInit()});
  $('cfg-launch').onclick=()=>launchMode('libre');
 
  /* 8. Menu Pause en jeu & Vue Caméra */
- $('pause-open').onclick=()=>{$('pause-ov').classList.remove('h');ac();sfx('ping')};
+ $('pause-open').onclick=()=>{if(typeof syncPauseLabTutoBtn==='function')syncPauseLabTutoBtn();$('pause-ov').classList.remove('h');ac();sfx('ping')};
  $('pause-resume').onclick=()=>$('pause-ov').classList.add('h');
  $('pause-ov').onclick=e=>{if(e.target===$('pause-ov'))$('pause-ov').classList.add('h')};
  $('vb').onclick=()=>{
   view=view==='stand'?'top':'stand';
-  syncEyeBtn();ac();sfx('ping');
+  syncEyeBtn();if(typeof onLabTutoViewToggle==='function')onLabTutoViewToggle();ac();sfx('ping');
  };
  syncEyeBtn();
  $('vb-dup').onclick=()=>$('vb').click();
