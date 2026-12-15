@@ -2017,9 +2017,33 @@ function nextTurn(){
 }
 let GID=0;function endTurn(){if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost){shooter=null;phase='pause';return}shooter=null;phase='pause';const gid=GID;setTimeout(()=>{if(gid===GID)nextTurn()},cfg.fmt==='tournoi'?180:240)}
 function endRound(t){phase='pause';hud();if(checkZeroMarbleEnd(false))return;{const p0=P[0];if(GS&&!p0.out&&p0.r0!=null){const n=p0.pile-p0.r0;GS.rounds++;if(n>0){GS.rw++;GS.gain+=n}else if(n<0)GS.lost-=n}}
-
- const bil=P.filter(p=>!p.out&&p.r0!=null).map(p=>{const n=p.pile-p.r0;return `${p.name} <b style="color:${n>=0?'#7be08f':'#ff8f7a'}">${n>=0?'+':'−'}${Math.abs(n)}</b> (${p.pile})`}).join(' · ');
- say(t+`<br>${cfg.fmt==='tournoi'?'Bilan du round':'Bilan manche'} ${roundNo} (mise comprise) : ${bil}${cfg.fmt==='tournoi'?'':'<br>Nouvelle manche…'}`);{const gid=GID;setTimeout(()=>{if(gid===GID)newRound()},cfg.fmt==='tournoi'?(/SANS-DAM|Sans-dam/.test(t)?1500:950):/SANS-DAM/.test(t)?2400:1400)}}
+ const act=P.filter(p=>!p.out&&p.r0!=null);
+ const bil=act.map(p=>{const n=p.pile-p.r0;return `${p.name} <b style="color:${n>=0?'#7be08f':'#ff8f7a'}">${n>=0?'+':'−'}${Math.abs(n)}</b> (${p.pile})`}).join(' · ');
+ const forcedW=(cfg.fmt==='tournoi'&&typeof TR!=='undefined'&&TR&&TR.forced!=null)?P[TR.forced]:null;
+ let winTitle='',winSub='';
+ if(forcedW){
+  const dn=forcedW.r0!=null?forcedW.pile-forcedW.r0:0;
+  winTitle=`🏆 ${forcedW.name} gagne ${cfg.fmt==='tournoi'?'le round':'la manche'} ${roundNo} !`;
+  winSub=dn>0?`+${dn} bille${dn>1?'s':''} sur cette manche`:'Victoire directe';
+ }else if(act.length){
+  const maxD=Math.max(...act.map(p=>p.pile-p.r0));
+  const winners=act.filter(p=>(p.pile-p.r0)===maxD);
+  if(maxD>0&&winners.length===1){
+   winTitle=`🏆 ${winners[0].name} remporte ${cfg.fmt==='tournoi'?'le round':'la manche'} ${roundNo} !`;
+   winSub=`+${maxD} bille${maxD>1?'s':''} (total : ${winners[0].pile})`;
+  }else if(maxD>0&&winners.length>1){
+   winTitle=`🤝 Égalité sur ${cfg.fmt==='tournoi'?'le round':'la manche'} ${roundNo}`;
+   winSub=`${winners.map(p=>p.name).join(' & ')} (+${maxD} bille${maxD>1?'s':''})`;
+  }else{
+   winTitle=`🤝 ${cfg.fmt==='tournoi'?'Round':'Manche'} ${roundNo} nul${cfg.fmt==='tournoi'?'':'le'}`;
+   winSub='Aucun gain net sur cette manche';
+  }
+ }
+ const delay=cfg.fmt==='tournoi'?(/SANS-DAM|Sans-dam/.test(t)?2400:1800):(/SANS-DAM/.test(t)?3000:2300);
+ if(winTitle&&typeof annShow==='function'){
+  annShow(`<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd36b;font-weight:800;margin-bottom:2px">Fin de ${cfg.fmt==='tournoi'?'round':'manche'} ${roundNo}</div><div style="font-size:16px;font-weight:800;color:#fff">${winTitle}</div><div style="font-size:12px;opacity:.92;margin-top:3px">${winSub}</div>`,delay-150);
+ }
+ say(t+(winTitle?`<br><b>${winTitle}</b>`:'')+`<br>${cfg.fmt==='tournoi'?'Bilan du round':'Bilan manche'} ${roundNo} (mise comprise) : ${bil}${cfg.fmt==='tournoi'?'':'<br>Manche suivante…'}`);{const gid=GID;setTimeout(()=>{if(gid===GID)newRound()},delay)}}
 function over(w,why,isDraw,fromNet){
  const _isOnl=!!(window.__ONL&&window.__ONL.active);
  if(_isOnl&&!window.__ONL.isHost&&!fromNet)return;
