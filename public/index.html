@@ -6888,7 +6888,33 @@ function setAmbMenu(){
    }
    return;
   }
+  if(msg.type==='comp_vote'&&ONL._compDecidePs&&msg.preId===ONL._compDecidePs.id&&msg.sender){
+   if(!ONL._compVotes)ONL._compVotes={};
+   ONL._compVotes[msg.sender]=msg.vote||'refuse';
+   if(typeof updateCompDecideStatus==='function')updateCompDecideStatus();
+   if(ONL.isHost){
+    const humans=ONL.players.filter(p=>p.isHuman);
+    if(humans.length&&humans.every(h=>ONL._compVotes[h.id])){
+     resolveCompPreDecision(ONL._compDecidePs);
+    }
+   }
+   return;
+  }
+  if(msg.type==='comp_kicked'&&msg.target===ONL.myId){
+   if(typeof closeCompDecideModal==='function')closeCompDecideModal();
+   clearPublicPreTimer();
+   ONL.inPublicPre=null;
+   ONL.activePreId=null;
+   ONL._compDecidePs=null;
+   closePreWaitModal();
+   broadcastPublicWaitStatus();
+   showOnlToast('❌ Vous avez refusé la conversion en match simple et avez été retiré de la partie.',true);
+   renderOnlineLobby();
+   return;
+  }
   if(msg.type==='start'){
+   if(typeof closeCompDecideModal==='function')closeCompDecideModal();
+   ONL._compDecidePs=null;
    if(ONL.inPublicPre){clearPublicPreTimer();ONL.inPublicPre=null;closePreWaitModal();broadcastPublicWaitStatus();}
    if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
    if(Array.isArray(msg.players)&&msg.players.length){
@@ -8605,6 +8631,162 @@ function setAmbMenu(){
   ONL._pubWaitLeft=0;
  }
 
+ function ensureCompDecideModal(){
+  let ov=$('onl-comp-decide-ov');
+  if(ov)return ov;
+  ov=document.createElement('div');
+  ov.id='onl-comp-decide-ov';
+  ov.className='ov h';
+  ov.style.cssText='z-index:9460;background:rgba(12,7,3,.82);backdrop-filter:blur(5px)';
+  ov.innerHTML=`<div class="card" style="max-width:440px;width:92vw;border:1.5px solid rgba(255,211,107,.5);text-align:left">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+    <h3 style="margin:0;font-size:17px;color:var(--gold)">⚠️ Peu de joueurs inscrits</h3>
+    <span id="onl-cd-timer" class="onl-badge">⏳ 10s</span>
+   </div>
+   <div id="onl-cd-msg" style="font-size:13px;line-height:1.5;color:#f5dec0;margin-bottom:12px"></div>
+   <div id="onl-cd-status" style="font-size:12px;color:#c8f7d6;margin-bottom:12px;min-height:16px"></div>
+   <div style="display:flex;flex-direction:column;gap:8px">
+    <button type="button" class="act" id="onl-cd-convert">🎯 Convertir en match simple</button>
+    <button type="button" class="sec" id="onl-cd-bots">🤖 Continuer le championnat avec des bots</button>
+    <button type="button" class="sec" id="onl-cd-refuse" style="color:#ff9a8a;border-color:rgba(255,140,120,.35)">❌ Refuser et quitter la partie</button>
+   </div>
+  </div>`;
+  document.body.appendChild(ov);
+  return ov;
+ }
+
+ function closeCompDecideModal(){
+  if(ONL._compDecideTimer){clearInterval(ONL._compDecideTimer);ONL._compDecideTimer=null;}
+  const ov=$('onl-comp-decide-ov');
+  if(ov){ov.classList.add('h');ov.style.display='none';}
+ }
+
+ function updateCompDecideStatus(){
+  const st=$('onl-cd-status');
+  if(!st||!ONL._compVotes)return;
+  const humans=ONL.players.filter(p=>p.isHuman);
+  const voted=humans.filter(h=>ONL._compVotes[h.id]).length;
+  st.textContent=`Réponses reçues : ${voted}/${humans.length} joueur${humans.length>1?'s':''}`;
+ }
+
+ function openCompDecideModal(ps){
+  closeCompDecideModal();
+  ONL._compDecidePs=ps;
+  ONL._compVotes={};
+  ONL._compDecideLeft=10;
+  const ov=ensureCompDecideModal();
+  ov.classList.remove('h');
+  ov.style.display='flex';
+  const hCount=ONL.players.filter(p=>p.isHuman).length;
+  if($('onl-cd-msg')){
+   $('onl-cd-msg').innerHTML=`Seulement <b>${hCount} joueur${hCount>1?'s':''} humain${hCount>1?'s':''}</b> ${hCount>1?'ont':'a'} rejoint la préséance <b>${ps.title}</b>.<br>Souhaitez-vous <b>convertir en match simple</b> ou <b>continuer avec des bots</b> en cas d'élimination ?<br><small style="opacity:.82">Les joueurs qui refusent la conversion seront retirés de la partie.</small>`;
+  }
+  if($('onl-cd-timer'))$('onl-cd-timer').textContent=`⏳ ${ONL._compDecideLeft}s`;
+  updateCompDecideStatus();
+  const submitVote=vote=>{
+   if(!ONL._compDecidePs)return;
+   ONL._compVotes[ONL.myId]=vote;
+   if(ONL.bc){try{ONL.bc.postMessage({type:'comp_vote',sender:ONL.myId,preId:ps.id,vote})}catch(e){}}
+   updateCompDecideStatus();
+   if(vote==='refuse'){
+    closeCompDecideModal();
+    ONL._compDecidePs=null;
+    ONL.activePreId=null;
+    ONL.players=ONL.players.filter(p=>p.id!==ONL.myId);
+    showOnlToast('❌ Vous avez refusé et quitté la préséance.',true);
+    renderOnlineLobby();
+    return;
+   }
+   const bConv=$('onl-cd-convert'),bBots=$('onl-cd-bots');
+   if(bConv)bConv.disabled=true;
+   if(bBots)bBots.disabled=true;
+   if($('onl-cd-status'))$('onl-cd-status').textContent=vote==='convert'?'✅ Choix enregistré : Convertir en match simple…':'✅ Choix enregistré : Continuer avec des bots…';
+   if(ONL.isHost){
+    const humans=ONL.players.filter(p=>p.isHuman);
+    if(humans.length&&humans.every(h=>ONL._compVotes[h.id])){
+     resolveCompPreDecision(ps);
+    }
+   }
+  };
+  const bConv=$('onl-cd-convert'),bBots=$('onl-cd-bots'),bRef=$('onl-cd-refuse');
+  if(bConv){bConv.disabled=false;bConv.onclick=()=>{sfx('ok');submitVote('convert');};}
+  if(bBots){bBots.disabled=false;bBots.onclick=()=>{sfx('ping');submitVote('bots');};}
+  if(bRef){bRef.disabled=false;bRef.onclick=()=>{sfx('miss');submitVote('refuse');};}
+  ONL._compDecideTimer=setInterval(()=>{
+   if(!ONL._compDecidePs||ONL.active){closeCompDecideModal();return;}
+   ONL._compDecideLeft=Math.max(0,(ONL._compDecideLeft||0)-1);
+   if($('onl-cd-timer'))$('onl-cd-timer').textContent=`⏳ ${ONL._compDecideLeft}s`;
+   if(ONL._compDecideLeft<=0){
+    if(ONL.isHost){
+     resolveCompPreDecision(ps);
+    }else{
+     setTimeout(()=>{
+      if(!ONL.active&&ONL._compDecidePs&&ONL._compDecidePs.id===ps.id){
+       ONL.isHost=true;
+       resolveCompPreDecision(ps);
+      }
+     },1500);
+    }
+   }
+  },1000);
+ }
+
+ function resolveCompPreDecision(ps){
+  if(!ONL._compDecidePs||ONL.active)return;
+  const votes=ONL._compVotes||{};
+  closeCompDecideModal();
+  ONL._compDecidePs=null;
+  const humans=ONL.players.filter(p=>p.isHuman);
+  const wantConvert=humans.filter(h=>votes[h.id]==='convert');
+  const wantBots=humans.filter(h=>votes[h.id]==='bots');
+  if(wantConvert.length>0){
+   // Ceux qui refusent de convertir sont retirés de la partie
+   const refused=humans.filter(h=>votes[h.id]!=='convert');
+   refused.forEach(r=>{
+    if(r.id!==ONL.myId&&ONL.bc){
+     try{ONL.bc.postMessage({type:'comp_kicked',sender:ONL.myId,target:r.id,preId:ps.id})}catch(e){}
+    }
+   });
+   const iAccepted=wantConvert.some(h=>h.id===ONL.myId);
+   ONL.players=wantConvert.slice();
+   if(!iAccepted){
+    ONL.activePreId=null;
+    showOnlToast('❌ Vous avez refusé la conversion en match simple et avez été retiré de la partie.',true);
+    renderOnlineLobby();
+    return;
+   }
+   ONL.kind='match';
+   ONL.compPactole=0;
+   if(ONL.duelCfg)ONL.duelCfg.rounds=2;
+   while(ONL.players.length<2)addRivalPlayer();
+   showOnlToast('🎯 Préséance convertie en match simple !');
+   launchOnlineSession('match',false);
+   return;
+  }
+  if(wantBots.length>0){
+   const refused=humans.filter(h=>votes[h.id]!=='bots');
+   refused.forEach(r=>{
+    if(r.id!==ONL.myId&&ONL.bc){
+     try{ONL.bc.postMessage({type:'comp_kicked',sender:ONL.myId,target:r.id,preId:ps.id})}catch(e){}
+    }
+   });
+   const iStayed=wantBots.some(h=>h.id===ONL.myId);
+   ONL.players=wantBots.slice();
+   if(!iStayed){
+    ONL.activePreId=null;
+    renderOnlineLobby();
+    return;
+   }
+   while(ONL.players.length<4)addRivalPlayer();
+   showOnlToast('🤖 Championnat lancé avec des bots !');
+   launchOnlineSession('tournoi',false);
+   return;
+  }
+  ONL.activePreId=null;
+  showOnlToast('❌ Préséance annulée (aucune confirmation reçue).',true);
+  renderOnlineLobby();
+ }
+
  function getPublicWaitInfo(pubId){
   if(!ONL.pubWaiting)ONL.pubWaiting={};
   const map=ONL.pubWaiting[pubId];
@@ -8751,11 +8933,22 @@ function setAmbMenu(){
     ONL.inPublicPre=null;
     broadcastPublicWaitStatus();
     closePreWaitModal();
-    // Seul l'hôte lance la partie ; les autres joueurs attendent le message 'start'
     const _launchKind=ps.kind||'match';
-    const _minPl=_launchKind==='tournoi'?4:(2+Math.floor(Math.random()*3));
+    const _humanCount=ONL.players.filter(p=>p.isHuman).length;
+    if(_launchKind==='tournoi'&&_humanCount<=2){
+     // Au plus 2 joueurs humains : notifier avant le lancement (convertir en match simple ou continuer avec des bots)
+     openCompDecideModal(ps);
+     return;
+    }
+    if(_launchKind==='tournoi'&&_humanCount===3){
+     // 3 joueurs humains : réorganisation automatique en Demi-finale et Finale
+     ONL.tStages=['Demi-finale','Finale'];
+     showOnlToast('🏆 3 joueurs présents : championnat réorganisé en Demi-finale et Finale !');
+    }
+    // Seul l'hôte lance la partie ; les autres joueurs attendent le message 'start'
+    const _minPl=_launchKind==='tournoi'?(_humanCount===3?3:4):(2+Math.floor(Math.random()*3));
     if(ONL.isHost){
-     if(ONL.players.length<(_launchKind==='tournoi'?4:2)){
+     if(ONL.players.length<(_launchKind==='tournoi'?_minPl:2)){
       while(ONL.players.length<_minPl){
        addRivalPlayer();
       }
@@ -8764,9 +8957,9 @@ function setAmbMenu(){
     }else{
      // Sécurité si l'hôte s'est déconnecté juste avant le départ
      setTimeout(()=>{
-      if(!ONL.active&&!ONL.inPublicPre&&ONL.roomCode===ps.code){
+      if(!ONL.active&&!ONL.inPublicPre&&!ONL._compDecidePs&&ONL.roomCode===ps.code){
        ONL.isHost=true;
-       if(ONL.players.length<(_launchKind==='tournoi'?4:2)){
+       if(ONL.players.length<(_launchKind==='tournoi'?_minPl:2)){
         while(ONL.players.length<_minPl)addRivalPlayer();
        }
        launchOnlineSession(_launchKind,false);
