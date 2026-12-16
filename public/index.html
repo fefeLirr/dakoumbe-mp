@@ -2069,6 +2069,7 @@ function over(w,why,isDraw,fromNet){
   window.showEndRecap({
    winnerName:winTitle,
    isDraw:!!isDraw,
+   isOnline:_isOnl,
    isQuickPlay:_isQuickPlay,
    subtitle:isDraw?'Égalité parfaite':(lose?'Vous avez perdu la partie':'🏆 Vainqueur de la partie'),
    htmlBody:resHtml,
@@ -6590,8 +6591,14 @@ function setAmbMenu(){
  }
 
  function getTournamentPayout(stageIdx){
-  const idx=Math.min(3,Math.max(0,stageIdx));
-  return ONL.tBasePrizes[idx]+ONL.entryFee*(idx===3?4:idx+1);
+  const maxIdx=Math.max(0,(ONL.tStages&&ONL.tStages.length?ONL.tStages.length-1:3));
+  const idx=Math.min(maxIdx,Math.max(0,stageIdx));
+  if(ONL.compPactole&&ONL.compPactole>0){
+   if(idx>=maxIdx)return ONL.compPactole;
+   return Math.max(4,Math.round(ONL.compPactole*(idx===0?0.18:0.35)));
+  }
+  const bIdx=Math.min(3,idx);
+  return ONL.tBasePrizes[bIdx]+ONL.entryFee*(idx>=maxIdx?4:bIdx+1);
  }
 
  function genCode(){
@@ -6887,6 +6894,8 @@ function setAmbMenu(){
     ONL.players=msg.players.map(p=>({...p,remote:p.id!==ONL.myId}));
    }
    if(typeof msg.entryFee==='number')ONL.entryFee=msg.entryFee;
+   if(Array.isArray(msg.tStages)&&msg.tStages.length)ONL.tStages=msg.tStages.slice();
+   ONL.compPactole=(typeof msg.compPactole==='number'&&msg.compPactole>0)?msg.compPactole:0;
    launchOnlineSession(msg.kind,true,msg);
    return;
   }
@@ -7136,6 +7145,16 @@ function setAmbMenu(){
    addMarbles(msg.stepGain);
    recordOnlineResult(msg.stepGain,true);
   }
+  if(ONL.kind==='tournoi'&&Array.isArray(msg.elimIds)&&msg.elimIds.includes(ONL.myId)){
+   const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}${p.out?' · éliminé':''}`).join('<br>');
+   if(typeof exitEliminatedFromPreSession==='function'){
+    exitEliminatedFromPreSession(msg.stageName||ONL.tStages[Math.max(0,(ONL.tStage||1)-1)]||'Compétition',msg.roundWinnerName||'Vainqueur',rows,botsOnly);
+   }
+   return;
+  }
+  if(ONL.kind==='tournoi'&&Array.isArray(msg.elimIds)&&msg.elimIds.length){
+   ONL.players=ONL.players.filter(pl=>!msg.elimIds.includes(pl.id));
+  }
   if(/SANS-DAM/i.test(msg.text||''))sansDamFX();
   window.__ONL_REMOTE_AIM=null;
   const activeP=P.filter(p=>!p.out&&p.r0!=null);
@@ -7235,9 +7254,11 @@ function setAmbMenu(){
    const _mH=$('res').innerHTML;
    if(typeof window.showEndRecap==='function'){
     window.showEndRecap({
-     winnerName:leader?leader.name:'Vainqueur',
+     winnerName:msg.winnerName||'Vainqueur',
      isDraw:false,
-     subtitle:iWon?'🏆 Champion du tournoi en ligne !':'🌐 Fin du tournoi en ligne',
+     isOnline:true,
+     isQuickPlay:false,
+     subtitle:iWon?'🏆 Champion de la compétition en ligne !':'🌐 Fin de la compétition en ligne',
      htmlBody:_mH,
      menuTitle:_mT,
      menuHtml:_mH
@@ -8414,15 +8435,88 @@ function setAmbMenu(){
   });
  }
 
- const PUBLIC_PRESESSIONS=[
-  {id:'pub1',code:'PUB-COUR',title:'Cour ouverte · Rapide',ter:'allee',wx:'soleil',mise:2,start:15,lay:'ligne',rounds:2,waitSec:15},
-  {id:'pub2',code:'PUB-TERRE',title:'Terre battue · Classique',ter:'terre',wx:'auto',mise:4,start:15,lay:'ligne',rounds:2,waitSec:15},
-  {id:'pub3',code:'PUB-SABLE',title:'Sable fin · Enjeu +',ter:'sable',wx:'auto',mise:5,start:20,lay:'tas',rounds:2,waitSec:15},
-  {id:'pub4',code:'PUB-PAVES',title:'Pavés · Technique',ter:'paves',wx:'auto',mise:3,start:15,lay:'cercle',rounds:2,waitSec:15},
-  {id:'pub5',code:'PUB-MOUILLE',title:'Terre mouillée · Défi',ter:'mouille',wx:'pluie',mise:4,start:20,lay:'ligne',rounds:2,waitSec:15}
- ];
-
  const TER_LABELS={auto:'Aléatoire',terre:'Terre battue',sable:'Sable fin',allee:'Allée',paves:'Pavés',mouille:'Terre mouillée'};
+ const _PUB_TERS=['allee','terre','sable','paves','mouille'];
+ const _PUB_WXS=['soleil','vent','pluie','brume'];
+ const _PUB_LAYS=['ligne','tas','cercle'];
+ const _PUB_M_NAMES=['Arène Express','Défi du Quartier','Cour Libre','Terrain Vif','Duel Ouvert','Cercle Libre'];
+ const _PUB_C_NAMES=['Coupe Dakoumbé','Grand Prix du Cadre','Trophée des Maîtres','Tournoi Royal'];
+ function _pickRnd(arr){return arr[Math.floor(Math.random()*arr.length)];}
+ function _shuffleArr(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+ }
+ function buildPublicPreSessions(){
+  const ters=_shuffleArr(_PUB_TERS);
+  const mNames=_shuffleArr(_PUB_M_NAMES);
+  const cNames=_shuffleArr(_PUB_C_NAMES);
+  const mList=[0,1,2].map(i=>{
+   const ter=ters[i%_PUB_TERS.length];
+   const wx=_pickRnd(_PUB_WXS);
+   const lay=_pickRnd(_PUB_LAYS);
+   const mise=_pickRnd([2,3,4,5]);
+   const start=_pickRnd([12,15,18,20]);
+   const rounds=_pickRnd([1,2,3]);
+   return {
+    id:`pub_m${i+1}`,
+    code:`PUB-M${i+1}`,
+    kind:'match',
+    title:`${mNames[i]} · ${TER_LABELS[ter]}`,
+    ter,wx,mise,start,lay,rounds,waitSec:15
+   };
+  });
+  const c1Mise=_pickRnd([6,7,8]);
+  const c1Pactole=c1Mise*7+_pickRnd([15,20,25]);
+  const c2Mise=_pickRnd([10,12,15]);
+  const c2Pactole=c2Mise*8+_pickRnd([25,35,45]);
+  const cList=[
+   {
+    id:'pub_c1',
+    code:'PUB-C1',
+    kind:'tournoi',
+    stages:['Quart de finale','Demi-finale','Finale'],
+    pactole:c1Pactole,
+    title:`${cNames[0]} · Compétition`,
+    ter:ters[3%_PUB_TERS.length],
+    wx:_pickRnd(_PUB_WXS),
+    mise:c1Mise,
+    start:_pickRnd([15,18,20]),
+    lay:_pickRnd(_PUB_LAYS),
+    rounds:1,
+    waitSec:15
+   },
+   {
+    id:'pub_c2',
+    code:'PUB-C2',
+    kind:'tournoi',
+    stages:['Quart de finale','Demi-finale','Finale'],
+    pactole:c2Pactole,
+    title:`${cNames[1]} · Grand Pactole`,
+    ter:ters[4%_PUB_TERS.length],
+    wx:_pickRnd(_PUB_WXS),
+    mise:c2Mise,
+    start:_pickRnd([15,18,20]),
+    lay:_pickRnd(_PUB_LAYS),
+    rounds:1,
+    waitSec:15
+   }
+  ];
+  return [...mList,...cList];
+ }
+ let PUBLIC_PRESESSIONS=buildPublicPreSessions();
+ function refreshPublicPreSessions(force){
+  if(!force&&(ONL.inPublicPre||ONL.active))return;
+  PUBLIC_PRESESSIONS=buildPublicPreSessions();
+  const preList=$('onl-pub-pre-list');
+  if(preList)preList._lastKey='';
+  if(typeof renderPublicPreSessions==='function')renderPublicPreSessions();
+ }
+ setInterval(()=>{
+  if(!ONL.inPublicPre&&!ONL.active&&$('onl-ov')&&!$('onl-ov').classList.contains('h')&&ONL.tab==='public'){
+   refreshPublicPreSessions(false);
+  }
+ },45000);
  const WX_LABELS={auto:'Soleil',soleil:'☀️ Soleil',vent:'💨 Vent',pluie:'🌧️ Pluie',brume:'🌫️ Brume'};
  const LAY_LABELS={ligne:'Ligne',tas:'Tas',cercle:'Cercle'};
 
@@ -8474,8 +8568,11 @@ function setAmbMenu(){
   if($('onl-pw-title'))$('onl-pw-title').textContent=`⏳ ${ps.title}`;
   if($('onl-pw-timer'))$('onl-pw-timer').textContent=`⏳ ${ONL._pubWaitLeft||0}s`;
   if($('onl-pw-info')){
+   const isComp=ps.kind==='tournoi';
    const cells=[
-    ['⚪ Mise / manche',`${ps.mise} billes`],
+    ['🎮 Format',isComp?'🏆 Compétition (Quart→Demi→Finale)':`🎯 Match unique (${ps.rounds||2} manche${(ps.rounds||2)>1?'s':''})`],
+    [isComp?'💰 Pactole final':'⚪ Mise / manche',isComp?`⚪ ${ps.pactole||60} billes`:`${ps.mise} billes`],
+    ['⚪ Mise d’entrée',`${ps.mise} billes`],
     ['🎯 Billes départ',`${ps.start} billes`],
     ['🏜️ Terrain',TER_LABELS[ps.ter]||ps.ter],
     ['🌤️ Météo',WX_LABELS[ps.wx]||ps.wx],
@@ -8549,15 +8646,66 @@ function setAmbMenu(){
   renderOnlineLobby();
  }
 
+ function exitEliminatedFromPreSession(stageName,winnerName,rowsHtml,botsOnly){
+  if(ONL.bc){
+   try{ONL.bc.postMessage({type:'leave',sender:ONL.myId,name:getMyPlayerName(),wasHost:!!ONL.isHost,explicit:true,eliminated:true})}catch(e){}
+  }
+  clearPublicPreTimer();
+  ONL.active=false;
+  ONL.inPublicPre=null;
+  ONL.activePreId=null;
+  ONL.compPactole=0;
+  if($('onl-hud'))$('onl-hud').style.display='none';
+  if(typeof window.__hideOnlBanner==='function')window.__hideOnlBanner();
+  broadcastPublicWaitStatus();
+  closeChannel();
+  ONL.roomCode=genCode();
+  ONL.isHost=true;
+  ONL.players=[{id:ONL.myId,name:getMyPlayerName(),remote:false,isHuman:true,ping:14}];
+  sfx('prison');
+  const elimHtml=`🌐 <b>Éliminé en ${stageName}</b> — vous êtes sorti de la préséance.`
+   +(botsOnly?'<br><small>Mode bots uniquement : aucune bille gagnée ni perdue.</small>':`<br>Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)
+   +(rowsHtml?'<br><br>'+rowsHtml:'');
+  $('res').innerHTML=elimHtml;
+  if(typeof window.showEndRecap==='function'){
+   window.showEndRecap({
+    winnerName:winnerName||'Vainqueur',
+    isDraw:false,
+    isOnline:true,
+    isQuickPlay:false,
+    subtitle:`❌ Éliminé en ${stageName} — sorti de la préséance`,
+    htmlBody:elimHtml,
+    menuTitle:'Éliminé',
+    menuHtml:elimHtml
+   });
+  }else{
+   phase='menu';B=[];
+   $('menu').querySelector('h1').textContent='Éliminé';
+   $('menu').classList.remove('h');resize();
+  }
+ }
+
  function joinPublicPreSession(ps){
   if(!ps)return;
+  const isComp=ps.kind==='tournoi';
+  if(isComp&&ps.mise>0){
+   const curB=ldOnlVault().marbles||0;
+   if(curB<ps.mise){
+    sfx('miss');
+    showOnlToast(`⚪ Trésor insuffisant (${curB} billes) — mise requise : ${ps.mise} billes`,true);
+    return;
+   }
+  }
   clearPublicPreTimer();
   if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
   ONL.inPublicPre=ps;
-  ONL.kind='match';
+  ONL.activePreId=ps.id;
+  ONL.kind=isComp?'tournoi':'match';
+  ONL.tStages=isComp?(ps.stages||['Quart de finale','Demi-finale','Finale']):['8es en ligne','Quarts en ligne','Demi-finale en ligne','Finale en ligne'];
+  ONL.compPactole=isComp?(ps.pactole||70):0;
   ONL.roomCode=ps.code;
   ONL.entryFee=ps.mise;
-  ONL.duelCfg={ter:ps.ter,wx:ps.wx,start:ps.start,mise:ps.mise,lay:ps.lay,rounds:(typeof ps.rounds==='number'?ps.rounds:2)};
+  ONL.duelCfg={ter:ps.ter,wx:ps.wx,start:ps.start,mise:ps.mise,lay:ps.lay,rounds:(typeof ps.rounds==='number'?ps.rounds:(isComp?1:2))};
   // Ne pas se proclamer hôte tout de suite : on laisse un éventuel hôte déjà présent répondre
   ONL.isHost=false;
   const myName=getMyPlayerName();
@@ -8591,24 +8739,24 @@ function setAmbMenu(){
     broadcastPublicWaitStatus();
     closePreWaitModal();
     // Seul l'hôte lance la partie ; les autres joueurs attendent le message 'start'
+    const _launchKind=ps.kind||'match';
+    const _minPl=_launchKind==='tournoi'?4:(2+Math.floor(Math.random()*3));
     if(ONL.isHost){
-     if(ONL.players.length<2){
-      const targetTotal=2+Math.floor(Math.random()*3);
-      while(ONL.players.length<targetTotal){
+     if(ONL.players.length<(_launchKind==='tournoi'?4:2)){
+      while(ONL.players.length<_minPl){
        addRivalPlayer();
       }
      }
-     launchOnlineSession('match',false);
+     launchOnlineSession(_launchKind,false);
     }else{
      // Sécurité si l'hôte s'est déconnecté juste avant le départ
      setTimeout(()=>{
       if(!ONL.active&&!ONL.inPublicPre&&ONL.roomCode===ps.code){
        ONL.isHost=true;
-       if(ONL.players.length<2){
-        const targetTotal=2+Math.floor(Math.random()*3);
-        while(ONL.players.length<targetTotal)addRivalPlayer();
+       if(ONL.players.length<(_launchKind==='tournoi'?4:2)){
+        while(ONL.players.length<_minPl)addRivalPlayer();
        }
-       launchOnlineSession('match',false);
+       launchOnlineSession(_launchKind,false);
       }
      },2500);
     }
@@ -8658,30 +8806,51 @@ function setAmbMenu(){
   const renderKey=(activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle')+'|'+waitInfos.map(x=>`${x.count}:${x.inProgress?1:0}:${x.roundNo}`).join(',');
   if(preList._lastKey!==renderKey){
    preList._lastKey=renderKey;
-   preList.innerHTML=PUBLIC_PRESESSIONS.map((ps,idx)=>{
+   const renderRow=(ps,idx)=>{
     const isCur=activePs&&activePs.id===ps.id;
+    const isComp=ps.kind==='tournoi';
     const wi=waitInfos[idx]||{count:0,inProgress:false,roundNo:0};
     const wCount=wi.count||0;
     const waitBadge=wi.inProgress
-     ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,180,60,.24);border:1px solid rgba(255,211,107,.6);color:#ffd36b;font-weight:800">🎮 Partie en cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`
+     ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,180,60,.24);border:1px solid rgba(255,211,107,.6);color:#ffd36b;font-weight:800">🎮 En cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`
      :(wCount>0
       ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(45,189,110,.24);border:1px solid rgba(143,230,168,.5);color:#8fe6a8;font-weight:800">👥 ${wCount} en attente</small>`
       :`<small style="margin-left:6px;opacity:.58">0 en attente</small>`);
+    const metaTxt=isComp
+     ?`<div style="font-size:11px;opacity:.88;margin-top:3px;color:#f5dec0">Quart → Demi → Finale · 💰 <b style="color:#ffd36b">Pactole ${ps.pactole} billes</b> · ${WX_LABELS[ps.wx]||ps.wx} · ${LAY_LABELS[ps.lay]||ps.lay}</div>`
+     :`<div style="font-size:11px;opacity:.78;margin-top:3px;color:#e8d6bc">${WX_LABELS[ps.wx]||ps.wx} · ${LAY_LABELS[ps.lay]||ps.lay} · ${ps.start} billes · ${ps.rounds||2} manche${(ps.rounds||2)>1?'s':''}</div>`;
     return `
-    <div class="onl-prow" data-join-pre="${ps.id}" style="flex-wrap:wrap;gap:6px;cursor:pointer;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':(wi.inProgress?'border-color:rgba(255,211,107,.45);background:rgba(255,180,60,.08);':'')}">
-     <span>
-      <span class="onl-dot" style="background:${isCur||wi.inProgress?'#ffd36b':(wCount>0?'#2dbd6e':'#777')}"></span>
-      <b>${ps.title}</b>
-      <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
-      ${waitBadge}
+    <div class="onl-prow" data-join-pre="${ps.id}" style="flex-wrap:wrap;gap:6px;cursor:pointer;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':(isComp?'border-color:rgba(255,211,107,.48);background:rgba(255,190,65,.09);':(wi.inProgress?'border-color:rgba(255,211,107,.45);background:rgba(255,180,60,.08);':''))}">
+     <span style="flex:1 1 210px;min-width:0">
+      <div>
+       <span class="onl-dot" style="background:${isCur||wi.inProgress?'#ffd36b':(isComp?'#f5a623':(wCount>0?'#2dbd6e':'#777'))}"></span>
+       <b>${ps.title}</b>
+       <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
+       ${waitBadge}
+      </div>
+      ${metaTxt}
      </span>
      <span>
       ${isCur
        ?`<small style="color:#8fe6a8;font-weight:800">⏳ ${ONL._pubWaitLeft||0}s…</small>`
-       :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:5px 11px;font-size:12px;background:${wi.inProgress?'rgba(255,180,60,.22)':'rgba(45,189,110,.22)'};border-color:${wi.inProgress?'rgba(255,211,107,.55)':'rgba(143,230,168,.5)'};color:${wi.inProgress?'#ffe7a8':'#c8f7d6'}">▶ ${wi.inProgress?'Rejoindre la partie':'Rejoindre'}</button>`}
+       :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:5px 11px;font-size:12px;background:${isComp?'rgba(255,190,65,.24)':(wi.inProgress?'rgba(255,180,60,.22)':'rgba(45,189,110,.22)')};border-color:${isComp?'rgba(255,211,107,.65)':(wi.inProgress?'rgba(255,211,107,.55)':'rgba(143,230,168,.5)')};color:${isComp?'#fff2c2':(wi.inProgress?'#ffe7a8':'#c8f7d6')}">▶ ${wi.inProgress?'Rejoindre la partie':'Rejoindre'}</button>`}
      </span>
     </div>`;
-   }).join('');
+   };
+   const matchRows=PUBLIC_PRESESSIONS.map((ps,idx)=>ps.kind!=='tournoi'?renderRow(ps,idx):'').join('');
+   const compRows=PUBLIC_PRESESSIONS.map((ps,idx)=>ps.kind==='tournoi'?renderRow(ps,idx):'').join('');
+   preList.innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px">
+     <small style="font-weight:800;color:#c8f7d6;letter-spacing:.04em;text-transform:uppercase">🎯 Matchs uniques (3 · paramètres variés)</small>
+     <button type="button" class="sec" id="onl-pub-reroll" style="padding:3px 9px;font-size:11px">🔄 Varier</button>
+    </div>
+    ${matchRows}
+    <div style="margin-top:6px;margin-bottom:2px">
+     <small style="font-weight:800;color:#ffd36b;letter-spacing:.04em;text-transform:uppercase">🏆 Compétitions (2 · Quart → Demi → Finale · Gros pactole)</small>
+    </div>
+    ${compRows}`;
+   const rr=$('onl-pub-reroll');
+   if(rr)rr.onclick=e=>{e.stopPropagation();refreshPublicPreSessions(false);sfx('ping');};
   }
  }
 
@@ -9196,7 +9365,7 @@ function setAmbMenu(){
   const terId=(netCfg&&netCfg.terId&&TERS[netCfg.terId])?netCfg.terId:((dCfg&&dCfg.ter&&dCfg.ter!=='auto'&&TERS[dCfg.ter])?dCfg.ter:pickOnlineTerrain());
   const wxData=(netCfg&&Array.isArray(netCfg.wx))?netCfg.wx:pickOnlineWeather(dCfg&&dCfg.wx);
   if(!fromNet&&ONL.bc){
-   try{ONL.bc.postMessage({type:'start',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,players:ONL.players,terId,wx:wxData,rareId,duelCfg:dCfg})}catch(e){}
+   try{ONL.bc.postMessage({type:'start',sender:ONL.myId,kind:ONL.kind,entryFee:ONL.entryFee,players:ONL.players,terId,wx:wxData,rareId,duelCfg:dCfg,tStages:ONL.tStages,compPactole:ONL.compPactole||0})}catch(e){}
   }
   $('onl-ov').classList.add('h');
   $('menu').classList.add('h');
@@ -9229,9 +9398,10 @@ function setAmbMenu(){
   if(chosenWx&&typeof wxSet==='function'){wxSet(chosenWx);WX.set=1}
   makeTerrain();setFrame(30,30,'rect');LY=14;HZ=Math.min(.65,stageIdx*.18);setSlope();layPebbles();clearTrails();resize();
 
-  const list=ONL.kind==='tournoi'
-   ?[ONL.players[0],ONL.players[1]||{id:'bot_opp',name:'Champion_Afri',remote:true,isHuman:false,ping:28}]
-   :ONL.players.slice(0,4);
+  const list=ONL.players.slice(0,4);
+  if(ONL.kind==='tournoi'&&list.length<2){
+   list.push({id:'bot_opp_'+Date.now(),name:'Champion_Afri',remote:true,isHuman:false,ping:28});
+  }
 
   const stCap=(dCfg&&dCfg.start)||15;
   const miseVal=(dCfg&&dCfg.mise)||4;
@@ -9323,81 +9493,132 @@ function setAmbMenu(){
    }catch(e){}
   };
   if(ONL.kind==='tournoi'){
-   if(botsOnly){
-    const others=P.filter(x=>x!==p0);
-    const bestOther=others.length?Math.max(...others.map(x=>x.pile)):0;
-    const wonStage=p0.pile>=bestOther;
-    if(wonStage){
+   const curStageName=ONL.tStages[Math.min(ONL.tStages.length-1,ONL.tStage||0)]||'Compétition';
+   const sorted=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile);
+   const leader=sorted[0];
+   const prize=getTournamentPayout(ONL.tStage);
+   const isLastStage=(ONL.tStage>=ONL.tStages.length-1);
+
+   if(!isLastStage){
+    // Élimination à la fin de l'étape (Quart / Demi) : les joueurs à 0 bille ou le dernier du classement sont éliminés et sortis de la préséance
+    const elimSet=new Set(P.filter(p=>p.out).map(p=>p.id));
+    if(elimSet.size===0&&sorted.length>1){
+     const lastP=sorted[sorted.length-1];
+     lastP.out=true;
+     elimSet.add(lastP.id);
+    }
+    const elimIds=Array.from(elimSet);
+    const elimNames=P.filter(p=>elimSet.has(p.id)).map(p=>p.name);
+    const rows=sorted.map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}${elimSet.has(p.id)?' · <span style="color:#ff9a8a">éliminé</span>':' · <span style="color:#8fe6a8">qualifié</span>'}`).join('<br>');
+    const stepGain=botsOnly?0:Math.max(1,Math.round(prize*.35));
+    if(!botsOnly&&leader&&leader.id===ONL.myId&&!elimSet.has(ONL.myId)){
      ONL.tWins++;
-     if(ONL.tStage<ONL.tStages.length-1){
-      ONL.tStage++;
-      updOnlineHud(`Qualifié ! Prochaine étape : ${ONL.tStages[ONL.tStage]}`);
-      _origEndRound(t+`<br><b>${p0.name} se qualifie</b> pour <em>${ONL.tStages[ONL.tStage]}</em> (bots uniquement : aucune bille en jeu) !`);
-      return;
-     }else{
-      ONL.active=false;$('onl-hud').style.display='none';
-      sfx('sansdam');confetti(220);phase='menu';B=[];
-      $('res').innerHTML=`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
-      $('menu').classList.remove('h');resize();
-      return;
-     }
-    }else{
-     ONL.active=false;$('onl-hud').style.display='none';
-     phase='menu';B=[];
-     $('res').innerHTML=`🌐 Éliminé en <b>${ONL.tStages[Math.min(3,ONL.tStage)]}</b> (${ONL.roomCode}) · Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`;
-     $('menu').classList.remove('h');resize();
-     return;
+     addMarbles(stepGain);
+     recordOnlineResult(stepGain,true);
     }
-   }else{
-    // Tournoi entre joueurs humains : tous les joueurs avancent ensemble ou terminent ensemble (jamais d'un seul côté)
-    if(checkZeroMarbleEnd(false))return;
-    const sorted=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile);
-    const leader=sorted[0];
-    const prize=getTournamentPayout(ONL.tStage);
-    if(ONL.tStage<ONL.tStages.length-1){
-     const stepGain=Math.max(1,Math.round(prize*.35));
-     if(leader&&leader.id===ONL.myId){
-      ONL.tWins++;
-      addMarbles(stepGain);
-      recordOnlineResult(stepGain,true);
-     }
-     ONL.tStage++;
-     const stageMsg=t+`<br><b>${leader?leader.name:'Leader'} mène l’étape</b> (+${stepGain} billes) · Prochaine étape : <em>${ONL.tStages[ONL.tStage]}</em>`;
-     updOnlineHud(`Étape : ${ONL.tStages[ONL.tStage]}`);
-     sendRoundEnd(stageMsg,leader?leader.id:null,stepGain);
-     _origEndRound(stageMsg+rareWonTxt);
-     return;
-    }else{
-     const cons=Math.max(1,Math.round(ONL.entryFee*.25));
-     const iWon=leader&&leader.id===ONL.myId;
-     window.__onlBroadcastOver(leader,'',false,{tournoiEnd:true,prize,cons});
-     addMarbles(iWon?prize:cons);
-     recordOnlineResult(iWon?prize:cons,iWon);
-     ONL.active=false;$('onl-hud').style.display='none';
-     sfx(iWon?'sansdam':'prison');
-     if(iWon)confetti(220);
-     phase='menu';B=[];
-     const rows=sorted.map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}`).join('<br>');
-     $('res').innerHTML=(iWon
-      ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
-      :`🌐 <b>Fin du tournoi en ligne (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)+'<br><br>'+rows;
-     const _mT=iWon?'Champion !':'Tournoi terminé';
-     const _mH=$('res').innerHTML;
-     if(typeof window.showEndRecap==='function'){
-      window.showEndRecap({
-       winnerName:leader?leader.name:'Vainqueur',
-       isDraw:false,
-       subtitle:iWon?'🏆 Champion du tournoi en ligne !':'🌐 Fin du tournoi en ligne',
-       htmlBody:_mH,
-       menuTitle:_mT,
-       menuHtml:_mH
+    ONL.tStage++;
+    const nextStageName=ONL.tStages[Math.min(ONL.tStages.length-1,ONL.tStage)]||'Finale';
+    const stageMsg=t+`<br><b>${leader?leader.name:'Leader'} remporte ${curStageName}</b>`
+     +(elimNames.length?`<br>🚪 Éliminé${elimNames.length>1?'s':''} : <b>${elimNames.join(', ')}</b> (sorti${elimNames.length>1?'s':''} de la préséance)`:'')
+     +`<br>Prochaine étape : <em>${nextStageName}</em>`;
+
+    // Diffuser l'issue de l'étape + elimIds aux clients avant de filtrer
+    if(ONL.bc){
+     ONL._syncSeq=(ONL._syncSeq||0)+1;
+     try{
+      ONL.bc.postMessage({
+       type:'round_end',
+       seq:ONL._syncSeq,
+       sender:ONL.myId,
+       text:stageMsg,
+       roundNo,
+       tStage:ONL.tStage,
+       stageName:curStageName,
+       elimIds,
+       stageWinnerId:leader?leader.id:null,
+       stepGain,
+       roundWinnerName:leader?leader.name:rWinName,
+       roundWinnerNet:rWinNet,
+       piles:P.map(p=>({id:p.id,pile:p.pile,r0:p.r0,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR}))
       });
-     }else{
-      $('menu').querySelector('h1').textContent=_mT;
-      $('menu').classList.remove('h');resize();
-     }
+     }catch(e){}
+    }
+
+    // Retirer les joueurs éliminés de la préséance
+    ONL.players=ONL.players.filter(pl=>!elimSet.has(pl.id));
+    P=P.filter(p=>!elimSet.has(p.id));
+    if(elimSet.has(ONL.myId)){
+     exitEliminatedFromPreSession(curStageName,leader?leader.name:'Vainqueur',rows,botsOnly);
      return;
     }
+    // Si un seul qualifié reste avant la finale, on lui ajoute un qualifié d'un autre tableau
+    if(ONL.players.length<2){
+     const qName='Qualifié_'+(Math.floor(Math.random()*90)+10);
+     const botPl={id:'bot_q_'+Date.now(),name:qName,remote:true,isHuman:false,ping:24};
+     ONL.players.push(botPl);
+     P.push({i:P.length,id:botPl.id,name:qName,ai:true,remote:true,isHuman:false,pile:cfg.start||15,r0:cfg.start||15,tir:true,out:false,elimR:false,last:null});
+    }
+    P.forEach((p,idx)=>{p.i=idx;p.pile=Math.max(p.pile,cfg.start||15);p.r0=p.pile;p.out=false;p.elimR=false;});
+    updOnlineHud(`Qualifié → ${nextStageName}`);
+    const hasHumansLeft=ONL.players.some(pl=>pl.id!==ONL.myId&&pl.isHuman);
+    if(typeof window.showEndRecap==='function'){
+     window.showEndRecap({
+      winnerName:leader?leader.name:'Vainqueur',
+      isDraw:false,
+      isOnline:true,
+      isQuickPlay:false,
+      isOnlineCompWithHumans:hasHumansLeft,
+      subtitle:`✅ Qualifié pour ${nextStageName} !`,
+      htmlBody:stageMsg+'<br><br>'+rows,
+      nextLabel:`Suivant : ${nextStageName} ▶`,
+      onNext:()=>{newRound();},
+      menuTitle:curStageName,
+      menuHtml:stageMsg+'<br><br>'+rows
+     });
+    }else{
+     _origEndRound(stageMsg+rareWonTxt);
+    }
+    return;
+   }else{
+    const finalPrize=getTournamentPayout(ONL.tStages.length-1);
+    const cons=botsOnly?0:Math.max(1,Math.round(ONL.entryFee*.25));
+    const iWon=leader&&leader.id===ONL.myId;
+    if(!botsOnly){
+     window.__onlBroadcastOver(leader,'',false,{tournoiEnd:true,prize:finalPrize,cons});
+     addMarbles(iWon?finalPrize:cons);
+     recordOnlineResult(iWon?finalPrize:cons,iWon);
+    }
+    ONL.active=false;ONL.activePreId=null;ONL.compPactole=0;$('onl-hud').style.display='none';
+    broadcastPublicWaitStatus();
+    sfx(iWon?'sansdam':'prison');
+    if(iWon)confetti(220);
+    const rows=sorted.map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}`).join('<br>');
+    $('res').innerHTML=(botsOnly
+     ?(iWon
+       ?`🌐 <b>CHAMPION DE LA COMPÉTITION (${ONL.roomCode}) !</b><br>Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
+       :`🌐 <b>Fin de la compétition (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Mode bots uniquement : <b>aucune bille gagnée ni perdue</b>`)
+     :(iWon
+       ?`🌐 <b>CHAMPION DE LA COMPÉTITION (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · 💰 Pactole remporté : <b style="color:#ffd36b">+${finalPrize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
+       :`🌐 <b>Fin de la compétition (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`))+'<br><br>'+rows;
+    const _mT=iWon?'Champion !':'Compétition terminée';
+    const _mH=$('res').innerHTML;
+    if(typeof window.showEndRecap==='function'){
+     window.showEndRecap({
+      winnerName:leader?leader.name:'Vainqueur',
+      isDraw:false,
+      isOnline:true,
+      isQuickPlay:false,
+      subtitle:iWon?`🏆 Champion ! Pactole : ${botsOnly?'0 (bots)':finalPrize+' billes'}`:'🌐 Fin de la compétition en ligne',
+      htmlBody:_mH,
+      menuTitle:_mT,
+      menuHtml:_mH
+     });
+    }else{
+     phase='menu';B=[];
+     $('menu').querySelector('h1').textContent=_mT;
+     $('menu').classList.remove('h');resize();
+    }
+    return;
    }
   }
   sendRoundEnd(t,null,0);
@@ -12262,8 +12483,9 @@ function wxFx(dt,tm,top){
   if(sEl)sEl.textContent=curOpts.subtitle||'';
   if(bEl)bEl.innerHTML=curOpts.htmlBody||'';
 
+  const isOnline=!!curOpts.isOnline||!!(window.__ONL&&window.__ONL.active);
   const hasNext=typeof curOpts.onNext==='function';
-  const canReplayQuick=!hasNext&&!!curOpts.isQuickPlay;
+  const canReplayQuick=!hasNext&&!isOnline&&!!curOpts.isQuickPlay;
   if(nextBtn){
    nextBtn.classList.toggle('h',!hasNext&&!canReplayQuick);
    nextBtn.textContent=hasNext?(curOpts.nextLabel||'Suivant ▶'):'Rejouer une partie';
