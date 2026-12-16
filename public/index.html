@@ -6850,6 +6850,7 @@ function setAmbMenu(){
        setTimeout(()=>{if(ONL.active&&phase==='ready'&&cur&&cur.id===msg.sender)_origAiAct();},400);
       }
      }
+     if(typeof syncOnlineWaitChat==='function')syncOnlineWaitChat();
      hud();
     }
     if(ONL.isHost){
@@ -7008,6 +7009,7 @@ function setAmbMenu(){
   }
   if(msg.type==='turn_chat'){
    if(!ONL.active||phase==='menu'||phase==='gameover')return;
+   if(typeof isBotsOnlyOnlineGame==='function'&&isBotsOnlyOnlineGame())return;
    const rxKey=`${roundNo}|${qi}|${oi}|${cur?cur.id:''}`;
    ONL._rxChatCounts=ONL._rxChatCounts||{};
    if(ONL._rxChatKey!==rxKey){
@@ -7495,6 +7497,7 @@ function setAmbMenu(){
     }
    }
   }
+  if(typeof syncOnlineWaitChat==='function')syncOnlineWaitChat();
   if(ONL.pendingFire&&phase==='ready'&&cur&&cur.remote){
    const pf=ONL.pendingFire;
    const pfId=pf.playerId||pf.sender;
@@ -9556,7 +9559,7 @@ function setAmbMenu(){
   };
   inp.addEventListener('input',updCnt);
   const doSend=()=>{
-   if(!ONL.active||!cur||!cur.remote)return;
+   if(!canChatWithCurrentOpponent())return;
    if(_waitChatSent>=MAX_WAIT_CHAT){
     inp.value='';
     inp.disabled=true;
@@ -9650,8 +9653,23 @@ function setAmbMenu(){
  }
  window.addEventListener('resize',positionOnlineWaitWrap);
 
+ function isBotPlayer(pl){
+  if(!pl)return true;
+  if(pl.isHuman===false)return true;
+  if(typeof pl.id==='string'&&pl.id.startsWith('bot_'))return true;
+  if(typeof pl.name==='string'&&/\(Bot\)$/.test(pl.name.trim()))return true;
+  return false;
+ }
+
+ function canChatWithCurrentOpponent(){
+  if(!ONL.active||phase==='menu'||phase==='gameover')return false;
+  if(typeof isBotsOnlyOnlineGame==='function'&&isBotsOnlyOnlineGame())return false;
+  if(!cur||!cur.remote||isBotPlayer(cur))return false;
+  return true;
+ }
+
  function syncOnlineWaitChat(){
-  const canChat=!!(ONL.active&&phase!=='menu'&&phase!=='gameover'&&cur&&cur.remote);
+  const canChat=canChatWithCurrentOpponent();
   if(canChat){
    if(!_waitChatWasActive){
     _waitChatWasActive=true;
