@@ -1867,6 +1867,7 @@ function fire(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
 /* ---------- Déroulement ---------- */
 function startGame(){
  if(typeof window.hideEndRecap==='function')window.hideEndRecap();
+ if(window.__ONL){window.__ONL.active=false;window.__ONL.activePreId=null;}
  GID++;setAmbMenu();NAMES[0]=cleanName($('pname').value)||'Joueur';GS={shots:0,hits:0,won:0,gain:0,lost:0,sans:0,prison:0,miss:0,rounds:0,rw:0,tech:{},saved:0};
  {const tv=$('ter').value;TER=TERS[tv==='alea'?['sable','terre','allee','paves','mouille'][Math.floor(Math.random()*5)]:tv];makeTerrain()}cfg={n:+$('n').value,start:+$('start').value,mise:+$('mise').value,lay:$('lay').value,diff:+$('diff').value,prog:$('prog').value==='1',fmt:$('fmt').value,rounds:($('rounds')?+$('rounds').value:2)};
  CAR=cfg.prog?{lvl:1,lives:3,base:cfg.diff,gain:0,res:null,go:0,judged:0}:null;if(!cfg.prog&&cfg.fmt!=='tournoi')wxStart();
@@ -2056,7 +2057,7 @@ function over(w,why,isDraw,fromNet){
  const iWon=!isDraw&&!lose&&w&&(_isOnl?(me&&w.id===me.id):(w.i===0));
  sfx(isDraw?'ok':lose?'prison':iWon?'sansdam':'prison');phase='menu';hud();
  if(typeof window.__hideOnlBanner==='function')window.__hideOnlBanner();
- if(_isOnl){window.__ONL.active=false;const oh=$('onl-hud');if(oh)oh.style.display='none';}
+ if(_isOnl){window.__ONL.active=false;window.__ONL.activePreId=null;const oh=$('onl-hud');if(oh)oh.style.display='none';}
  const R_=GS&&!GS.saved?(GS.saved=1,saveGame(lose,w)):null;
  const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>{const n=p.pile-cfg.start;return `${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''} (départ ${cfg.start}, ${n>=0?'+':'−'}${Math.abs(n)})${p.out?' · éliminé':''}`}).join('<br>');
  const resHtml=(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`${why?why+'<br>':''}<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
@@ -8441,23 +8442,36 @@ function setAmbMenu(){
  const _PUB_LAYS=['ligne','tas','cercle'];
  const _PUB_M_NAMES=['Arène Express','Défi du Quartier','Cour Libre','Terrain Vif','Duel Ouvert','Cercle Libre'];
  const _PUB_C_NAMES=['Coupe Dakoumbé','Grand Prix du Cadre','Trophée des Maîtres','Tournoi Royal'];
- function _pickRnd(arr){return arr[Math.floor(Math.random()*arr.length)];}
- function _shuffleArr(arr){
+ function _pubDayIndex(){return Math.floor(Date.now()/86400000);}
+ function _makeSeededRng(seed){
+  let a=(seed^0x6D2B79F5)>>>0;
+  return function(){
+   a=(a+0x6D2B79F5)>>>0;
+   let t=Math.imul(a^(a>>>15),1|a);
+   t=(t+Math.imul(t^(t>>>7),61|t))^t;
+   return ((t^(t>>>14))>>>0)/4294967296;
+  };
+ }
+ function _pickSeeded(arr,rng){return arr[Math.floor(rng()*arr.length)];}
+ function _shuffleSeeded(arr,rng){
   const a=arr.slice();
-  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
   return a;
  }
- function buildPublicPreSessions(){
-  const ters=_shuffleArr(_PUB_TERS);
-  const mNames=_shuffleArr(_PUB_M_NAMES);
-  const cNames=_shuffleArr(_PUB_C_NAMES);
+ let _PUB_CUR_DAY=_pubDayIndex();
+ function buildPublicPreSessions(dayIdx){
+  const d=(typeof dayIdx==='number')?dayIdx:_pubDayIndex();
+  const rng=_makeSeededRng(d*2654435761+1337);
+  const ters=_shuffleSeeded(_PUB_TERS,rng);
+  const mNames=_shuffleSeeded(_PUB_M_NAMES,rng);
+  const cNames=_shuffleSeeded(_PUB_C_NAMES,rng);
   const mList=[0,1,2].map(i=>{
    const ter=ters[i%_PUB_TERS.length];
-   const wx=_pickRnd(_PUB_WXS);
-   const lay=_pickRnd(_PUB_LAYS);
-   const mise=_pickRnd([2,3,4,5]);
-   const start=_pickRnd([12,15,18,20]);
-   const rounds=_pickRnd([1,2,3]);
+   const wx=_pickSeeded(_PUB_WXS,rng);
+   const lay=_pickSeeded(_PUB_LAYS,rng);
+   const mise=_pickSeeded([2,3,4,5],rng);
+   const start=_pickSeeded([12,15,18,20],rng);
+   const rounds=_pickSeeded([1,2,3],rng);
    return {
     id:`pub_m${i+1}`,
     code:`PUB-M${i+1}`,
@@ -8466,10 +8480,10 @@ function setAmbMenu(){
     ter,wx,mise,start,lay,rounds,waitSec:15
    };
   });
-  const c1Mise=_pickRnd([6,7,8]);
-  const c1Pactole=c1Mise*7+_pickRnd([15,20,25]);
-  const c2Mise=_pickRnd([10,12,15]);
-  const c2Pactole=c2Mise*8+_pickRnd([25,35,45]);
+  const c1Mise=_pickSeeded([6,7,8],rng);
+  const c1Pactole=c1Mise*7+_pickSeeded([15,20,25],rng);
+  const c2Mise=_pickSeeded([10,12,15],rng);
+  const c2Pactole=c2Mise*8+_pickSeeded([25,35,45],rng);
   const cList=[
    {
     id:'pub_c1',
@@ -8479,10 +8493,10 @@ function setAmbMenu(){
     pactole:c1Pactole,
     title:`${cNames[0]} · Compétition`,
     ter:ters[3%_PUB_TERS.length],
-    wx:_pickRnd(_PUB_WXS),
+    wx:_pickSeeded(_PUB_WXS,rng),
     mise:c1Mise,
-    start:_pickRnd([15,18,20]),
-    lay:_pickRnd(_PUB_LAYS),
+    start:_pickSeeded([15,18,20],rng),
+    lay:_pickSeeded(_PUB_LAYS,rng),
     rounds:1,
     waitSec:15
    },
@@ -8494,29 +8508,28 @@ function setAmbMenu(){
     pactole:c2Pactole,
     title:`${cNames[1]} · Grand Pactole`,
     ter:ters[4%_PUB_TERS.length],
-    wx:_pickRnd(_PUB_WXS),
+    wx:_pickSeeded(_PUB_WXS,rng),
     mise:c2Mise,
-    start:_pickRnd([15,18,20]),
-    lay:_pickRnd(_PUB_LAYS),
+    start:_pickSeeded([15,18,20],rng),
+    lay:_pickSeeded(_PUB_LAYS,rng),
     rounds:1,
     waitSec:15
    }
   ];
   return [...mList,...cList];
  }
- let PUBLIC_PRESESSIONS=buildPublicPreSessions();
- function refreshPublicPreSessions(force){
-  if(!force&&(ONL.inPublicPre||ONL.active))return;
-  PUBLIC_PRESESSIONS=buildPublicPreSessions();
-  const preList=$('onl-pub-pre-list');
-  if(preList)preList._lastKey='';
-  if(typeof renderPublicPreSessions==='function')renderPublicPreSessions();
- }
- setInterval(()=>{
-  if(!ONL.inPublicPre&&!ONL.active&&$('onl-ov')&&!$('onl-ov').classList.contains('h')&&ONL.tab==='public'){
-   refreshPublicPreSessions(false);
+ let PUBLIC_PRESESSIONS=buildPublicPreSessions(_PUB_CUR_DAY);
+ function syncDailyPublicPreSessions(){
+  const d=_pubDayIndex();
+  if(d!==_PUB_CUR_DAY&&!ONL.inPublicPre&&!ONL.active){
+   _PUB_CUR_DAY=d;
+   PUBLIC_PRESESSIONS=buildPublicPreSessions(d);
+   const preList=$('onl-pub-pre-list');
+   if(preList)preList._lastKey='';
+   if(typeof renderPublicPreSessions==='function')renderPublicPreSessions();
   }
- },45000);
+ }
+ setInterval(syncDailyPublicPreSessions,60000);
  const WX_LABELS={auto:'Soleil',soleil:'☀️ Soleil',vent:'💨 Vent',pluie:'🌧️ Pluie',brume:'🌫️ Brume'};
  const LAY_LABELS={ligne:'Ligne',tas:'Tas',cercle:'Cercle'};
 
@@ -8839,18 +8852,17 @@ function setAmbMenu(){
    };
    const matchRows=PUBLIC_PRESESSIONS.map((ps,idx)=>ps.kind!=='tournoi'?renderRow(ps,idx):'').join('');
    const compRows=PUBLIC_PRESESSIONS.map((ps,idx)=>ps.kind==='tournoi'?renderRow(ps,idx):'').join('');
+   syncDailyPublicPreSessions();
    preList.innerHTML=`
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px">
-     <small style="font-weight:800;color:#c8f7d6;letter-spacing:.04em;text-transform:uppercase">🎯 Matchs uniques (3 · paramètres variés)</small>
-     <button type="button" class="sec" id="onl-pub-reroll" style="padding:3px 9px;font-size:11px">🔄 Varier</button>
+    <div style="margin-bottom:2px">
+     <small style="font-weight:800;color:#c8f7d6;letter-spacing:.04em;text-transform:uppercase">🎯 Matchs uniques (3)</small>
     </div>
     ${matchRows}
     <div style="margin-top:6px;margin-bottom:2px">
      <small style="font-weight:800;color:#ffd36b;letter-spacing:.04em;text-transform:uppercase">🏆 Compétitions (2 · Quart → Demi → Finale · Gros pactole)</small>
     </div>
-    ${compRows}`;
-   const rr=$('onl-pub-reroll');
-   if(rr)rr.onclick=e=>{e.stopPropagation();refreshPublicPreSessions(false);sfx('ping');};
+    ${compRows}
+    <div style="font-size:11px;opacity:.76;color:#f5dec0;margin-top:3px">✨ Des billes rares apparaissent aléatoirement de manière éparse uniquement dès 2 joueurs humains.</div>`;
   }
  }
 
@@ -8913,14 +8925,12 @@ function setAmbMenu(){
  function isBotsOnlyOnlineGame(){
   if(!ONL.active)return false;
   if(Array.isArray(P)&&P.length){
-   const otherHumans=P.filter(p=>p.id!==ONL.myId&&p.isHuman);
-   return otherHumans.length===0;
+   return P.filter(p=>p.isHuman).length<=1;
   }
   if(Array.isArray(ONL.players)&&ONL.players.length){
-   const otherHumans=ONL.players.filter(p=>p.id!==ONL.myId&&p.isHuman);
-   return otherHumans.length===0;
+   return ONL.players.filter(p=>p.isHuman).length<=1;
   }
-  return false;
+  return true;
  }
 
  function renderPublicLobby(){
@@ -9328,7 +9338,9 @@ function setAmbMenu(){
  function launchOnlineSession(kind,fromNet,netCfg){
   if(!ONL.players||!ONL.players.length)return;
   ONL.kind=kind||ONL.kind;
-  const botsOnlyLaunch=!ONL.players.some(p=>p.id!==ONL.myId&&p.isHuman);
+  const humanLaunchCount=ONL.players.filter(p=>p.isHuman).length;
+  const hasMultiHumansLaunch=humanLaunchCount>1;
+  const botsOnlyLaunch=!hasMultiHumansLaunch;
   if(ONL.kind==='tournoi'&&ONL.entryFee>0&&!botsOnlyLaunch){
    const vlt=ldOnlVault();
    if((vlt.marbles||0)<ONL.entryFee){
@@ -9342,11 +9354,11 @@ function setAmbMenu(){
   ONL.tStage=0;
   ONL.tWins=0;
   const cat=getRareCatalogue();
-  let rareId=(!botsOnlyLaunch&&netCfg&&typeof netCfg.rareId==='string')?netCfg.rareId:'';
-  if(!botsOnlyLaunch&&!fromNet&&cat.length&&Math.random()<0.3125){
+  let rareId=(hasMultiHumansLaunch&&netCfg&&typeof netCfg.rareId==='string')?netCfg.rareId:'';
+  if(hasMultiHumansLaunch&&!fromNet&&cat.length&&Math.random()<0.14){
    rareId=cat[Math.floor(Math.random()*cat.length)].id;
   }
-  ONL.rareInPlay=(!botsOnlyLaunch&&rareId)?(cat.find(m=>m.id===rareId)||null):null;
+  ONL.rareInPlay=(hasMultiHumansLaunch&&rareId)?(cat.find(m=>m.id===rareId)||null):null;
   if(netCfg&&netCfg.duelCfg)ONL.duelCfg=netCfg.duelCfg;
   if(!fromNet&&!ONL.duelCfg&&$('onl-cfg-ter')){
    ONL.duelCfg={
@@ -12413,7 +12425,7 @@ function wxFx(dt,tm,top){
  backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px);
  transition:opacity .35s ease;
 }
-#end-recap-ov.h{display:none!important}
+#end-recap-ov.h,#end-recap-ov .h{display:none!important}
 #cfg-modal{z-index:9500!important}
 .er-card{
  width:min(430px,94vw);max-height:86vh;overflow-y:auto;
@@ -12483,11 +12495,13 @@ function wxFx(dt,tm,top){
   if(sEl)sEl.textContent=curOpts.subtitle||'';
   if(bEl)bEl.innerHTML=curOpts.htmlBody||'';
 
-  const isOnline=!!curOpts.isOnline||!!(window.__ONL&&window.__ONL.active);
+  const isOnline=!!curOpts.isOnline||!!(window.__ONL&&(window.__ONL.active||window.__ONL.activePreId));
   const hasNext=typeof curOpts.onNext==='function';
   const canReplayQuick=!hasNext&&!isOnline&&!!curOpts.isQuickPlay;
   if(nextBtn){
-   nextBtn.classList.toggle('h',!hasNext&&!canReplayQuick);
+   const showNextBtn=hasNext||canReplayQuick;
+   nextBtn.classList.toggle('h',!showNextBtn);
+   nextBtn.style.display=showNextBtn?'':'none';
    nextBtn.textContent=hasNext?(curOpts.nextLabel||'Suivant ▶'):'Rejouer une partie';
   }
   if(quitBtn){
