@@ -6783,6 +6783,24 @@ function setAmbMenu(){
    launchOnlineSession(msg.kind,true,msg);
    return;
   }
+  if((msg.type==='reclaim'||msg.type==='sync_req')&&ONL.isHost&&ONL.active&&msg.sender){
+   const pObj=Array.isArray(P)?P.find(p=>p.id===msg.sender):null;
+   if(pObj&&!pObj.isHuman){
+    const cleanN=cleanName(msg.name||pObj.name.replace(/\s*\(Bot\)$/,''))||'Joueur';
+    pObj.isHuman=true;
+    pObj.remote=(pObj.id!==ONL.myId);
+    pObj.ai=(pObj.id!==ONL.myId);
+    pObj.name=cleanN;
+    if(!ONL.players.some(p=>p.id===msg.sender)){
+     ONL.players.push({id:msg.sender,name:cleanN,remote:msg.sender!==ONL.myId,isHuman:true,ping:20});
+    }
+    showOnlToast(`🔄 ${cleanN} a repris le contrôle de sa partie`,false);
+    broadcastRoomState();
+    broadcastAuthSync();
+    hud();
+    if(msg.type==='reclaim')return;
+   }
+  }
   if(msg.type==='sync_req'&&ONL.isHost){
    if(ONL.active)broadcastAuthSync();
    else if(ONL._lastGameOver&&ONL.bc){try{ONL.bc.postMessage(ONL._lastGameOver)}catch(e){}}
@@ -7157,11 +7175,22 @@ function setAmbMenu(){
     P[i].elimR=msg.piles[i].elimR;
     P[i].last=msg.piles[i].last;
     if(typeof msg.piles[i].isHuman==='boolean'){
-     P[i].isHuman=msg.piles[i].isHuman;
-     if(!P[i].isHuman){P[i].remote=true;P[i].ai=true;}
-     else{const _isMe=P[i].id===ONL.myId;P[i].remote=!_isMe;P[i].ai=!_isMe;}
+     const _isMe=P[i].id===ONL.myId;
+     if(_isMe&&!msg.piles[i].isHuman){
+      ONL._leaveSent=false;
+      if(ONL.bc&&!ONL.isHost){
+       try{ONL.bc.postMessage({type:'reclaim',sender:ONL.myId,name:getMyPlayerName()})}catch(e){}
+      }
+      P[i].isHuman=true;P[i].remote=false;P[i].ai=false;
+     }else{
+      P[i].isHuman=msg.piles[i].isHuman;
+      if(!P[i].isHuman){P[i].remote=true;P[i].ai=true;}
+      else{P[i].remote=!_isMe;P[i].ai=!_isMe;}
+     }
     }
-    if(msg.piles[i].name)P[i].name=msg.piles[i].name;
+    if(msg.piles[i].name){
+     P[i].name=(P[i].id===ONL.myId)?msg.piles[i].name.replace(/\s*\(Bot\)$/,'').trim():msg.piles[i].name;
+    }
    }
   }
   if(Array.isArray(msg.balls)){
@@ -8903,9 +8932,14 @@ function setAmbMenu(){
   if(!ONL.active)return;
   if(!ONL.isHost&&phase!=='run'){
    if(typeof window.__onlFlushPending==='function')window.__onlFlushPending();
+   const meP=Array.isArray(P)?P.find(p=>p.id===ONL.myId):null;
+   if(meP&&(!meP.isHuman||meP.ai||meP.remote)&&ONL.bc){
+    ONL._leaveSent=false;
+    try{ONL.bc.postMessage({type:'reclaim',sender:ONL.myId,name:getMyPlayerName()})}catch(e){}
+   }
    if(phase==='pause'&&Date.now()-(ONL._pauseAt||0)>2200){
     ONL._pauseAt=Date.now();
-    if(ONL.bc){try{ONL.bc.postMessage({type:'sync_req',sender:ONL.myId})}catch(e){}}
+    if(ONL.bc){try{ONL.bc.postMessage({type:'sync_req',sender:ONL.myId,name:getMyPlayerName()})}catch(e){}}
    }
   }
   if(ONL.isHost&&phase==='ready'){
@@ -9507,15 +9541,26 @@ function setAmbMenu(){
  });
  $('onl-start').onclick=()=>{syncOnlCfgFromUI();launchOnlineSession(ONL.kind,false)};
 
- function notifyOnlineLeave(){
+ function notifyOnlineLeave(e){
+  if(e&&e.type==='pagehide'&&e.persisted)return;
   if(!ONL.bc||ONL._leaveSent)return;
   ONL._leaveSent=true;
   const me=ONL.players.find(p=>p.id===ONL.myId);
   const myName=(me&&me.name)||cleanName($('pname')&&$('pname').value)||'Un joueur';
-  try{ONL.bc.postMessage({type:'leave',sender:ONL.myId,name:myName,wasHost:!!ONL.isHost})}catch(e){}
+  try{ONL.bc.postMessage({type:'leave',sender:ONL.myId,name:myName,wasHost:!!ONL.isHost})}catch(err){}
  }
  window.addEventListener('beforeunload',notifyOnlineLeave);
  window.addEventListener('pagehide',notifyOnlineLeave);
+ function tryReclaimOnlineControl(){
+  if(!ONL.active||!ONL.bc)return;
+  ONL._leaveSent=false;
+  const meP=Array.isArray(P)?P.find(p=>p.id===ONL.myId):null;
+  if(!ONL.isHost&&meP&&(!meP.isHuman||meP.ai||meP.remote)){
+   try{ONL.bc.postMessage({type:'reclaim',sender:ONL.myId,name:getMyPlayerName()})}catch(e){}
+  }
+ }
+ window.addEventListener('pageshow',tryReclaimOnlineControl);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)tryReclaimOnlineControl();});
 
  const abandonOv=document.createElement('div');
  abandonOv.id='onl-abandon-ov';
