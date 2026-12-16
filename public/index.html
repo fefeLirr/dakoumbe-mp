@@ -7161,9 +7161,10 @@ function setAmbMenu(){
     if(ONL.rareInPlay&&clearedPot){
      const rm=ONL.rareInPlay;
      winRareMarbleOnline(rm);
+     ONL.rareWon={nm:rm.nm,cost:rm.cost,winnerName:p0?p0.name:''};
      ONL.rareInPlay=null;
-     rareWonTxt=`<br><b style="color:#ffd36b">✨ Bille rare remportée : ${rm.nm} (💎 ${rm.cost} FCFA) ajoutée à votre catalogue !</b>`;
-     showOnlToast(`✨ Vous avez gagné la bille rare : ${rm.nm} !`,false);
+     rareWonTxt=`<br><b style="color:#ffd36b">✨ Bille spéciale remportée : ${rm.nm} (💎 ${rm.cost} FCFA) ajoutée à votre catalogue !</b>`;
+     showOnlToast(`✨ Vous avez gagné la bille spéciale : ${rm.nm} !`,false);
     }
     recordOnlineResult(net,false);
    }
@@ -9552,6 +9553,7 @@ function setAmbMenu(){
    rareId=cat[Math.floor(Math.random()*cat.length)].id;
   }
   ONL.rareInPlay=(hasMultiHumansLaunch&&rareId)?(cat.find(m=>m.id===rareId)||null):null;
+  ONL.rareWon=null;
   if(netCfg&&netCfg.duelCfg)ONL.duelCfg=netCfg.duelCfg;
   if(!fromNet&&!ONL.duelCfg&&$('onl-cfg-ter')){
    ONL.duelCfg={
@@ -9655,9 +9657,10 @@ function setAmbMenu(){
     if(ONL.rareInPlay&&clearedPot){
      const rm=ONL.rareInPlay;
      winRareMarbleOnline(rm);
+     ONL.rareWon={nm:rm.nm,cost:rm.cost,winnerName:p0?p0.name:''};
      ONL.rareInPlay=null;
-     rareWonTxt=`<br><b style="color:#ffd36b">✨ Bille rare remportée : ${rm.nm} (💎 ${rm.cost} FCFA) ajoutée à votre catalogue !</b>`;
-     showOnlToast(`✨ Vous avez gagné la bille rare : ${rm.nm} !`,false);
+     rareWonTxt=`<br><b style="color:#ffd36b">✨ Bille spéciale remportée : ${rm.nm} (💎 ${rm.cost} FCFA) ajoutée à votre catalogue !</b>`;
+     showOnlToast(`✨ Vous avez gagné la bille spéciale : ${rm.nm} !`,false);
     }
     recordOnlineResult(net,false);
    }
@@ -10222,7 +10225,21 @@ function setAmbMenu(){
     :`🏳️ <b>Partie en ligne abandonnée</b> · Pénalité : <b style="color:#ff8f7d">-4 billes</b> · Trésor en ligne : <b>⚪ ${rem} billes</b>`;
   }
   if(typeof sfx==='function')sfx(botsOnly?'ok':'miss');
+  if(typeof window.__openOnlineLeaderboard==='function')window.__openOnlineLeaderboard();
  }
+ window.__openOnlineLeaderboard=function(){
+  phase='menu';
+  B=[];
+  ONL.active=false;
+  ONL.activePreId=null;
+  if($('onl-hud'))$('onl-hud').style.display='none';
+  if($('menu'))$('menu').classList.add('h');
+  if($('onl-ov'))$('onl-ov').classList.remove('h');
+  const rkBtn=document.querySelector('#onl-view-seg button[data-v="ranking"]');
+  if(rkBtn)rkBtn.click();
+  if(typeof renderOnlineLobby==='function')renderOnlineLobby();
+  if(typeof resize==='function')resize();
+ };
  $('onl-abandon-cancel').onclick=()=>{abandonOv.classList.add('h');if(typeof sfx==='function')sfx('ok')};
  $('onl-abandon-confirm').onclick=()=>{if(typeof window.hideEndRecap==='function')window.hideEndRecap();doAbandonOnline();};
  window.__onlRequestQuitPenalty=function(onCancel){
@@ -12686,7 +12703,13 @@ function wxFx(dt,tm,top){
   if(badgeEl)badgeEl.textContent=curOpts.isDraw?'Match nul':'🏆 Vainqueur';
   if(wEl)wEl.textContent=curOpts.winnerName||'Vainqueur';
   if(sEl)sEl.textContent=curOpts.subtitle||'';
-  if(bEl)bEl.innerHTML=curOpts.htmlBody||'';
+  const _rareWon=curOpts.rareWon||(window.__ONL&&window.__ONL.rareWon)||null;
+  let _rareBanner='';
+  if(_rareWon){
+   _rareBanner=`<div style="margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(92,58,12,.96),rgba(44,26,6,.96));border:2px solid #ffd36b;box-shadow:0 0 18px rgba(255,211,107,.38);text-align:center"><div style="font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#ffd36b">✨ Bille spéciale remportée ✨</div><div style="font-size:16px;font-weight:900;color:#fff6e0;margin-top:4px">${_rareWon.nm}</div><div style="font-size:12.5px;color:#8fe6a8;margin-top:2px">Valeur : <b>${_rareWon.cost} FCFA</b>${_rareWon.winnerName?` · Gagnée par <b style="color:#ffd36b">${_rareWon.winnerName}</b>`:''}</div></div>`;
+   if(window.__ONL)window.__ONL.rareWon=null;
+  }
+  if(bEl)bEl.innerHTML=_rareBanner+(curOpts.htmlBody||'');
 
   const isOnline=!!curOpts.isOnline||!!(window.__ONL&&(window.__ONL.active||window.__ONL.activePreId));
   const hasNext=typeof curOpts.onNext==='function';
@@ -12736,6 +12759,10 @@ function wxFx(dt,tm,top){
   if(typeof sfx==='function')sfx('ping');
   if(typeof opts.onQuit==='function'){
    opts.onQuit();
+   return;
+  }
+  if(opts.isOnline&&typeof window.__openOnlineLeaderboard==='function'){
+   window.__openOnlineLeaderboard();
    return;
   }
   phase='menu';
