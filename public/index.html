@@ -8881,7 +8881,7 @@ function setAmbMenu(){
  function exitEliminatedFromPreSession(stageName,winnerName,rowsHtml,botsOnly){
   const _prevCode=ONL.roomCode;
   const _prevIds=Array.from(new Set([...(ONL._lastMatchMeta&&Array.isArray(ONL._lastMatchMeta.participantIds)?ONL._lastMatchMeta.participantIds:[]),...(Array.isArray(P)?P.map(p=>p.id):[]),...(Array.isArray(ONL.players)?ONL.players.map(p=>p.id):[])]));
-  if(_prevCode)ONL._lastMatchMeta={roomCode:_prevCode,participantIds:_prevIds};
+  if(_prevCode)ONL._lastMatchMeta={roomCode:_prevCode,participantIds:_prevIds,leftAt:null};
   if(ONL.bc){
    try{ONL.bc.postMessage({type:'leave',sender:ONL.myId,name:getMyPlayerName(),wasHost:!!ONL.isHost,explicit:true,eliminated:true})}catch(e){}
   }
@@ -9610,7 +9610,7 @@ function setAmbMenu(){
   }
   ONL.rareInPlay=(hasMultiHumansLaunch&&rareId)?(cat.find(m=>m.id===rareId)||null):null;
   ONL.rareWon=null;
-  ONL._lastMatchMeta={roomCode:ONL.roomCode,participantIds:ONL.players.map(p=>p.id)};
+  ONL._lastMatchMeta={roomCode:ONL.roomCode,participantIds:ONL.players.map(p=>p.id),leftAt:null};
   if(typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
   if(netCfg&&netCfg.duelCfg)ONL.duelCfg=netCfg.duelCfg;
   if(!fromNet&&!ONL.duelCfg&&$('onl-cfg-ter')){
@@ -10274,6 +10274,7 @@ function setAmbMenu(){
   broadcastPublicWaitStatus();
   hideOnlineWaitBanner();
   ONL.active=false;
+  if(ONL._lastMatchMeta&&!ONL._lastMatchMeta.leftAt)ONL._lastMatchMeta.leftAt=Date.now();
   $('onl-hud').style.display='none';
   if(_origMb)_origMb();
   const rem=ldOnlVault().marbles||0;
@@ -12722,11 +12723,18 @@ function wxFx(dt,tm,top){
 .er-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .er-actions button{flex:1 1 135px;min-height:44px;font-weight:800;border-radius:12px;cursor:pointer}
 .er-emojis{
- display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
- padding:8px 14px;border-radius:999px;max-width:94vw;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+ padding:9px 16px 10px;border-radius:20px;max-width:94vw;
  background:linear-gradient(165deg,rgba(32,20,12,.94),rgba(18,11,6,.95));
  border:1.5px solid rgba(255,211,107,.42);
  box-shadow:0 12px 30px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,235,180,.18);
+}
+.er-emojis-title{
+ font-size:11.5px;font-weight:800;letter-spacing:.03em;color:#ffd36b;opacity:.95;
+ text-align:center;line-height:1.2;
+}
+.er-emojis-row{
+ display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
 }
 .er-emojis button{
  width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.15);
@@ -12765,13 +12773,16 @@ function wxFx(dt,tm,top){
    <button type="button" class="sec" id="end-recap-quit">Quitter</button>
   </div>
  </div>
- <div class="er-emojis h" id="end-recap-emojis" role="group" aria-label="Réactions">
-  <button type="button" data-em="😂" title="Rire">😂</button>
-  <button type="button" data-em="😡" title="Fâché">😡</button>
-  <button type="button" data-em="😢" title="Pleurer">😢</button>
-  <button type="button" data-em="👏" title="Bravo">👏</button>
-  <button type="button" data-em="🔥" title="Incroyable">🔥</button>
-  <button type="button" data-em="🤯" title="Choc">🤯</button>
+ <div class="er-emojis h" id="end-recap-emojis" role="group" aria-labelledby="er-emojis-title">
+  <div class="er-emojis-title" id="er-emojis-title">Envoyer une réaction aux adversaires</div>
+  <div class="er-emojis-row">
+   <button type="button" data-em="😂" title="Rire">😂</button>
+   <button type="button" data-em="😡" title="Fâché">😡</button>
+   <button type="button" data-em="😢" title="Pleurer">😢</button>
+   <button type="button" data-em="👏" title="Bravo">👏</button>
+   <button type="button" data-em="🔥" title="Incroyable">🔥</button>
+   <button type="button" data-em="🤯" title="Choc">🤯</button>
+  </div>
  </div>
 </div>
 <script>
@@ -12829,15 +12840,26 @@ function wxFx(dt,tm,top){
    }
   }
   const meta=onl._lastMatchMeta;
-  const inCurrent=(onl.roomCode&&msg.roomCode&&msg.roomCode===onl.roomCode)
-   ||(Array.isArray(onl.players)&&onl.players.some(p=>p.id===msg.sender))
-   ||(typeof P!=='undefined'&&Array.isArray(P)&&P.some(p=>p.id===msg.sender));
-  const inLast=meta&&(
+  const onRecap=!!(ov&&!ov.classList.contains('h')&&curOpts&&curOpts.isOnline);
+  const inActiveMatch=!!onl.active&&(
+   (onl.roomCode&&msg.roomCode&&msg.roomCode===onl.roomCode)
+   ||(typeof P!=='undefined'&&Array.isArray(P)&&P.some(p=>p.id===msg.sender))
+  );
+  const matchesMeta=!!meta&&(
    (meta.roomCode&&msg.roomCode&&msg.roomCode===meta.roomCode)
    ||(Array.isArray(meta.targets)&&meta.targets.includes(onl.myId))
    ||(Array.isArray(meta.participantIds)&&meta.participantIds.includes(msg.sender))
   );
-  if(inCurrent||inLast){
+  let canReceive=false;
+  if(onRecap||inActiveMatch){
+   canReceive=matchesMeta||(onl.roomCode&&msg.roomCode&&msg.roomCode===onl.roomCode)
+    ||(Array.isArray(onl.players)&&onl.players.some(p=>p.id===msg.sender))
+    ||(typeof P!=='undefined'&&Array.isArray(P)&&P.some(p=>p.id===msg.sender));
+  }else if(matchesMeta){
+   if(!meta.leftAt)meta.leftAt=Date.now();
+   canReceive=(Date.now()-meta.leftAt)<=5000;
+  }
+  if(canReceive){
    window.__spawnEndEmoji(msg.emoji,msg.fromName||'Joueur',false);
    if(typeof sfx==='function')sfx('ping');
   }
@@ -12885,6 +12907,9 @@ function wxFx(dt,tm,top){
 
  function stopEndTrav(){
   window.__END_TRAV={active:false,t:0};
+  if(ov&&!ov.classList.contains('h')&&window.__ONL&&window.__ONL._lastMatchMeta&&!window.__ONL._lastMatchMeta.leftAt){
+   window.__ONL._lastMatchMeta.leftAt=Date.now();
+  }
   if(ov)ov.classList.add('h');
  }
  window.hideEndRecap=stopEndTrav;
@@ -12912,7 +12937,7 @@ function wxFx(dt,tm,top){
   if(isOnline&&window.__ONL){
    const onl=window.__ONL;
    const ids=Array.from(new Set([...(onl._lastMatchMeta&&Array.isArray(onl._lastMatchMeta.participantIds)?onl._lastMatchMeta.participantIds:[]),...(Array.isArray(onl.players)?onl.players.map(p=>p.id):[]),...(typeof P!=='undefined'&&Array.isArray(P)?P.map(p=>p.id):[])]));
-   onl._lastMatchMeta={roomCode:(onl._lastMatchMeta&&onl._lastMatchMeta.roomCode)||onl.roomCode||'',participantIds:ids};
+   onl._lastMatchMeta={roomCode:(onl._lastMatchMeta&&onl._lastMatchMeta.roomCode)||onl.roomCode||'',participantIds:ids,leftAt:null};
   }
   if(emojiBar){
    emojiBar.classList.toggle('h',!isOnline);
