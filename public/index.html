@@ -1071,7 +1071,7 @@ function tbar(n=roundNo+1){
 function bktHTML(){const n=x=>x===0?`<b style="color:#ffd36b">${NAMES[0]}</b>`:TR.names[x];return TR.hist.map((ms,i)=>{const row=m=>{const f=x=>m.done&&m.w===x?`<u>${n(x)}</u>`:n(x);return`<div>${f(m.a)} <span style="opacity:.7">${m.done?m.sa+'–'+m.sb:'vs'}</span> ${f(m.b)}</div>`};
  let body;if(ms.length>4){const mine=ms.find(m=>m.a===0||m.b===0);body=(mine?row(mine):'')+`<small style="opacity:.7">${mine?ms.length-1:ms.length} ${mine?'autres ':''}matchs${ms[0].done?' joués':' en parallèle'} · ${ms.length} qualifiés${i===0?' sur 32 inscrits':''}</small>`}else body=ms.map(row).join('');
  return`<div style="margin:7px 0"><b style="color:#ffd36b">Étape ${i+1} · ${TNAME[i]}</b> <small style="opacity:.7">${TSUB[i]}</small>${body}</div>`}).join('')}
-function showBkt(t,cb,info){$('bt').textContent=t;$('bb').innerHTML=(info||'')+(cb?'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;opacity:.85">Voir le tableau des matchs</summary>'+bktHTML()+'</details>':bktHTML());bk.classList.remove('h');let d=0;const g0_=GID;
+function showBkt(t,cb,info){$('bt').textContent=t;const histBlock=(TR&&Array.isArray(TR.hist)&&TR.hist.length)?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;opacity:.82">📋 Voir l’historique (${TR.hist.length} étape${TR.hist.length>1?'s':''})</summary>${bktHTML()}</details>`:'';$('bb').innerHTML=(info||'')+histBlock;bk.classList.remove('h');let d=0;const g0_=GID;
  if(cb){const go=()=>{if(d++)return;bk.classList.add('h');bk.onclick=null;if(g0_!==GID)return;cb()};$('bc').innerHTML='<button class="act" id="bg">Jouer</button>';$('bg').onclick=go;bk.onclick=null}
  else{bk.onclick=null;const pVal=window.__lastTourPurse||0;$('bc').innerHTML='<button class="act" id="bg">Retour au menu</button>'+(pVal?' <button class="sec" id="bshop">🛒 Boutique ('+pVal+' FCFA)</button>':'');$('bg').onclick=()=>{bk.classList.add('h');(tbarE.style.display='none',tbarE.dataset.active='');phase='menu';B=[];$('res').innerHTML=t+(pVal?'<br><small style="color:#ffd36b">Pactole versé dans votre portemonnaie pour la Boutique.</small>':'');$('menu').querySelector('h1').textContent='Tournoi terminé';$('menu').classList.remove('h');resize()};if($('bshop'))$('bshop').onclick=()=>{bk.classList.add('h');(tbarE.style.display='none',tbarE.dataset.active='');phase='menu';B=[];$('menu').querySelector('h1').textContent='Tournoi terminé';$('menu').classList.remove('h');resize();if(typeof window.__openBacShop==='function')window.__openBacShop()}}}
 function simM(m,t){const pa=TR.rat[m.a]/(TR.rat[m.a]+TR.rat[m.b]);while(m.sa<t&&m.sb<t)Math.random()<pa?m.sa++:m.sb++;m.w=m.sa>m.sb?m.a:m.b}
@@ -2730,7 +2730,7 @@ function cancelIntroTravelling(){
  const el=$('intro-skip');if(el)el.style.display='none';
  if(view!==INTRO.prevView){view=INTRO.prevView;syncEyeBtn()}
 }
-window.addEventListener('keydown',e=>{if(INTRO.active){e.preventDefault();e.stopPropagation();endIntroTravelling(true)}},true);
+window.addEventListener('keydown',e=>{if(INTRO.active){if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;e.preventDefault();e.stopPropagation();endIntroTravelling(true)}},true);
 document.addEventListener('pointerdown',e=>{
  if(!INTRO.active)return;
  if(e.target&&e.target.closest&&e.target.closest('#mb'))return;
@@ -7660,7 +7660,7 @@ function setAmbMenu(){
    btn.disabled=false;
   };
   $('onl-pseudo-ok').onclick=submit;
-  $('onl-pseudo-inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
+  $('onl-pseudo-inp').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='NumpadEnter'||e.keyCode===13){e.preventDefault();submit()}});
   return ov;
  }
 
@@ -7745,7 +7745,7 @@ function setAmbMenu(){
  });
  if($('onl-prof-name')){
   $('onl-prof-name').addEventListener('keydown',(e)=>{
-   if(e.key==='Enter'){e.preventDefault();$('onl-prof-name').blur();applyOnlinePseudo($('onl-prof-name').value,true);}
+   if(e.key==='Enter'||e.key==='NumpadEnter'||e.keyCode===13){e.preventDefault();$('onl-prof-name').blur();applyOnlinePseudo($('onl-prof-name').value,true);}
   });
   $('onl-prof-name').addEventListener('change',()=>{
    applyOnlinePseudo($('onl-prof-name').value,false);
@@ -9411,9 +9411,11 @@ function setAmbMenu(){
  onlWaitChat.id='onl-wait-chat';
  onlWaitChat.style.cssText='display:none;align-items:center;gap:6px;padding:5px 7px 5px 12px;border-radius:999px;background:rgba(22,14,8,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1.5px solid rgba(255,211,107,.5);box-shadow:0 10px 28px rgba(0,0,0,.58);pointer-events:auto;width:min(330px,90vw)';
  onlWaitChat.innerHTML=`
-  <input id="onl-wait-chat-inp" type="text" maxlength="30" placeholder="Petit mot à l’adversaire…" autocomplete="off" enterkeyhint="send" style="flex:1 1 auto;min-width:0;background:transparent;border:0;outline:none;color:#fff6e5;font:600 13px/1.2 system-ui,-apple-system,sans-serif">
-  <span id="onl-wait-chat-cnt" style="font:700 10.5px/1 monospace;color:rgba(255,235,190,.62);flex:0 0 auto;user-select:none">0/30</span>
-  <button id="onl-wait-chat-send" type="button" title="Envoyer le message" style="flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,211,107,.55);background:linear-gradient(180deg,#ffd36b,#e59b32);color:#231204;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0">➤</button>
+  <form id="onl-wait-chat-form" action="javascript:void(0)" style="display:flex;align-items:center;gap:6px;width:100%;margin:0">
+   <input id="onl-wait-chat-inp" type="text" maxlength="30" placeholder="Petit mot à l’adversaire…" autocomplete="off" enterkeyhint="send" style="flex:1 1 auto;min-width:0;background:transparent;border:0;outline:none;color:#fff6e5;font:600 13px/1.2 system-ui,-apple-system,sans-serif">
+   <span id="onl-wait-chat-cnt" style="font:700 10.5px/1 monospace;color:rgba(255,235,190,.62);flex:0 0 auto;user-select:none">0/30</span>
+   <button id="onl-wait-chat-send" type="submit" title="Envoyer le message" style="flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,211,107,.55);background:linear-gradient(180deg,#ffd36b,#e59b32);color:#231204;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0">➤</button>
+  </form>
  `;
  onlWaitWrap.appendChild(onlWaitChat);
  document.body.appendChild(onlWaitWrap);
@@ -9426,8 +9428,7 @@ function setAmbMenu(){
  let _oppChatFadeTimer=null;
 
  function showOpponentTurnChat(senderName,text,color){
-  const cleanTxt=String(text||'').replace(/[
-	]+/g,' ').trim().slice(0,30);
+  const cleanTxt=String(text||'').replace(/[\r\n\t]+/g,' ').trim().slice(0,30);
   if(!cleanTxt)return;
   const col=color||'#ffd36b';
   const topStack=document.getElementById('hud-top-stack');
@@ -9469,11 +9470,12 @@ function setAmbMenu(){
  }
 
  (function initOnlineWaitChat(){
+  const form=$('onl-wait-chat-form');
   const inp=$('onl-wait-chat-inp');
   const cnt=$('onl-wait-chat-cnt');
   const sendBtn=$('onl-wait-chat-send');
-  if(!inp||!cnt||!sendBtn)return;
-  ['pointerdown','mousedown','touchstart','click','keydown','keyup'].forEach(ev=>{
+  if(!form||!inp||!cnt||!sendBtn)return;
+  ['pointerdown','mousedown','touchstart','click','keydown','keypress','keyup','beforeinput'].forEach(ev=>{
    onlWaitChat.addEventListener(ev,e=>e.stopPropagation());
   });
   let lastSentAt=0;
@@ -9485,8 +9487,7 @@ function setAmbMenu(){
   inp.addEventListener('input',updCnt);
   const doSend=()=>{
    if(!ONL.active||!cur||!cur.remote)return;
-   const raw=inp.value.replace(/[
-	]+/g,' ').trim().slice(0,30);
+   const raw=inp.value.replace(/[\r\n\t]+/g,' ').trim().slice(0,30);
    if(!raw)return;
    const now=Date.now();
    if(now-lastSentAt<900)return;
@@ -9505,9 +9506,25 @@ function setAmbMenu(){
    if(phTimer)clearTimeout(phTimer);
    phTimer=setTimeout(()=>{inp.placeholder='Petit mot à l’adversaire…';},1500);
   };
-  sendBtn.addEventListener('click',doSend);
-  inp.addEventListener('keydown',e=>{
-   if(e.key==='Enter'){
+  form.addEventListener('submit',e=>{
+   e.preventDefault();
+   doSend();
+  });
+  sendBtn.addEventListener('click',e=>{
+   e.preventDefault();
+   doSend();
+  });
+  const handleEnter=e=>{
+   if(e.isComposing)return;
+   if(e.key==='Enter'||e.key==='NumpadEnter'||e.keyCode===13||e.which===13){
+    e.preventDefault();
+    doSend();
+   }
+  };
+  inp.addEventListener('keydown',handleEnter);
+  inp.addEventListener('keypress',handleEnter);
+  inp.addEventListener('beforeinput',e=>{
+   if(e.inputType==='insertLineBreak'){
     e.preventDefault();
     doSend();
    }
@@ -10340,7 +10357,7 @@ function setAmbMenu(){
   ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
   ensureChannel(ONL.roomCode);renderOnlineLobby();sfx('ping');
  };
- $('onl-join-btn').onclick=()=>joinOnlineRoom($('onl-join-code').value);
+ $('onl-join-btn').onclick=()=>joinOnlineRoom($('onl-join-code').value);if($('onl-join-code'))$('onl-join-code').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='NumpadEnter'||e.keyCode===13){e.preventDefault();joinOnlineRoom($('onl-join-code').value)}});
  $('onl-add-bot').onclick=()=>{addRivalPlayer();renderOnlineLobby();sfx('ok')};
  const syncOnlCfgFromUI=()=>{
   if($('onl-cfg-ter')){
@@ -10639,7 +10656,7 @@ function setAmbMenu(){
  document.querySelector('.prof-pill').addEventListener('click',e=>{e.preventDefault();openName()});
  $('nm-ok').onclick=ok;$('nm-cancel').onclick=close;
  I.addEventListener('input',()=>{I.classList.remove('err');E.textContent=''});
- I.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='Escape')close()});
+ I.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='NumpadEnter'||e.keyCode===13){e.preventDefault();ok()}else if(e.key==='Escape')close()});
  M.addEventListener('pointerdown',e=>{if(e.target===M)close()});
 })();
 
@@ -10710,8 +10727,10 @@ const dbars=d=>[0,1,2].map(k=>`<i style="display:inline-block;width:5px;height:$
 const pdots=(n,cur)=>`<div style="display:flex;gap:3px;margin:0 0 3px">${Array.from({length:n},(_,i)=>`<i style="flex:1;height:6px;border-radius:3px;background:${i<cur?'#5fd07a':i===cur?'#ffd36b':'rgba(255,255,255,.22)'}"></i>`).join('')}</div>`;
 function progUpdate(){
  let h='';const inGame=!menuOpen()&&mode!=='lab';document.body.classList.toggle('lab-on',mode==='lab'&&!menuOpen());
- if(inGame&&cfg.fmt==='tournoi'&&TR){const rd=TR.rd,d=tdiff(rd),up=rd>0&&d>tdiff(rd-1)?' ▲':'';
-  h=pdots(NS,rd)+`<div><b>🏆 Étape ${rd+1}/${NS}</b> · ${TNAME[rd]} · Round ${Math.max(1,roundNo)}</div><div style="opacity:.92">IA <b style="color:${DCOL2[d]}">${DLAB[d]}</b>${up} · 💰 ${rd<NS-1?(TPRIZE[rd]?`éliminé ici : <b>${TPRIZE[rd]}</b> FCFA`:'pas de prime avant les huitièmes'):`victoire : <b>Coupe + 1200</b> FCFA`}</div>`}
+ if(inGame&&cfg.fmt==='tournoi'&&TR){const rd=TR.rd,d=tdiff(rd);
+  const phaseLbl=rd<PRE?`Phase 1 · Qualif ${rd+1}/${PRE}`:`Phase 2 · ${TNAME[rd]}`;
+  const goalLbl=rd<PRE?'Objectif : accéder au tableau final':(rd<NS-1?`Prime si éliminé : ${TPRIZE[rd]||0} FCFA`:'Finale : Coupe + 1 200 FCFA');
+  h=pdots(NS,rd)+`<div><b>🏆 ${phaseLbl}</b> · Round ${Math.max(1,roundNo)}</div><div style="opacity:.9">IA <b style="color:${DCOL2[d]}">${DLAB[d]}</b> · ${goalLbl}</div>`}
  else if(inGame&&cfg.prog&&CAR){const L=Math.min(10,CAR.lvl),d=carDiff(L),up=L>1&&d>carDiff(L-1)?' ▲':'';
   h=pdots(10,L-1)+`<div><b>🎯 Palier ${L}/10</b> · ${'❤️'.repeat(CAR.lives)}${'🖤'.repeat(3-CAR.lives)}</div><div style="opacity:.92">IA <b style="color:${DCOL2[d]}">${DLAB[d]}</b>${up} · 💰 réussite : <b>+${CREW[L-1]}</b> FCFA</div>`}
  if(progbar._h!==h){progbar._h=h;progbar.innerHTML=h}
@@ -10722,28 +10741,60 @@ function progUpdate(){
 hud=(function(_h){return function(){_h.apply(this,arguments);progUpdate()}})(hud);
 setInterval(()=>{if(menuOpen()&&WX.set){WX.set=0;WX.rain=0;WX.mist=0;WX.sun=1;WX.lvl=0;WX.pw=0;WX.bx=WX.by=WX.ax=WX.ay=WX.gx=WX.gy=0;WX.fr=WX.mus=1;wxbar._h='';if(DEC.ready&&DEC.rain)decorRebuild()}progUpdate()},400);
 
-/* ---------- Tournoi : carte de mission digeste & sans débordement ---------- */
-function tourLadder(){
- const chip=(st,lbl,ic,pz)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;overflow:hidden;padding:4px 6px;border-radius:8px;border:1px solid ${st==='cur'?'#ffd36b':'rgba(255,255,255,.1)'};background:${st==='cur'?'rgba(255,211,107,.18)':st==='done'?'rgba(80,200,120,.14)':'rgba(255,255,255,.04)'};opacity:${st==='todo'?.72:1};font-size:11px;box-sizing:border-box"><span style="min-width:0;flex:1;font-weight:${st==='cur'?800:600};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${st==='done'?'✓ ':st==='cur'?'▶ ':''}${lbl}</span><span style="flex-shrink:0;white-space:nowrap;font-size:10.5px">${ic}${pz?` <b style="color:#ffd36b">${pz}</b>`:''}</span></div>`;
- const preSt=TR.rd<PRE?'cur':'done',preIdx=Math.min(TR.rd,PRE-1);
- let h='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:6px;width:100%;box-sizing:border-box">';
- h+=chip(preSt,`Qualif. ${Math.min(TR.rd+1,PRE)}/${PRE}`,wxIcons(TWXS[preIdx]),'');
- for(let i=PRE;i<NS;i++){
-  const st=i<TR.rd?'done':i===TR.rd?'cur':'todo';
-  const pz=i===NS-1?'🏆1200':(TPRIZE[i]?'+'+TPRIZE[i]:'');
-  h+=chip(st,TNAME[i],wxIcons(TWXS[i]),pz);
+/* ---------- Tournoi : carte de mission claire avec repère d'étape et explication ---------- */
+function tourStageExplain(rd){
+ if(rd < PRE - 1){
+  return `<b>Phase 1 · Qualifications (${rd + 1}/${PRE}) :</b> remporter 10 duels d’affilée qualifie pour le tableau final à 32 joueurs (les primes débutent en huitièmes).`;
  }
- return h+'</div>';
+ if(rd === PRE - 1){
+  return `<b>Dernier match qualificatif (${PRE}/${PRE}) :</b> une victoire vous ouvre les portes des Seizièmes de finale !`;
+ }
+ if(rd === PRE){
+  return `<b>Phase 2 · Tableau final (32 joueurs) :</b> passez les Seizièmes pour atteindre les Huitièmes et débloquer les primes FCFA.`;
+ }
+ if(rd < NS - 1){
+  return `<b>Phase 2 · Élimination directe :</b> gagnez ce duel pour accéder au tour suivant (prime assurée : <b>+${TPRIZE[rd]} FCFA</b>).`;
+ }
+ return `<b>Grande Finale :</b> battez votre dernier adversaire pour soulever la Coupe et remporter <b>1 200 FCFA</b> !`;
 }
+
+function tourLadder(){
+ const isQual = TR.rd < PRE;
+ const steps = [
+  { lbl: isQual ? `Qualifs ${TR.rd + 1}/${PRE}` : 'Qualifs', st: isQual ? 'cur' : 'done' },
+  { lbl: '16es', st: TR.rd < 10 ? 'todo' : TR.rd === 10 ? 'cur' : 'done' },
+  { lbl: '8es',  st: TR.rd < 11 ? 'todo' : TR.rd === 11 ? 'cur' : 'done' },
+  { lbl: 'Quarts', st: TR.rd < 12 ? 'todo' : TR.rd === 12 ? 'cur' : 'done' },
+  { lbl: 'Demies', st: TR.rd < 13 ? 'todo' : TR.rd === 13 ? 'cur' : 'done' },
+  { lbl: 'Finale', st: TR.rd < 14 ? 'todo' : 'cur' }
+ ];
+ const track = steps.map(s => `
+  <div style="flex:1;min-width:0;text-align:center;padding:6px 3px;border-radius:9px;
+   border:1.5px solid ${s.st==='cur'?'#ffd36b':s.st==='done'?'rgba(95,208,122,.45)':'rgba(255,255,255,.12)'};
+   background:${s.st==='cur'?'rgba(255,211,107,.20)':s.st==='done'?'rgba(80,200,120,.14)':'rgba(255,255,255,.03)'};
+   opacity:${s.st==='todo'?.58:1}">
+   <div style="font-size:10.5px;font-weight:800;color:${s.st==='cur'?'#ffd36b':s.st==='done'?'#8fe6a8':'#e8d6b8'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+    ${s.st==='done'?'✓ ':''}${s.lbl}
+   </div>
+  </div>`).join('');
+
+ return `
+  <div style="display:flex;gap:4px;margin-bottom:8px">${track}</div>
+  <div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,211,107,.22);font-size:12px;line-height:1.42;color:#f4e3c3;margin-bottom:8px">
+   🧭 ${tourStageExplain(TR.rd)}
+  </div>`;
+}
+
 function tourCard(opp){
- const rd=TR.rd,d=tdiff(rd),t=TTG[rd],ter=(TERS[TR.ters[rd]]||TER).nom;
- const stake=rd<NS-1?(TPRIZE[rd]?`Prime : <b>+${TPRIZE[rd]} FCFA</b>`:'Sans prime'):'<b>Pactole : +1200 FCFA</b>';
+ const rd = TR.rd, d = tdiff(rd), t = TTG[rd], ter = (TERS[TR.ters[rd]] || TER).nom;
+ const stake = rd < NS - 1 ? (TPRIZE[rd] ? `+${TPRIZE[rd]} FCFA` : 'Qualification') : '🏆 1 200 FCFA';
  return `${tourLadder()}
-<div style="padding:8px 10px;border-radius:10px;background:rgba(255,211,107,.10);border:1px solid rgba(255,211,107,.28);font-size:12px;line-height:1.5;word-break:break-word;box-sizing:border-box">
-<div>🎯 <b>${TR.names[opp]}</b> · <b>${t} round${t>1?'s':''}</b> · IA <b style="color:${DCOL2[d]}">${DLAB[d]}</b></div>
-<div>🌍 ${ter} · ${wxText(TWXS[rd])}</div>
-<div>💰 ${stake}</div>
-</div>`;
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:9px 10px;border-radius:11px;background:rgba(255,211,107,.09);border:1px solid rgba(255,211,107,.28);font-size:12px">
+   <div><small style="opacity:.72;display:block">Adversaire</small><b>🎯 ${TR.names[opp]}</b></div>
+   <div><small style="opacity:.72;display:block">Niveau &amp; Format</small><b style="color:${DCOL2[d]}">${DLAB[d]}</b> · ${t} round${t>1?'s':''}</div>
+   <div><small style="opacity:.72;display:block">Arène</small><b>${ter}</b> · ${wxIcons(TWXS[rd])}</div>
+   <div><small style="opacity:.72;display:block">Enjeu</small><b style="color:#ffd36b">${stake}</b></div>
+  </div>`;
 }
 
 /* ---------- Carrière : 10 paliers, 3 vies ---------- */
@@ -10751,28 +10802,64 @@ function carDiff(L){return Math.max(0,Math.min(2,(CAR?CAR.base:1)+(L>=8?1:L>=4?0
 function carRule(L){const t=PRG[L-1],ex=L<=3?0:L<=6?1:2,pri=L<5?0:L<9?1:2,chr=L<6?0:[20,18,15,12,10][L-6],r=[`Cadre : ${t[6]}`];
  r.push(['Sorties simples : chaque bille sortie est à toi','Série : dès la 2e sortie d’affilée, +1 bille de prime','Sans-dam exigé : +2 billes de prime si tu le réussis'][ex]);
  if(pri)r.push(`Bille prisonnière : −${pri} bille${pri>1?'s':''}`);if(chr)r.push(`⏱ ${chr} s par tir`);return r}
+function carRulesTags(L){
+ const t = PRG[L - 1];
+ const tags = [
+  `📐 ${t[6].split('·')[0].trim()}`,
+  ['⚪ Sorties simples', '🔥 Série (+1 bille dès 2 sorties)', '👑 Sans-dam (+2 billes)'][L <= 3 ? 0 : L <= 6 ? 1 : 2]
+ ];
+ if (t[5]) tags.push(`🎯 ${t[5]} tirs max`);
+ if (t[8]) {
+  const c = t[8];
+  if (c[0] === 'alt') tags.push('🔄 Alterner les techniques');
+  else if (c[0] === 'no') tags.push(`🚫 Sans ${c[1].join('/')}`);
+  else if (c[0] === 'only') tags.push(`✅ Uniquement ${c[1].join(' ou ')}`);
+ }
+ const pri = L < 5 ? 0 : L < 9 ? 1 : 2;
+ if (pri) tags.push(`⚠️ Prisonnière −${pri}`);
+ const chr = L < 6 ? 0 : [20, 18, 15, 12, 10][L - 6];
+ if (chr) tags.push(`⏱ ${chr}s/tir`);
+ return tags.map(txt => `<span style="padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.12);font-size:11px;white-space:nowrap">${txt}</span>`).join('');
+}
 function carJudge(){const me=P[0].pile,oth=P.slice(1).filter(p=>!p.out).map(p=>p.pile),mx=oth.length?Math.max(...oth):-1,L=CAR.lvl;
  if(me>mx){const g=CREW[L-1];CAR.gain+=g;try{window.__bacEco.add(g)}catch(e){}CAR.res={ok:1,L,g};CAR.lvl++}
  else if(me===mx)CAR.res={tie:1,L};else{CAR.lives--;CAR.res={ko:1,L}}}
 const carOv=document.createElement('div');carOv.id='car-ov';carOv.className='ov h';
 carOv.innerHTML='<div class="card" style="max-width:430px"><h1 id="car-t" style="font-size:21px"></h1><div id="car-b" style="font-size:13px;line-height:1.5"></div><button class="act" id="car-go" type="button"></button></div>';document.body.appendChild(carOv);
 function carCard(cb){
- const L=CAR.lvl,d=carDiff(L),r=CAR.res;CAR.res=null;
- const head=r?(r.ok?`<div style="padding:6px 9px;border-radius:9px;background:rgba(80,200,120,.18);margin-bottom:6px;font-size:12px">✅ <b>Palier ${r.L} réussi</b> · +${r.g} FCFA</div>`:r.tie?`<div style="padding:6px 9px;border-radius:9px;background:rgba(255,211,107,.15);margin-bottom:6px;font-size:12px">🤝 <b>Égalité</b> : palier ${r.L} rejoué</div>`:`<div style="padding:6px 9px;border-radius:9px;background:rgba(229,72,59,.2);margin-bottom:6px;font-size:12px">❌ <b>Palier ${r.L} raté</b> · ${CAR.lives} vie${CAR.lives>1?'s':''} restante${CAR.lives>1?'s':''}</div>`):'';
- const cells=Array.from({length:10},(_,i)=>{
-  const st=i+1<L?'done':i+1===L?'cur':'todo';
-  return `<div style="text-align:center;padding:3px 1px;border-radius:8px;border:1px solid ${st==='cur'?'#ffd36b':'rgba(255,255,255,.12)'};background:${st==='cur'?'rgba(255,211,107,.18)':st==='done'?'rgba(80,200,120,.16)':'rgba(255,255,255,.04)'};opacity:${st==='todo'?.72:1}"><div style="font-size:10.5px;font-weight:800;color:${st==='cur'?'#ffd36b':'#f6e9d0'}">${st==='done'?'✓':i+1}</div><div style="font-size:10px">${wxIcons(CWX[i])}</div><div style="font-size:9px;color:#ffd36b">+${CREW[i]}</div></div>`;
+ const L = CAR.lvl, d = carDiff(L), r = CAR.res; CAR.res = null;
+ const head = r ? (r.ok
+  ? `<div style="padding:6px 9px;border-radius:9px;background:rgba(80,200,120,.18);margin-bottom:8px;font-size:12px">✅ <b>Palier ${r.L} réussi</b> · +${r.g} FCFA</div>`
+  : r.tie
+  ? `<div style="padding:6px 9px;border-radius:9px;background:rgba(255,211,107,.15);margin-bottom:8px;font-size:12px">🤝 <b>Égalité</b> : palier ${r.L} rejoué</div>`
+  : `<div style="padding:6px 9px;border-radius:9px;background:rgba(229,72,59,.2);margin-bottom:8px;font-size:12px">❌ <b>Palier ${r.L} raté</b> · ${CAR.lives} vie${CAR.lives>1?'s':''} restante${CAR.lives>1?'s':''}</div>`) : '';
+
+ const steps = Array.from({ length: 10 }, (_, i) => {
+  const st = i + 1 < L ? 'done' : i + 1 === L ? 'cur' : 'todo';
+  return `<div style="text-align:center;padding:5px 0;border-radius:8px;font-size:11.5px;font-weight:800;
+   border:1px solid ${st==='cur'?'#ffd36b':st==='done'?'rgba(95,208,122,.4)':'rgba(255,255,255,.1)'};
+   background:${st==='cur'?'rgba(255,211,107,.22)':st==='done'?'rgba(80,200,120,.14)':'rgba(255,255,255,.03)'};
+   color:${st==='cur'?'#ffd36b':st==='done'?'#8fe6a8':'rgba(246,233,208,.55)'}">${st==='done'?'✓':i+1}</div>`;
  }).join('');
- const rivals=NAMES.slice(1,cfg.n).join(', ')||'ton rival';
- const rulesShort=carRule(L).slice(0,3).join(' · ');
- $('car-t').textContent=`Palier ${L}/10 · ${'❤️'.repeat(CAR.lives)}${'🖤'.repeat(3-CAR.lives)}`;
- $('car-b').innerHTML=head+`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:7px">${cells}</div>
-<div style="padding:8px 10px;border-radius:10px;background:rgba(255,211,107,.10);border:1px solid rgba(255,211,107,.28);font-size:12.5px;line-height:1.5">
-<div>🎯 Battre <b>${rivals}</b> · Gain <b>+${CREW[L-1]} FCFA</b>${L===10?` (+${CBONUS})`:''} · IA <b style="color:${DCOL2[d]}">${DLAB[d]}</b></div>
-<div>🌍 ${TERS[PRG[L-1][3]].nom} · ${wxText(CWX[L-1])}</div>
-<div style="opacity:.88;font-size:11.5px;margin-top:2px">${rulesShort}</div>
-</div>`;
- $('car-go').textContent=`Jouer le palier ${L} ▶`;carOv.classList.remove('h');$('car-go').onclick=()=>{carOv.classList.add('h');cb()};
+
+ const rivals = NAMES.slice(1, cfg.n).join(', ') || 'ton rival';
+ $('car-t').textContent = `Carrière · Palier ${L}/10`;
+ $('car-b').innerHTML = head + `
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;opacity:.9">
+   <span>Vies : <b>${'❤️'.repeat(CAR.lives)}${'🖤'.repeat(3 - CAR.lives)}</b></span>
+   <span>Gain palier : <b style="color:#ffd36b">+${CREW[L - 1]} FCFA</b>${L === 10 ? ` (+${CBONUS})` : ''}</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-bottom:10px">${steps}</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:9px 10px;border-radius:11px;background:rgba(255,211,107,.09);border:1px solid rgba(255,211,107,.28);font-size:12px;margin-bottom:8px">
+   <div><small style="opacity:.72;display:block">Objectif</small><b>🎯 Battre ${rivals}</b></div>
+   <div><small style="opacity:.72;display:block">Difficulté IA</small><b style="color:${DCOL2[d]}">${DLAB[d]}</b></div>
+   <div><small style="opacity:.72;display:block">Terrain</small><b>${TERS[PRG[L - 1][3]].nom}</b></div>
+   <div><small style="opacity:.72;display:block">Météo</small><b>${wxText(CWX[L - 1])}</b></div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px">${carRulesTags(L)}</div>`;
+ $('car-go').textContent = `▶ Jouer le palier ${L}`;
+ carOv.classList.remove('h');
+ $('car-go').onclick = () => { carOv.classList.add('h'); cb(); };
 }
 newRound=(function(_nr){return function(){
  if(cfg&&cfg.prog&&CAR&&!CAR.go){CAR.judged=0;
@@ -12647,9 +12734,10 @@ function wxFx(dt,tm,top){
         const bc = document.getElementById('bc');
         if (bt) bt.textContent = t;
         if (bb) {
-          bb.innerHTML = (info || '') + (cb
-            ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;opacity:.85">Voir le tableau des matchs</summary>' + bktHTML() + '</details>'
-            : bktHTML());
+          const histBlock = (typeof TR !== 'undefined' && TR && Array.isArray(TR.hist) && TR.hist.length)
+            ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;opacity:.82">📋 Voir l’historique (${TR.hist.length} étape${TR.hist.length>1?'s':''})</summary>${bktHTML()}</details>`
+            : '';
+          bb.innerHTML = (info || '') + histBlock;
         }
         bk.classList.remove('h');
         bk.onclick = null;
