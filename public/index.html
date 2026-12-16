@@ -6611,6 +6611,10 @@ function setAmbMenu(){
 
  function onlHandleMsg(msg){
   if(!msg||msg.sender===ONL.myId)return;
+  if(msg.type==='end_emoji'){
+   if(typeof window.__handleEndEmojiMsg==='function')window.__handleEndEmojiMsg(msg);
+   return;
+  }
   if(msg.type==='pong'&&typeof msg.t==='number'){
    const rtt=Math.max(1,Math.round(performance.now()-msg.t));
    const me=ONL.players.find(p=>p.id===ONL.myId);
@@ -6662,7 +6666,13 @@ function setAmbMenu(){
      return;
     }
     if(ONL.players.some(p=>p.id===msg.sender))return;
-    // En salon public (pré-séance), intégration directe dans la partie en cours
+    // Les pré-séances compétitions n'acceptent pas les joueurs qui rejoignent en cours si déjà lancées
+    const _isPublicComp=String(ONL.roomCode||'').startsWith('PUB-')&&(ONL.kind==='tournoi'||PUBLIC_PRESESSIONS.some(x=>x.code===ONL.roomCode&&x.kind==='tournoi'));
+    if(_isPublicComp){
+     if(ONL.bc){try{ONL.bc.postMessage({type:'join_refused',target:msg.sender,sender:ONL.myId,reason:'comp_started'})}catch(e){}}
+     return;
+    }
+    // En salon public match unique (pré-séance), intégration directe dans la partie en cours
     if(String(ONL.roomCode||'').startsWith('PUB-')){
      if(integrateMidGamePlayer(msg.sender,reqName,msg.ping||24)){
       if(ONL.bc){
@@ -6712,6 +6722,27 @@ function setAmbMenu(){
    return;
   }
   if(msg.type==='join_refused'&&msg.target===ONL.myId){
+   if(msg.reason==='comp_started'){
+    clearPublicPreTimer();
+    if(ONL._pubHostClaimTimer){clearTimeout(ONL._pubHostClaimTimer);ONL._pubHostClaimTimer=null}
+    const _refPs=ONL.inPublicPre;
+    ONL.inPublicPre=null;
+    ONL.activePreId=null;
+    if(typeof closePreWaitModal==='function')closePreWaitModal();
+    closeChannel();
+    ONL.roomCode=genCode();
+    ONL.isHost=true;
+    ONL.players=[{id:ONL.myId,name:getMyPlayerName(),remote:false,isHuman:true,ping:14}];
+    if(_refPs){
+     if(!ONL.pubWaiting)ONL.pubWaiting={};
+     if(!ONL.pubWaiting[_refPs.id])ONL.pubWaiting[_refPs.id]={};
+     ONL.pubWaiting[_refPs.id][msg.sender||'host']={ts:Date.now(),inProgress:true,roundNo:1};
+    }
+    showOnlToast('🔒 Cette compétition est déjà lancée et n’accepte plus de nouveaux joueurs.',true);
+    sfx('miss');
+    renderOnlineLobby();
+    return;
+   }
    closeChannel();
    ONL.roomCode='';
    ONL.isHost=true;
@@ -8029,6 +8060,10 @@ function setAmbMenu(){
      return;
     }
     if(msg.sender===ONL.myId)return;
+    if(msg.type==='end_emoji'){
+     if(typeof window.__handleEndEmojiMsg==='function')window.__handleEndEmojiMsg(msg);
+     return;
+    }
     if(msg.type==='pub_wait'&&msg.sender){
      if(!ONL.pubWaiting)ONL.pubWaiting={};
      for(const k in ONL.pubWaiting){
@@ -8844,6 +8879,9 @@ function setAmbMenu(){
  }
 
  function exitEliminatedFromPreSession(stageName,winnerName,rowsHtml,botsOnly){
+  const _prevCode=ONL.roomCode;
+  const _prevIds=Array.from(new Set([...(ONL._lastMatchMeta&&Array.isArray(ONL._lastMatchMeta.participantIds)?ONL._lastMatchMeta.participantIds:[]),...(Array.isArray(P)?P.map(p=>p.id):[]),...(Array.isArray(ONL.players)?ONL.players.map(p=>p.id):[])]));
+  if(_prevCode)ONL._lastMatchMeta={roomCode:_prevCode,participantIds:_prevIds};
   if(ONL.bc){
    try{ONL.bc.postMessage({type:'leave',sender:ONL.myId,name:getMyPlayerName(),wasHost:!!ONL.isHost,explicit:true,eliminated:true})}catch(e){}
   }
@@ -8885,6 +8923,13 @@ function setAmbMenu(){
  function joinPublicPreSession(ps){
   if(!ps)return;
   const isComp=ps.kind==='tournoi';
+  const _preInfo=getPublicWaitInfo(ps.id);
+  if(isComp&&(_preInfo.inProgress||(ONL.active&&ONL.roomCode===ps.code))){
+   sfx('miss');
+   showOnlToast('🔒 Cette compétition est déjà lancée et n’accepte plus de nouveaux joueurs.',true);
+   renderPublicPreSessions();
+   return;
+  }
   if(isComp&&ps.mise>0){
    const curB=ldOnlVault().marbles||0;
    if(curB<ps.mise){
@@ -9019,8 +9064,11 @@ function setAmbMenu(){
     const isComp=ps.kind==='tournoi';
     const wi=waitInfos[idx]||{count:0,inProgress:false,roundNo:0};
     const wCount=wi.count||0;
+    const lockedComp=isComp&&wi.inProgress&&!isCur;
     const waitBadge=wi.inProgress
-     ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,180,60,.24);border:1px solid rgba(255,211,107,.6);color:#ffd36b;font-weight:800">🎮 En cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`
+     ?(isComp
+      ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,110,90,.2);border:1px solid rgba(255,130,110,.52);color:#ffb4a8;font-weight:800">🔒 En cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`
+      :`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,180,60,.24);border:1px solid rgba(255,211,107,.6);color:#ffd36b;font-weight:800">🎮 En cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`)
      :(wCount>0
       ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(45,189,110,.24);border:1px solid rgba(143,230,168,.5);color:#8fe6a8;font-weight:800">👥 ${wCount} en attente</small>`
       :`<small style="margin-left:6px;opacity:.58">0 en attente</small>`);
@@ -9028,10 +9076,10 @@ function setAmbMenu(){
      ?`<div style="font-size:11px;opacity:.88;margin-top:3px;color:#f5dec0">Quart → Demi → Finale · 💰 <b style="color:#ffd36b">Pactole ${ps.pactole} billes</b> · ${WX_LABELS[ps.wx]||ps.wx} · ${LAY_LABELS[ps.lay]||ps.lay}</div>`
      :`<div style="font-size:11px;opacity:.78;margin-top:3px;color:#e8d6bc">${WX_LABELS[ps.wx]||ps.wx} · ${LAY_LABELS[ps.lay]||ps.lay} · ${ps.start} billes · ${ps.rounds||2} manche${(ps.rounds||2)>1?'s':''}</div>`;
     return `
-    <div class="onl-prow" data-join-pre="${ps.id}" style="flex-wrap:wrap;gap:6px;cursor:pointer;${isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':(isComp?'border-color:rgba(255,211,107,.48);background:rgba(255,190,65,.09);':(wi.inProgress?'border-color:rgba(255,211,107,.45);background:rgba(255,180,60,.08);':''))}">
+    <div class="onl-prow" ${lockedComp?'':`data-join-pre="${ps.id}"`} style="flex-wrap:wrap;gap:6px;cursor:${lockedComp?'not-allowed':'pointer'};${lockedComp?'opacity:.76;border-color:rgba(255,130,110,.45);background:rgba(60,22,16,.45);':(isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':(isComp?'border-color:rgba(255,211,107,.48);background:rgba(255,190,65,.09);':(wi.inProgress?'border-color:rgba(255,211,107,.45);background:rgba(255,180,60,.08);':'')))}">
      <span style="flex:1 1 210px;min-width:0">
       <div>
-       <span class="onl-dot" style="background:${isCur||wi.inProgress?'#ffd36b':(isComp?'#f5a623':(wCount>0?'#2dbd6e':'#777'))}"></span>
+       <span class="onl-dot" style="background:${lockedComp?'#ff7a68':(isCur||wi.inProgress?'#ffd36b':(isComp?'#f5a623':(wCount>0?'#2dbd6e':'#777')))}"></span>
        <b>${ps.title}</b>
        <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
        ${waitBadge}
@@ -9039,9 +9087,11 @@ function setAmbMenu(){
       ${metaTxt}
      </span>
      <span>
-      ${isCur
-       ?`<small style="color:#8fe6a8;font-weight:800">⏳ ${ONL._pubWaitLeft||0}s…</small>`
-       :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:5px 11px;font-size:12px;background:${isComp?'rgba(255,190,65,.24)':(wi.inProgress?'rgba(255,180,60,.22)':'rgba(45,189,110,.22)')};border-color:${isComp?'rgba(255,211,107,.65)':(wi.inProgress?'rgba(255,211,107,.55)':'rgba(143,230,168,.5)')};color:${isComp?'#fff2c2':(wi.inProgress?'#ffe7a8':'#c8f7d6')}">▶ ${wi.inProgress?'Rejoindre la partie':'Rejoindre'}</button>`}
+      ${lockedComp
+       ?`<span style="display:inline-block;padding:5px 10px;font-size:11.5px;border-radius:8px;background:rgba(255,110,90,.16);border:1px solid rgba(255,130,110,.45);color:#ffb4a8;font-weight:700">🔒 Déjà lancée</span>`
+       :(isCur
+        ?`<small style="color:#8fe6a8;font-weight:800">⏳ ${ONL._pubWaitLeft||0}s…</small>`
+        :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:5px 11px;font-size:12px;background:${isComp?'rgba(255,190,65,.24)':(wi.inProgress?'rgba(255,180,60,.22)':'rgba(45,189,110,.22)')};border-color:${isComp?'rgba(255,211,107,.65)':(wi.inProgress?'rgba(255,211,107,.55)':'rgba(143,230,168,.5)')};color:${isComp?'#fff2c2':(wi.inProgress?'#ffe7a8':'#c8f7d6')}">▶ ${wi.inProgress?'Rejoindre la partie':'Rejoindre'}</button>`)}
      </span>
     </div>`;
    };
@@ -9063,6 +9113,11 @@ function setAmbMenu(){
 
  function integrateMidGamePlayer(uid,name,ping){
   if(!ONL.active)return false;
+  const _isPubComp=String(ONL.roomCode||'').startsWith('PUB-')&&(ONL.kind==='tournoi'||PUBLIC_PRESESSIONS.some(x=>x.code===ONL.roomCode&&x.kind==='tournoi'));
+  if(_isPubComp&&!P.some(p=>p.id===uid))return false;
+  if(ONL._lastMatchMeta&&Array.isArray(ONL._lastMatchMeta.participantIds)&&!ONL._lastMatchMeta.participantIds.includes(uid)){
+   ONL._lastMatchMeta.participantIds.push(uid);
+  }
   const stCap=(ONL.duelCfg&&ONL.duelCfg.start)||cfg.start||15;
   const missedRounds=Math.max(0,(typeof roundNo==='number'?roundNo:1)-1);
   // Aucune déduction de billes lorsqu'un joueur rejoint après une ou plusieurs manches terminées
@@ -9555,6 +9610,8 @@ function setAmbMenu(){
   }
   ONL.rareInPlay=(hasMultiHumansLaunch&&rareId)?(cat.find(m=>m.id===rareId)||null):null;
   ONL.rareWon=null;
+  ONL._lastMatchMeta={roomCode:ONL.roomCode,participantIds:ONL.players.map(p=>p.id)};
+  if(typeof broadcastPublicWaitStatus==='function')broadcastPublicWaitStatus();
   if(netCfg&&netCfg.duelCfg)ONL.duelCfg=netCfg.duelCfg;
   if(!fromNet&&!ONL.duelCfg&&$('onl-cfg-ter')){
    ONL.duelCfg={
@@ -12632,7 +12689,7 @@ function wxFx(dt,tm,top){
 <!-- ===== FENÊTRE RÉCAPITULATIF FIN DE PARTIE (AU STADE + TRAVELLING DOUX) ===== -->
 <style id="end-recap-css">
 #end-recap-ov{
- position:fixed;inset:0;z-index:9200;display:flex;align-items:center;justify-content:center;
+ position:fixed;inset:0;z-index:9200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
  padding:16px;background:radial-gradient(ellipse at center,rgba(12,8,5,.32) 0%,rgba(8,5,3,.64) 100%);
  backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px);
  transition:opacity .35s ease;
@@ -12640,7 +12697,7 @@ function wxFx(dt,tm,top){
 #end-recap-ov.h,#end-recap-ov .h{display:none!important}
 #cfg-modal{z-index:9500!important}
 .er-card{
- width:min(430px,94vw);max-height:86vh;overflow-y:auto;
+ width:min(430px,94vw);max-height:78vh;overflow-y:auto;
  background:linear-gradient(165deg,rgba(36,22,13,.90),rgba(20,12,7,.92));
  border:1.5px solid rgba(255,211,107,.45);border-radius:20px;
  box-shadow:0 20px 54px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,235,180,.22);
@@ -12664,6 +12721,38 @@ function wxFx(dt,tm,top){
 }
 .er-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .er-actions button{flex:1 1 135px;min-height:44px;font-weight:800;border-radius:12px;cursor:pointer}
+.er-emojis{
+ display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+ padding:8px 14px;border-radius:999px;max-width:94vw;
+ background:linear-gradient(165deg,rgba(32,20,12,.94),rgba(18,11,6,.95));
+ border:1.5px solid rgba(255,211,107,.42);
+ box-shadow:0 12px 30px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,235,180,.18);
+}
+.er-emojis button{
+ width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.15);
+ background:rgba(255,255,255,.07);font-size:21px;line-height:1;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;padding:0;
+ transition:transform .14s ease,background .14s ease,border-color .14s ease;
+}
+.er-emojis button:hover{transform:translateY(-2px) scale(1.08);background:rgba(255,211,107,.18);border-color:rgba(255,211,107,.5)}
+.er-emojis button:active{transform:scale(1.22);background:rgba(255,211,107,.28)}
+#onl-emoji-stage{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
+.onl-float-emoji{
+ position:absolute;bottom:14%;display:flex;flex-direction:column;align-items:center;
+ animation:onlEmojiRise 2.6s cubic-bezier(.18,.82,.32,1) forwards;will-change:transform,opacity;
+}
+.onl-float-emoji .em{font-size:40px;line-height:1;filter:drop-shadow(0 4px 12px rgba(0,0,0,.6))}
+.onl-float-emoji .nm{
+ margin-top:3px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;
+ background:rgba(20,12,7,.9);color:#ffd36b;border:1px solid rgba(255,211,107,.45);
+ box-shadow:0 3px 10px rgba(0,0,0,.45);white-space:nowrap;
+}
+@keyframes onlEmojiRise{
+ 0%{opacity:0;transform:translate3d(0,18px,0) scale(.62)}
+ 14%{opacity:1;transform:translate3d(0,-16px,0) scale(1.1)}
+ 78%{opacity:1;transform:translate3d(0,-220px,0) scale(1)}
+ 100%{opacity:0;transform:translate3d(0,-290px,0) scale(.9)}
+}
 </style>
 <div id="end-recap-ov" class="h" role="dialog" aria-modal="true" aria-labelledby="end-recap-winner">
  <div class="er-card">
@@ -12676,6 +12765,14 @@ function wxFx(dt,tm,top){
    <button type="button" class="sec" id="end-recap-quit">Quitter</button>
   </div>
  </div>
+ <div class="er-emojis h" id="end-recap-emojis" role="group" aria-label="Réactions">
+  <button type="button" data-em="😂" title="Rire">😂</button>
+  <button type="button" data-em="😡" title="Fâché">😡</button>
+  <button type="button" data-em="😢" title="Pleurer">😢</button>
+  <button type="button" data-em="👏" title="Bravo">👏</button>
+  <button type="button" data-em="🔥" title="Incroyable">🔥</button>
+  <button type="button" data-em="🤯" title="Choc">🤯</button>
+ </div>
 </div>
 <script>
 (function(){
@@ -12686,7 +12783,105 @@ function wxFx(dt,tm,top){
  const badgeEl=document.getElementById('end-recap-badge');
  const nextBtn=document.getElementById('end-recap-next');
  const quitBtn=document.getElementById('end-recap-quit');
+ const emojiBar=document.getElementById('end-recap-emojis');
  let curOpts=null;
+ const seenEmojiIds=new Set();
+
+ function ensureEmojiStage(){
+  let st=document.getElementById('onl-emoji-stage');
+  if(!st){
+   st=document.createElement('div');
+   st.id='onl-emoji-stage';
+   document.body.appendChild(st);
+  }
+  return st;
+ }
+
+ window.__spawnEndEmoji=function(emoji,senderName,isMe){
+  if(!emoji)return;
+  const st=ensureEmojiStage();
+  const el=document.createElement('div');
+  el.className='onl-float-emoji';
+  const leftPct=16+Math.random()*68;
+  el.style.left=leftPct.toFixed(1)+'%';
+  const emSpan=document.createElement('span');
+  emSpan.className='em';
+  emSpan.textContent=emoji;
+  const nmSpan=document.createElement('span');
+  nmSpan.className='nm';
+  nmSpan.textContent=isMe?'Vous':(senderName||'Joueur');
+  el.appendChild(emSpan);
+  el.appendChild(nmSpan);
+  st.appendChild(el);
+  setTimeout(()=>{if(el.parentNode)el.parentNode.removeChild(el);},2750);
+ };
+
+ window.__handleEndEmojiMsg=function(msg){
+  if(!msg||!msg.emoji)return;
+  const onl=window.__ONL;
+  if(!onl)return;
+  if(msg.eid){
+   if(seenEmojiIds.has(msg.eid))return;
+   seenEmojiIds.add(msg.eid);
+   if(seenEmojiIds.size>120){
+    const first=seenEmojiIds.values().next().value;
+    seenEmojiIds.delete(first);
+   }
+  }
+  const meta=onl._lastMatchMeta;
+  const inCurrent=(onl.roomCode&&msg.roomCode&&msg.roomCode===onl.roomCode)
+   ||(Array.isArray(onl.players)&&onl.players.some(p=>p.id===msg.sender))
+   ||(typeof P!=='undefined'&&Array.isArray(P)&&P.some(p=>p.id===msg.sender));
+  const inLast=meta&&(
+   (meta.roomCode&&msg.roomCode&&msg.roomCode===meta.roomCode)
+   ||(Array.isArray(meta.targets)&&meta.targets.includes(onl.myId))
+   ||(Array.isArray(meta.participantIds)&&meta.participantIds.includes(msg.sender))
+  );
+  if(inCurrent||inLast){
+   window.__spawnEndEmoji(msg.emoji,msg.fromName||'Joueur',false);
+   if(typeof sfx==='function')sfx('ping');
+  }
+ };
+
+ function sendEndEmoji(em){
+  const onl=window.__ONL;
+  if(!onl)return;
+  const myName=(typeof cleanName==='function'&&document.getElementById('pname')?cleanName(document.getElementById('pname').value):'')||'Joueur';
+  const meta=onl._lastMatchMeta||{roomCode:onl.roomCode||'',participantIds:Array.isArray(onl.players)?onl.players.map(p=>p.id):[]};
+  const targets=Array.from(new Set([...(Array.isArray(meta.participantIds)?meta.participantIds:[]),...(Array.isArray(onl.players)?onl.players.map(p=>p.id):[]),...(typeof P!=='undefined'&&Array.isArray(P)?P.map(p=>p.id):[])]));
+  const eid=onl.myId+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+  seenEmojiIds.add(eid);
+  window.__spawnEndEmoji(em,myName,true);
+  if(typeof ac==='function')ac();
+  if(typeof sfx==='function')sfx('ping');
+  const payload={
+   type:'end_emoji',
+   eid,
+   sender:onl.myId,
+   fromName:myName,
+   emoji:em,
+   roomCode:meta.roomCode||onl.roomCode||'',
+   targets
+  };
+  if(onl.bc){
+   try{onl.bc.postMessage(payload);}catch(e){}
+  }
+  const raw=JSON.stringify(payload);
+  if(onl.duelWs&&onl.duelWs.readyState===1){
+   try{onl.duelWs.send(raw);}catch(e){}
+  }else if(onl.duelWs&&onl.duelWs.readyState===0){
+   onl.duelWs.addEventListener('open',()=>{try{onl.duelWs.send(raw);}catch(e){}},{once:true});
+  }
+ }
+
+ if(emojiBar){
+  emojiBar.querySelectorAll('button[data-em]').forEach(btn=>{
+   btn.onclick=(e)=>{
+    e.stopPropagation();
+    sendEndEmoji(btn.dataset.em);
+   };
+  });
+ }
 
  function stopEndTrav(){
   window.__END_TRAV={active:false,t:0};
@@ -12714,6 +12909,15 @@ function wxFx(dt,tm,top){
   if(bEl)bEl.innerHTML=_rareBanner+(curOpts.htmlBody||'');
 
   const isOnline=!!curOpts.isOnline||!!(window.__ONL&&(window.__ONL.active||window.__ONL.activePreId));
+  if(isOnline&&window.__ONL){
+   const onl=window.__ONL;
+   const ids=Array.from(new Set([...(onl._lastMatchMeta&&Array.isArray(onl._lastMatchMeta.participantIds)?onl._lastMatchMeta.participantIds:[]),...(Array.isArray(onl.players)?onl.players.map(p=>p.id):[]),...(typeof P!=='undefined'&&Array.isArray(P)?P.map(p=>p.id):[])]));
+   onl._lastMatchMeta={roomCode:(onl._lastMatchMeta&&onl._lastMatchMeta.roomCode)||onl.roomCode||'',participantIds:ids};
+  }
+  if(emojiBar){
+   emojiBar.classList.toggle('h',!isOnline);
+   emojiBar.style.display=isOnline?'flex':'none';
+  }
   const hasNext=typeof curOpts.onNext==='function';
   const canReplayQuick=!hasNext&&!isOnline&&!!curOpts.isQuickPlay;
   if(nextBtn){
