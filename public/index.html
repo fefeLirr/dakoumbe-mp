@@ -1866,6 +1866,7 @@ function fire(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
 
 /* ---------- Déroulement ---------- */
 function startGame(){
+ if(typeof window.hideEndRecap==='function')window.hideEndRecap();
  GID++;setAmbMenu();NAMES[0]=cleanName($('pname').value)||'Joueur';GS={shots:0,hits:0,won:0,gain:0,lost:0,sans:0,prison:0,miss:0,rounds:0,rw:0,tech:{},saved:0};
  {const tv=$('ter').value;TER=TERS[tv==='alea'?['sable','terre','allee','paves','mouille'][Math.floor(Math.random()*5)]:tv];makeTerrain()}cfg={n:+$('n').value,start:+$('start').value,mise:+$('mise').value,lay:$('lay').value,diff:+$('diff').value,prog:$('prog').value==='1',fmt:$('fmt').value,rounds:($('rounds')?+$('rounds').value:2)};
  CAR=cfg.prog?{lvl:1,lives:3,base:cfg.diff,gain:0,res:null,go:0,judged:0}:null;if(!cfg.prog&&cfg.fmt!=='tournoi')wxStart();
@@ -2058,8 +2059,25 @@ function over(w,why,isDraw,fromNet){
  if(_isOnl){window.__ONL.active=false;const oh=$('onl-hud');if(oh)oh.style.display='none';}
  const R_=GS&&!GS.saved?(GS.saved=1,saveGame(lose,w)):null;
  const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>{const n=p.pile-cfg.start;return `${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''} (départ ${cfg.start}, ${n>=0?'+':'−'}${Math.abs(n)})${p.out?' · éliminé':''}`}).join('<br>');
- $('res').innerHTML=(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`${why?why+'<br>':''}<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
- $('menu').classList.remove('h');$('menu').querySelector('h1').textContent=isDraw?'Match nul !':lose?'Partie perdue':iWon?'Victoire, '+(me?me.name:P[0].name)+' !':(w?w.name:'Adèm')+' gagne';B=[];refreshBest()}
+ const resHtml=(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`${why?why+'<br>':''}<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
+ const winTitle=isDraw?'Match nul !':(w&&w.name?w.name:(iWon&&me?me.name:'Vainqueur'));
+ const menuT=isDraw?'Match nul !':lose?'Partie perdue':iWon?'Victoire, '+(me?me.name:P[0].name)+' !':(w?w.name:'Adèm')+' gagne';
+ $('res').innerHTML=resHtml;
+ refreshBest();
+ const _isQuickPlay=!_isOnl&&!(typeof CAR!=='undefined'&&CAR)&&!(cfg&&cfg.fmt==='tournoi')&&!(typeof CH!=='undefined'&&CH)&&mode!=='lab';
+ if(typeof window.showEndRecap==='function'){
+  window.showEndRecap({
+   winnerName:winTitle,
+   isDraw:!!isDraw,
+   isQuickPlay:_isQuickPlay,
+   subtitle:isDraw?'Égalité parfaite':(lose?'Vous avez perdu la partie':'🏆 Vainqueur de la partie'),
+   htmlBody:resHtml,
+   menuTitle:menuT,
+   menuHtml:resHtml
+  });
+ }else{
+  $('menu').classList.remove('h');$('menu').querySelector('h1').textContent=menuT;B=[];
+ }}
 function evaluate(){
  if(!cur||!shooter)return;
  const sh=shooter,d=sd(sh.x,sh.y);
@@ -2717,6 +2735,18 @@ document.addEventListener('pointerdown',e=>{
  e.preventDefault();e.stopPropagation();endIntroTravelling(true);
 },true);
 function updateCam(dt){
+ if(window.__END_TRAV&&window.__END_TRAV.active){
+  window.__END_TRAV.t=(window.__END_TRAV.t||0)+dt;
+  const tt=window.__END_TRAV.t*0.18;
+  const ex=35+Math.sin(tt)*26;
+  const ey=126+Math.cos(tt*0.75)*14;
+  const ez=34+Math.sin(tt*0.55)*4.5;
+  const tx=35+Math.sin(tt*0.65)*10;
+  const ty=56+Math.cos(tt*0.5)*8;
+  camD.e=[ex,ey,ez];camD.t=[tx,ty,1.5];
+  const k=1-Math.exp(-dt*2.4);for(let i=0;i<3;i++){cam.e[i]+=(camD.e[i]-cam.e[i])*k;cam.t[i]+=(camD.t[i]-cam.t[i])*k}
+  return;
+ }
  if(INTRO.active){
   if(INTRO.gid!==GID){cancelIntroTravelling();return}
   INTRO.t+=dt;
@@ -7201,8 +7231,21 @@ function setAmbMenu(){
    $('res').innerHTML=(iWon
     ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
     :`🌐 <b>Fin du tournoi en ligne (${ONL.roomCode})</b><br>Vainqueur : <b>${msg.winnerName||'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)+'<br><br>'+rows;
-   $('menu').querySelector('h1').textContent=iWon?'Champion !':'Tournoi terminé';
-   $('menu').classList.remove('h');resize();
+   const _mT=iWon?'Champion !':'Tournoi terminé';
+   const _mH=$('res').innerHTML;
+   if(typeof window.showEndRecap==='function'){
+    window.showEndRecap({
+     winnerName:leader?leader.name:'Vainqueur',
+     isDraw:false,
+     subtitle:iWon?'🏆 Champion du tournoi en ligne !':'🌐 Fin du tournoi en ligne',
+     htmlBody:_mH,
+     menuTitle:_mT,
+     menuHtml:_mH
+    });
+   }else{
+    $('menu').querySelector('h1').textContent=_mT;
+    $('menu').classList.remove('h');resize();
+   }
    return;
   }
   const w=(msg.winnerId&&Array.isArray(P))?P.find(p=>p.id===msg.winnerId):null;
@@ -9338,8 +9381,21 @@ function setAmbMenu(){
      $('res').innerHTML=(iWon
       ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
       :`🌐 <b>Fin du tournoi en ligne (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)+'<br><br>'+rows;
-     $('menu').querySelector('h1').textContent=iWon?'Champion !':'Tournoi terminé';
-     $('menu').classList.remove('h');resize();
+     const _mT=iWon?'Champion !':'Tournoi terminé';
+     const _mH=$('res').innerHTML;
+     if(typeof window.showEndRecap==='function'){
+      window.showEndRecap({
+       winnerName:leader?leader.name:'Vainqueur',
+       isDraw:false,
+       subtitle:iWon?'🏆 Champion du tournoi en ligne !':'🌐 Fin du tournoi en ligne',
+       htmlBody:_mH,
+       menuTitle:_mT,
+       menuHtml:_mH
+      });
+     }else{
+      $('menu').querySelector('h1').textContent=_mT;
+      $('menu').classList.remove('h');resize();
+     }
      return;
     }
    }
@@ -9742,7 +9798,23 @@ function setAmbMenu(){
   if(typeof sfx==='function')sfx(botsOnly?'ok':'miss');
  }
  $('onl-abandon-cancel').onclick=()=>{abandonOv.classList.add('h');if(typeof sfx==='function')sfx('ok')};
- $('onl-abandon-confirm').onclick=()=>doAbandonOnline();
+ $('onl-abandon-confirm').onclick=()=>{if(typeof window.hideEndRecap==='function')window.hideEndRecap();doAbandonOnline();};
+ window.__onlRequestQuitPenalty=function(onCancel){
+  if(!ONL.active||isBotsOnlyOnlineGame()){
+   if(typeof window.hideEndRecap==='function')window.hideEndRecap();
+   doAbandonOnline();
+   return;
+  }
+  const curB=ldOnlVault().marbles||0;
+  const bal=$('onl-abandon-bal');
+  if(bal)bal.textContent=`Solde actuel : ⚪ ${curB} billes → ⚪ ${Math.max(0,curB-4)} billes`;
+  abandonOv.classList.remove('h');
+  if(typeof sfx==='function')sfx('ping');
+  if(typeof onCancel==='function'){
+   const prevCancel=$('onl-abandon-cancel').onclick;
+   $('onl-abandon-cancel').onclick=()=>{abandonOv.classList.add('h');$('onl-abandon-cancel').onclick=prevCancel;onCancel();if(typeof sfx==='function')sfx('ok')};
+  }
+ };
 
  $('mb').onclick=()=>{
   if(ONL.active){
@@ -11486,6 +11558,7 @@ function wxFx(dt,tm,top){
     if (typeof sfx === 'function') sfx('ping');
     pushBackState();
   }
+  window.openQuickMatchConfig = openQuickMatchConfig;
 
   if (cardLibre) {
     cardLibre.onclick = openQuickMatchConfig;
@@ -12110,4 +12183,145 @@ function wxFx(dt,tm,top){
  window.setHudDisplayMode=applyHudMode;
 })();
 </script>
+
+<!-- ===== FENÊTRE RÉCAPITULATIF FIN DE PARTIE (AU STADE + TRAVELLING DOUX) ===== -->
+<style id="end-recap-css">
+#end-recap-ov{
+ position:fixed;inset:0;z-index:9200;display:flex;align-items:center;justify-content:center;
+ padding:16px;background:radial-gradient(ellipse at center,rgba(12,8,5,.32) 0%,rgba(8,5,3,.64) 100%);
+ backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px);
+ transition:opacity .35s ease;
+}
+#end-recap-ov.h{display:none!important}
+#cfg-modal{z-index:9500!important}
+.er-card{
+ width:min(430px,94vw);max-height:86vh;overflow-y:auto;
+ background:linear-gradient(165deg,rgba(36,22,13,.90),rgba(20,12,7,.92));
+ border:1.5px solid rgba(255,211,107,.45);border-radius:20px;
+ box-shadow:0 20px 54px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,235,180,.22);
+ padding:22px 20px 18px;text-align:center;color:#f7ead4;
+}
+.er-badge{
+ display:inline-block;padding:4px 12px;border-radius:999px;font-size:11px;font-weight:800;
+ letter-spacing:.08em;text-transform:uppercase;color:#ffd36b;
+ background:rgba(255,211,107,.14);border:1px solid rgba(255,211,107,.35);margin-bottom:8px;
+}
+.er-winner{
+ font-size:clamp(28px,6.5vw,40px);font-weight:900;line-height:1.12;margin:2px 0 6px;
+ background:linear-gradient(180deg,#fff7d6 0%,#ffd36b 55%,#e59b32 100%);
+ -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+ text-shadow:0 4px 18px rgba(255,195,70,.28);word-break:break-word;
+}
+.er-sub{font-size:13px;color:#e7cfa8;opacity:.92;margin-bottom:14px}
+.er-body{
+ background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10);border-radius:14px;
+ padding:12px 14px;font-size:13px;line-height:1.55;text-align:left;color:#f3e5cd;margin-bottom:16px;
+}
+.er-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.er-actions button{flex:1 1 135px;min-height:44px;font-weight:800;border-radius:12px;cursor:pointer}
+</style>
+<div id="end-recap-ov" class="h" role="dialog" aria-modal="true" aria-labelledby="end-recap-winner">
+ <div class="er-card">
+  <div class="er-badge" id="end-recap-badge">Fin de partie</div>
+  <div class="er-winner" id="end-recap-winner">Vainqueur</div>
+  <div class="er-sub" id="end-recap-sub"></div>
+  <div class="er-body" id="end-recap-body"></div>
+  <div class="er-actions">
+   <button type="button" class="act h" id="end-recap-next">Suivant ▶</button>
+   <button type="button" class="sec" id="end-recap-quit">Quitter</button>
+  </div>
+ </div>
+</div>
+<script>
+(function(){
+ const ov=document.getElementById('end-recap-ov');
+ const wEl=document.getElementById('end-recap-winner');
+ const sEl=document.getElementById('end-recap-sub');
+ const bEl=document.getElementById('end-recap-body');
+ const badgeEl=document.getElementById('end-recap-badge');
+ const nextBtn=document.getElementById('end-recap-next');
+ const quitBtn=document.getElementById('end-recap-quit');
+ let curOpts=null;
+
+ function stopEndTrav(){
+  window.__END_TRAV={active:false,t:0};
+  if(ov)ov.classList.add('h');
+ }
+ window.hideEndRecap=stopEndTrav;
+
+ window.showEndRecap=function(opts){
+  curOpts=opts||{};
+  phase='gameover';
+  if(typeof view!=='undefined'&&view!=='stand'){
+   view='stand';
+   if(typeof syncEyeBtn==='function')syncEyeBtn();
+  }
+  window.__END_TRAV={active:true,t:0};
+  if(badgeEl)badgeEl.textContent=curOpts.isDraw?'Match nul':'🏆 Vainqueur';
+  if(wEl)wEl.textContent=curOpts.winnerName||'Vainqueur';
+  if(sEl)sEl.textContent=curOpts.subtitle||'';
+  if(bEl)bEl.innerHTML=curOpts.htmlBody||'';
+
+  const hasNext=typeof curOpts.onNext==='function';
+  const canReplayQuick=!hasNext&&!!curOpts.isQuickPlay;
+  if(nextBtn){
+   nextBtn.classList.toggle('h',!hasNext&&!canReplayQuick);
+   nextBtn.textContent=hasNext?(curOpts.nextLabel||'Suivant ▶'):'Rejouer une partie';
+  }
+  if(quitBtn){
+   const pen=!!curOpts.isOnlineCompWithHumans;
+   quitBtn.textContent=pen?'Quitter (-4 billes)':'Quitter';
+  }
+  if(ov)ov.classList.remove('h');
+ };
+
+ if(nextBtn)nextBtn.onclick=()=>{
+  const fn=curOpts&&curOpts.onNext;
+  if(typeof fn==='function'){
+   stopEndTrav();
+   if(typeof ac==='function')ac();
+   if(typeof sfx==='function')sfx('ok');
+   fn();
+   return;
+  }
+  if(curOpts&&curOpts.isQuickPlay){
+   if(typeof window.openQuickMatchConfig==='function'){
+    window.openQuickMatchConfig();
+   }else{
+    const cm=document.getElementById('cfg-modal');
+    if(cm)cm.classList.remove('h');
+    if(typeof ac==='function')ac();
+    if(typeof sfx==='function')sfx('ping');
+   }
+  }
+ };
+
+ if(quitBtn)quitBtn.onclick=()=>{
+  const opts=curOpts||{};
+  if(opts.isOnlineCompWithHumans&&typeof window.__onlRequestQuitPenalty==='function'){
+   window.__onlRequestQuitPenalty(()=>{});
+   return;
+  }
+  stopEndTrav();
+  if(typeof ac==='function')ac();
+  if(typeof sfx==='function')sfx('ping');
+  if(typeof opts.onQuit==='function'){
+   opts.onQuit();
+   return;
+  }
+  phase='menu';
+  B=[];
+  const resEl=document.getElementById('res');
+  if(resEl&&opts.menuHtml)resEl.innerHTML=opts.menuHtml;
+  const mEl=document.getElementById('menu');
+  if(mEl){
+   const h1=mEl.querySelector('h1');
+   if(h1&&opts.menuTitle)h1.textContent=opts.menuTitle;
+   mEl.classList.remove('h');
+  }
+  if(typeof resize==='function')resize();
+ };
+})();
+</script>
+
 </body></html>
