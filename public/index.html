@@ -10097,8 +10097,9 @@ function setAmbMenu(){
  };
 
  $('card-online').onclick=()=>openOnlineRoom('tournoi');
- $('onl-close').onclick=()=>{cancelPendingDuel();$('onl-ov').classList.add('h');sfx('ping')};
- onlOv.onclick=e=>{if(e.target===$('onl-ov')){cancelPendingDuel();$('onl-ov').classList.add('h')}};
+ const closeOnlToMenu=()=>{cancelPendingDuel();$('onl-ov').classList.add('h');if(!ONL.active&&$('menu')){$('menu').classList.remove('h');if(typeof resize==='function')resize();}};
+ $('onl-close').onclick=()=>{closeOnlToMenu();sfx('ping')};
+ onlOv.onclick=e=>{if(e.target===$('onl-ov')){closeOnlToMenu()}};
  ensureDuelChannel();
  renderMissedDuelBar();
  document.querySelectorAll('#onl-view-seg button').forEach(b=>{
