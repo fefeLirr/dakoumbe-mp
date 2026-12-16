@@ -2366,6 +2366,7 @@ cv.addEventListener('pointermove',e=>{
  const t=TECHS[tech]||TECHS.volee;
  const pw=Math.min(1,lp/(30*S)),v=Math.min(VMAX*t.spd,VMAX*Math.pow(pw,1.4)*t.spd);
  aim={ang:Math.atan2(drag.y-p[1],drag.x-p[0]),v,fx:p[0],fy:p[1]};
+ if(typeof window.__onlSendAim==='function')window.__onlSendAim(aim.ang,aim.v,tech,false);
  if($('pow'))$('pow').textContent='';
 });
 cv.addEventListener('pointerup',()=>{
@@ -2373,7 +2374,7 @@ cv.addEventListener('pointerup',()=>{
  if(aim&&aim.v>3)fire(aim.ang,aim.v,calcAutoEff(aim.v,tech),tech);
  else{aim=null;$('pow').textContent='';if(shooter&&isFinite(d.x)&&Math.hypot(d.x-shooter.x,d.y-shooter.y)>5){ftext(shooter.x,shooter.y,'Position fixe','#ffd36b')}}
 });
-cv.addEventListener('pointercancel',()=>{drag=null;aim=null});
+cv.addEventListener('pointercancel',()=>{drag=null;aim=null;if(typeof window.__onlSendAim==='function')window.__onlSendAim(0,0,tech,true);});
 const mb=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#fff" stroke-opacity=".6"/>`,GR_='#2dbd6e',RD_='#e5483b',ln=(d,w)=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="${w||'5 4'}"/>`;
 const TUT=[
  {t:'Visée & jauge de puissance',s:null,g:mb(156,42,GR_)+'<path d="M132 33l-9 9 9 9" fill="none" stroke="#40da73" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M112 31l-10 11 10 11" fill="none" stroke="#a8d855" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 29l-11 13 11 13" fill="none" stroke="#ffd140" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 27l-12 15 12 15" fill="none" stroke="#ff8c3a" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 25l-13 17 13 17" fill="none" stroke="#ff3b30" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>',d:'Glissez vers l’arrière depuis votre bille pour viser et charger la puissance : plus vous étirez loin, plus le tir est puissant. En vue avancée (mode Avancé), la jauge de puissance apparaît directement derrière votre bille sous forme de bouts de flèches discontinus qui s’ajoutent au fur et à mesure, du vert (faible) au jaune/orange (moyen) jusqu’au rouge (puissance maximale).',u:'Astuce : relâchez près de la bille pour un tir doux, ou étirez jusqu’au rouge pour un choc maximal.'},
@@ -3494,10 +3495,13 @@ setTimeout(()=>setHandSkin(handSkin),0);
 
 function handPose(){
  if(!(phase==='ready'&&cur&&shooter))return null;
- const a=aim?aim.ang:mode==='order'?-Math.PI/2:Math.atan2(FR.cy-shooter.y,FR.cx-shooter.x);
- const pull=aim?aim.v/(VMAX*(TECHS[tech]?.spd||1))*3.1:0;
- const baseG=tech==='pichenette'?1.0:tech==='bombe'?1.38:.72;
- return{a,g:baseG+pull};
+ const rAim=(window.__ONL_REMOTE_AIM&&cur.remote&&window.__ONL_REMOTE_AIM.id===cur.id)?window.__ONL_REMOTE_AIM:null;
+ const actAim=aim||rAim;
+ const useTech=(rAim&&rAim.tech&&TECHS[rAim.tech])?rAim.tech:tech;
+ const a=actAim?actAim.ang:mode==='order'?-Math.PI/2:Math.atan2(FR.cy-shooter.y,FR.cx-shooter.x);
+ const pull=actAim?actAim.v/(VMAX*(TECHS[useTech]?.spd||1))*3.1:0;
+ const baseG=useTech==='pichenette'?1.0:useTech==='bombe'?1.38:.72;
+ return{a,g:baseG+pull,t:useTech};
 }
 const hsm={a:0,g:.7,x:0,y:0,al:0,t:0,last:0};
 function handSm(h){
@@ -3509,16 +3513,20 @@ function handSm(h){
  if(hsm.al<.02)return null;
  return{a:hsm.a+Math.sin(hsm.t*1.7)*.035,g:hsm.g+Math.sin(hsm.t*2.3)*.045,x:hsm.x,y:hsm.y,al:hsm.al}}
 function handTop(){
- const q=handSm(handPose());if(!q)return;
+ const p=handPose();const q=handSm(p);if(!q)return;
+ const useTech=(p&&p.t)||tech;
  ctx.save();ctx.translate(q.x,q.y-(shooter?shooter.z*.45:0));ctx.rotate(q.a);ctx.translate(-q.g*R,0);ctx.scale(R,R);
- ctx.globalAlpha=(cur&&(cur.ai||cur.remote)?.28:.66)*q.al;ctx.drawImage(handSprite(tech,false),-8,-3,11.6,6);ctx.restore();
+ const isRem=cur&&cur.remote;
+ ctx.globalAlpha=(isRem?.78:(cur&&cur.ai?.35:.66))*q.al;ctx.drawImage(handSprite(useTech,false),-8,-3,11.6,6);ctx.restore();
 }
 function hand3D(){
- const h=handSm(handPose());if(!h)return;
- const zLift=tech==='volee'?1.1:tech==='bombe'?.8:0;
+ const p=handPose();const h=handSm(p);if(!h)return;
+ const useTech=(p&&p.t)||tech;
+ const zLift=useTech==='volee'?1.1:useTech==='bombe'?.8:0;
  const g=proj(h.x,h.y,R+zLift),q=proj(h.x+Math.cos(h.a)*3,h.y+Math.sin(h.a)*3,R+zLift);if(!g||!q)return;
  const sc=R*CB.foc/g[2];ctx.save();ctx.translate(g[0],g[1]);ctx.rotate(Math.atan2(q[1]-g[1],q[0]-g[0]));ctx.translate(-h.g*sc,0);ctx.scale(sc,sc);
- ctx.globalAlpha=(cur&&(cur.ai||cur.remote)?.30:.68)*h.al;ctx.drawImage(handSprite(tech,false),-8,-3,11.6,6);ctx.restore();
+ const isRem=cur&&cur.remote;
+ ctx.globalAlpha=(isRem?.82:(cur&&cur.ai?.38:.68))*h.al;ctx.drawImage(handSprite(useTech,false),-8,-3,11.6,6);ctx.restore();
 }
 function setTerrain(id){TER=TERS[id];HZ=0;setSlope();makeTerrain();layPebbles();clearTrails();resize();document.querySelectorAll('#lab [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===id))}
 function syncLabLayout(){
@@ -6870,6 +6878,16 @@ function setAmbMenu(){
     if(msg.type==='reclaim')return;
    }
   }
+  if(msg.type==='aim'){
+   if(ONL.active&&phase==='ready'&&cur&&cur.id===msg.sender&&msg.sender!==ONL.myId){
+    if(msg.clear){window.__ONL_REMOTE_AIM=null;}
+    else{
+     window.__ONL_REMOTE_AIM={id:msg.sender,ang:msg.ang,v:msg.v,tech:msg.tech||tech,ts:Date.now()};
+     if(msg.tech&&TECHS[msg.tech])tech=msg.tech;
+    }
+   }
+   return;
+  }
   if(msg.type==='sync_req'&&ONL.isHost){
    if(ONL.active)broadcastAuthSync();
    else if(ONL._lastGameOver&&ONL.bc){try{ONL.bc.postMessage(ONL._lastGameOver)}catch(e){}}
@@ -7089,6 +7107,16 @@ function setAmbMenu(){
    recordOnlineResult(msg.stepGain,true);
   }
   if(/SANS-DAM/i.test(msg.text||''))sansDamFX();
+  window.__ONL_REMOTE_AIM=null;
+  const activeP=P.filter(p=>!p.out&&p.r0!=null);
+  const bestP=activeP.length?activeP.slice().sort((a,b)=>((b.pile-b.r0)-(a.pile-a.r0))||(b.pile-a.pile))[0]:null;
+  const wName=msg.roundWinnerName||(bestP?bestP.name:'');
+  const wNet=typeof msg.roundWinnerNet==='number'?msg.roundWinnerNet:(bestP&&bestP.r0!=null?bestP.pile-bestP.r0:0);
+  if(wName){
+   const gainTxt=wNet>0?` (+${wNet} bille${wNet>1?'s':''})`:'';
+   annShow(`<div style="font-size:16px;font-weight:900;color:#ffd36b">🏆 Manche ${roundNo} remportée par ${wName}${gainTxt}</div><div style="font-size:12px;opacity:.92;margin-top:3px">Préparation de la manche suivante…</div>`,3100);
+   showOnlToast(`🏆 ${wName} remporte la manche ${roundNo}${gainTxt} !`,false);
+  }
   const bil=P.filter(p=>!p.out&&p.r0!=null).map(p=>{const n=p.pile-p.r0;return `${p.name} <b style="color:${n>=0?'#7be08f':'#ff8f7a'}">${n>=0?'+':'−'}${Math.abs(n)}</b> (${p.pile})`}).join(' · ');
   updOnlineHud(ONL.kind==='tournoi'?`Étape : ${ONL.tStages[Math.min(3,ONL.tStage)]}`:'');
   say((msg.text||'Fin de manche')+rareWonTxt+`<br>Bilan manche ${roundNo} (mise comprise) : ${bil}<br>Nouvelle manche…`);
@@ -7187,6 +7215,14 @@ function setAmbMenu(){
   if(ONL._pendingRoundEnd){const m=ONL._pendingRoundEnd;ONL._pendingRoundEnd=null;applyAuthoritativeRoundEnd(m);}
   if(ONL._pendingNewRound){const m=ONL._pendingNewRound;ONL._pendingNewRound=null;applyAuthoritativeNewRound(m);}
   if(ONL._pendingSync){const m=ONL._pendingSync;ONL._pendingSync=null;applyAuthoritativeSync(m);}
+ };
+
+ window.__onlSendAim=function(ang,v,t,clear){
+  if(!ONL.active||!ONL.bc||!cur||cur.remote||phase!=='ready')return;
+  const now=Date.now();
+  if(!clear&&ONL._lastAimSent&&now-ONL._lastAimSent<70)return;
+  ONL._lastAimSent=now;
+  try{ONL.bc.postMessage({type:'aim',sender:ONL.myId,ang,v,tech:t||tech,clear:!!clear})}catch(e){}
  };
 
  window.__onlBroadcastNewRound=function(elimTxt){
@@ -8829,7 +8865,7 @@ function setAmbMenu(){
  }
 
  let _suppressNetFire=false;
- function executeRemoteFire(ang,v,eff,chosenTech,px,py,hitOpt,elevOpt){
+ function executeRemoteFire(ang,v,eff,chosenTech,px,py,hitOpt,elevOpt){window.__ONL_REMOTE_AIM=null;
   if(!shooter||phase!=='ready')return;
   if(typeof px==='number'&&typeof py==='number'){
    shooter.x=px;shooter.y=py;
@@ -9208,7 +9244,23 @@ function setAmbMenu(){
     recordOnlineResult(net,false);
    }
   }
+  const getRoundWinner=()=>{
+   const activeP=P.filter(p=>!p.out&&p.r0!=null);
+   if(!activeP.length)return null;
+   return activeP.slice().sort((a,b)=>((b.pile-b.r0)-(a.pile-a.r0))||(b.pile-a.pile))[0];
+  };
+  const rWin=getRoundWinner();
+  const rWinName=rWin?rWin.name:'';
+  const rWinNet=rWin&&rWin.r0!=null?(rWin.pile-rWin.r0):0;
+  const showRoundWinNotif=(wName,wNet,rNo)=>{
+   if(!wName)return;
+   const gainTxt=wNet>0?` (+${wNet} bille${wNet>1?'s':''})`:'';
+   annShow(`<div style="font-size:16px;font-weight:900;color:#ffd36b">🏆 Manche ${rNo} remportée par ${wName}${gainTxt}</div><div style="font-size:12px;opacity:.92;margin-top:3px">Préparation de la manche suivante…</div>`,3100);
+   showOnlToast(`🏆 ${wName} remporte la manche ${rNo}${gainTxt} !`,false);
+  };
   const sendRoundEnd=(finalTxt,stageWinnerId,stepGain)=>{
+   window.__ONL_REMOTE_AIM=null;
+   showRoundWinNotif(rWinName,rWinNet,roundNo);
    if(!ONL.bc)return;
    ONL._syncSeq=(ONL._syncSeq||0)+1;
    try{
@@ -9221,6 +9273,8 @@ function setAmbMenu(){
      tStage:ONL.tStage||0,
      stageWinnerId:stageWinnerId||null,
      stepGain:stepGain||0,
+     roundWinnerName:rWinName,
+     roundWinnerNet:rWinNet,
      piles:P.map(p=>({id:p.id,pile:p.pile,r0:p.r0,tir:!!p.tir,out:!!p.out,elimR:!!p.elimR}))
     });
    }catch(e){}
