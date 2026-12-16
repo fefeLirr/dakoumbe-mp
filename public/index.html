@@ -7008,6 +7008,15 @@ function setAmbMenu(){
   }
   if(msg.type==='turn_chat'){
    if(!ONL.active||phase==='menu'||phase==='gameover')return;
+   const rxKey=`${roundNo}|${qi}|${oi}|${cur?cur.id:''}`;
+   ONL._rxChatCounts=ONL._rxChatCounts||{};
+   if(ONL._rxChatKey!==rxKey){
+    ONL._rxChatKey=rxKey;
+    ONL._rxChatCounts={};
+   }
+   const sentByPeer=(ONL._rxChatCounts[msg.sender]||0)+1;
+   if(sentByPeer>3)return;
+   ONL._rxChatCounts[msg.sender]=sentByPeer;
    const tp=Array.isArray(P)?P.find(x=>x.id===msg.sender||x.name===msg.fromName):null;
    const col=msg.color||(tp&&getTurnPlayerColor(tp))||'#ffd36b';
    const nm=(tp&&tp.name)||msg.fromName||'Adversaire';
@@ -7141,6 +7150,7 @@ function setAmbMenu(){
    ONL.bc.postMessage({
     type:'sync',
     seq:ONL._syncSeq,
+    turnSeq:typeof _waitChatTurnSeq==='number'?_waitChatTurnSeq:0,
     sender:ONL.myId,
     mode,
     phase,
@@ -7449,6 +7459,10 @@ function setAmbMenu(){
     const keepShot=B.filter(b=>b.shot);
     B=tgtNonShot.map(d=>{const m=mk(d.x,d.y,d.o,false);m.ex=!!d.ex;return m;}).concat(keepShot);
    }
+  }
+  if(typeof msg.turnSeq==='number'&&ONL._lastWaitTurnSeq!==msg.turnSeq){
+   ONL._lastWaitTurnSeq=msg.turnSeq;
+   if(typeof resetWaitChatQuota==='function')resetWaitChatQuota();
   }
   // Resynchronise le tour actif et la position du tireur avec l'hôte (cohérence garantie)
   if(msg.phase==='pause'){
@@ -9413,7 +9427,7 @@ function setAmbMenu(){
  onlWaitChat.innerHTML=`
   <form id="onl-wait-chat-form" action="javascript:void(0)" style="display:flex;align-items:center;gap:6px;width:100%;margin:0">
    <input id="onl-wait-chat-inp" type="text" maxlength="30" placeholder="Petit mot à l’adversaire…" autocomplete="off" enterkeyhint="send" style="flex:1 1 auto;min-width:0;background:transparent;border:0;outline:none;color:#fff6e5;font:600 13px/1.2 system-ui,-apple-system,sans-serif">
-   <span id="onl-wait-chat-cnt" style="font:700 10.5px/1 monospace;color:rgba(255,235,190,.62);flex:0 0 auto;user-select:none">0/30</span>
+   <span id="onl-wait-chat-cnt" style="font:700 10.5px/1 monospace;color:rgba(255,235,190,.62);flex:0 0 auto;user-select:none">0/30 · 3/3</span>
    <button id="onl-wait-chat-send" type="submit" title="Envoyer le message" style="flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,211,107,.55);background:linear-gradient(180deg,#ffd36b,#e59b32);color:#231204;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0">➤</button>
   </form>
  `;
@@ -9469,6 +9483,29 @@ function setAmbMenu(){
   },4200);
  }
 
+ const MAX_WAIT_CHAT=3;
+ let _waitChatSent=0;
+ let _waitChatWasActive=false;
+ let _waitChatTurnSeq=0;
+
+ function resetWaitChatQuota(){
+  _waitChatSent=0;
+  const inp=$('onl-wait-chat-inp');
+  const sendBtn=$('onl-wait-chat-send');
+  const cnt=$('onl-wait-chat-cnt');
+  if(inp){
+   inp.disabled=false;
+   inp.value='';
+   inp.placeholder='Petit mot à l’adversaire…';
+  }
+  if(sendBtn){
+   sendBtn.disabled=false;
+   sendBtn.style.opacity='1';
+   sendBtn.style.cursor='pointer';
+  }
+  if(cnt)cnt.textContent=`0/30 · ${MAX_WAIT_CHAT}/${MAX_WAIT_CHAT}`;
+ }
+
  (function initOnlineWaitChat(){
   const form=$('onl-wait-chat-form');
   const inp=$('onl-wait-chat-inp');
@@ -9482,16 +9519,28 @@ function setAmbMenu(){
   let phTimer=null;
   const updCnt=()=>{
    if(inp.value.length>30)inp.value=inp.value.slice(0,30);
-   cnt.textContent=`${inp.value.length}/30`;
+   const rem=Math.max(0,MAX_WAIT_CHAT-_waitChatSent);
+   cnt.textContent=rem>0?`${inp.value.length}/30 · ${rem}/${MAX_WAIT_CHAT}`:'3/3 max';
   };
   inp.addEventListener('input',updCnt);
   const doSend=()=>{
    if(!ONL.active||!cur||!cur.remote)return;
+   if(_waitChatSent>=MAX_WAIT_CHAT){
+    inp.value='';
+    inp.disabled=true;
+    inp.placeholder='Limite atteinte (3/3 messages)';
+    sendBtn.disabled=true;
+    sendBtn.style.opacity='.45';
+    sendBtn.style.cursor='not-allowed';
+    updCnt();
+    return;
+   }
    const raw=inp.value.replace(/[\r\n\t]+/g,' ').trim().slice(0,30);
    if(!raw)return;
    const now=Date.now();
-   if(now-lastSentAt<900)return;
+   if(now-lastSentAt<700)return;
    lastSentAt=now;
+   _waitChatSent++;
    const mePl=Array.isArray(P)?P.find(x=>x.id===ONL.myId||!x.remote):null;
    const myNm=(typeof getMyPlayerName==='function'?getMyPlayerName():(mePl&&mePl.name))||'Joueur';
    const myCol=getTurnPlayerColor(mePl);
@@ -9502,9 +9551,20 @@ function setAmbMenu(){
    updCnt();
    if(typeof ac==='function')ac();
    if(typeof sfx==='function')sfx('ping');
-   inp.placeholder='Envoyé ✓';
    if(phTimer)clearTimeout(phTimer);
-   phTimer=setTimeout(()=>{inp.placeholder='Petit mot à l’adversaire…';},1500);
+   if(_waitChatSent>=MAX_WAIT_CHAT){
+    inp.disabled=true;
+    inp.placeholder='Limite atteinte (3/3 messages)';
+    sendBtn.disabled=true;
+    sendBtn.style.opacity='.45';
+    sendBtn.style.cursor='not-allowed';
+   }else{
+    const rem=MAX_WAIT_CHAT-_waitChatSent;
+    inp.placeholder=`Envoyé ✓ (${rem} restant${rem>1?'s':''})`;
+    phTimer=setTimeout(()=>{
+     if(_waitChatSent<MAX_WAIT_CHAT)inp.placeholder='Petit mot à l’adversaire…';
+    },1500);
+   }
   };
   form.addEventListener('submit',e=>{
    e.preventDefault();
@@ -9534,9 +9594,14 @@ function setAmbMenu(){
  function syncOnlineWaitChat(){
   const canChat=!!(ONL.active&&phase!=='menu'&&phase!=='gameover'&&cur&&cur.remote);
   if(canChat){
+   if(!_waitChatWasActive){
+    _waitChatWasActive=true;
+    resetWaitChatQuota();
+   }
    onlWaitChat.style.display='flex';
    onlWaitWrap.style.display='flex';
   }else{
+   _waitChatWasActive=false;
    const inp=$('onl-wait-chat-inp');
    if(inp&&document.activeElement===inp)inp.blur();
    onlWaitChat.style.display='none';
@@ -9611,6 +9676,8 @@ function setAmbMenu(){
   if(!cur||phase==='menu'){hideOnlineWaitBanner();return}
   ONL._turnStartAt=Date.now();
   ONL._afkWarned=false;
+  _waitChatTurnSeq++;
+  if(typeof resetWaitChatQuota==='function')resetWaitChatQuota();
   const col=getTurnPlayerColor(cur);
   if(ONL.active){
    if(cur.remote){
