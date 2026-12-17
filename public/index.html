@@ -7178,22 +7178,70 @@ function setAmbMenu(){
   .mcard.mc-onl{min-height:98px;border-color:rgba(82,196,255,.62)}
   .mcard.mc-onl::before{background-image:var(--img-cour);background-position:center 38%;filter:hue-rotate(15deg) saturate(1.25)}
   .mc-onl .mc-badge{background:rgba(47,143,224,.28);color:#9ad8ff;border-color:rgba(130,205,255,.5)}
-  .onl-card{max-width:460px;width:100%;max-height:92dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;gap:12px!important;padding:14px!important}
-  .onl-box{background:rgba(38,22,11,.82);border:1px solid rgba(255,211,107,.18);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+  #onl-ov{padding:max(8px,env(safe-area-inset-top,8px)) 8px max(8px,env(safe-area-inset-bottom,8px))!important}
+  .onl-card{max-width:460px;width:100%;height:min(92dvh,760px);max-height:94dvh;display:flex!important;flex-direction:column!important;overflow:hidden!important;gap:0!important;padding:0!important;border-radius:20px!important}
+  .onl-top-chrome{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:12px 13px 10px;background:linear-gradient(180deg,rgba(44,25,11,.98),rgba(30,17,8,.96));border-bottom:1px solid rgba(255,211,107,.2);z-index:3}
+  .onl-top-chrome .modal-back-hd{margin-bottom:0!important;align-items:center!important}
+  .onl-hd-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .onl-online-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(45,189,110,.16);border:1px solid rgba(143,230,168,.38);color:#9bf0b4;font-size:11px;font-weight:800;white-space:nowrap}
+  .onl-prof-strip{display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:rgba(16,9,4,.58);border:1px solid rgba(255,211,107,.2);border-radius:12px}
+  .onl-prof-row1{display:flex;align-items:center;gap:6px;min-width:0}
+  .onl-prof-row2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .onl-stat-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff2d6;white-space:nowrap}
+  .onl-stat-chip.rank{background:rgba(255,211,107,.14);border-color:rgba(255,211,107,.35);color:#ffd36b;margin-left:auto}
+  .onl-stat-chip.rare{background:rgba(124,208,255,.14);border-color:rgba(124,208,255,.32);color:#8ad7ff;cursor:pointer}
+  .onl-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:11px 13px 14px;display:flex;flex-direction:column;gap:11px}
+  .onl-foot-bar{flex:0 0 auto;padding:9px 13px max(10px,env(safe-area-inset-bottom,10px));background:rgba(24,13,6,.96);border-top:1px solid rgba(255,211,107,.22);display:none}
+  .onl-foot-bar.show{display:block}
+  .onl-box{background:rgba(38,22,11,.82);border:1px solid rgba(255,211,107,.18);border-radius:14px;padding:11px;display:flex;flex-direction:column;gap:9px}
   .onl-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .onl-sec-title{font-size:13.5px;font-weight:800;color:#ffd36b;letter-spacing:.01em;margin:0}
-  .onl-tabs{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:6px!important;padding:4px;border-radius:14px;background:rgba(16,9,4,.75);border:1px solid rgba(255,211,107,.22)}
-  .onl-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:50px;padding:6px 4px!important;border-radius:10px!important;border:1px solid transparent!important;background:transparent!important;color:#dfd0b4!important;font-size:12px!important;font-weight:700!important;line-height:1.1;transition:background .15s,border-color .15s,color .15s}
-  .onl-tabs button .onl-tab-ic{font-size:17px;line-height:1}
-  .onl-tabs button.on{background:linear-gradient(180deg,rgba(255,211,107,.26),rgba(255,180,60,.14))!important;border-color:rgba(255,211,107,.58)!important;color:#fff8e4!important;box-shadow:0 2px 8px rgba(0,0,0,.32)}
-  .onl-room-code{font:900 24px/1.2 monospace;letter-spacing:4px;color:var(--gold);background:rgba(15,8,3,.72);padding:10px 12px;border-radius:11px;border:1.5px dashed rgba(255,211,107,.5);text-align:center;cursor:pointer;user-select:all}
-  .onl-plist{display:flex;flex-direction:column;gap:7px}
-  .onl-prow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;min-height:42px;border-radius:11px;background:rgba(22,13,6,.72);border:1px solid rgba(255,211,107,.14);font-size:13px;box-sizing:border-box}
+  .onl-tabs{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:5px!important;padding:4px;border-radius:13px;background:rgba(12,7,3,.78);border:1px solid rgba(255,211,107,.22)}
+  .onl-tabs button{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:6px 6px!important;border-radius:10px!important;border:1px solid transparent!important;background:transparent!important;color:#d6c4a4!important;font-size:12.5px!important;font-weight:800!important;line-height:1.1;transition:background .15s,border-color .15s,color .15s}
+  .onl-tabs button .onl-tab-ic{font-size:15px;line-height:1}
+  .onl-tabs button.on{background:linear-gradient(180deg,rgba(255,211,107,.28),rgba(255,174,52,.16))!important;border-color:rgba(255,211,107,.65)!important;color:#fff8e4!important;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  .onl-subseg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:rgba(15,8,4,.68);border:1px solid rgba(255,211,107,.18)}
+  .onl-subseg button{min-height:38px;padding:6px 8px;border-radius:9px;border:1px solid transparent;background:transparent;color:#d8c7a9;font:800 12px/1.15 system-ui,-apple-system,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s}
+  .onl-subseg button.on{background:rgba(45,189,110,.22);border-color:rgba(143,230,168,.55);color:#e8fff0;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .onl-subseg button[data-psub="comp"].on{background:rgba(255,190,65,.22);border-color:rgba(255,211,107,.62);color:#fff4cc}
+  .onl-sub-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:18px;padding:0 5px;border-radius:999px;font-size:10.5px;font-weight:900;background:rgba(255,255,255,.12);color:inherit}
+  .onl-mcard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(28,16,8,.92),rgba(42,24,12,.86));border:1.5px solid rgba(255,211,107,.2);transition:transform .12s,border-color .15s,background .15s;cursor:pointer;box-sizing:border-box}
+  .onl-mcard:active{transform:scale(.985)}
+  .onl-mcard.is-comp{background:linear-gradient(135deg,rgba(48,28,10,.92),rgba(70,40,12,.85));border-color:rgba(255,211,107,.45)}
+  .onl-mcard.is-cur{border-color:rgba(143,230,168,.75);background:linear-gradient(135deg,rgba(20,52,32,.92),rgba(28,66,40,.88))}
+  .onl-mcard.is-live{border-color:rgba(255,204,92,.58)}
+  .onl-mcard.is-locked{opacity:.72;cursor:not-allowed;border-color:rgba(255,130,110,.45);background:rgba(52,20,14,.62)}
+  .onl-mc-left{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .onl-mc-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .onl-mc-title{font-size:13.8px;font-weight:800;color:#fff7e6;line-height:1.2}
+  .onl-mc-chips{display:flex;flex-wrap:wrap;gap:4px}
+  .onl-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:7px;font-size:11px;font-weight:700;background:rgba(255,255,255,.07);color:#e9d8bc;white-space:nowrap}
+  .onl-chip.gold{background:rgba(255,211,107,.16);color:#ffd878}
+  .onl-chip.green{background:rgba(45,189,110,.2);color:#9bf0b4}
+  .onl-chip.amber{background:rgba(255,180,60,.22);color:#ffd36b}
+  .onl-chip.red{background:rgba(255,110,90,.2);color:#ffb4a8}
+  .onl-mc-cta{flex:0 0 auto;min-width:84px;min-height:40px;padding:8px 12px;border-radius:11px;border:1.5px solid rgba(143,230,168,.55);background:linear-gradient(180deg,rgba(45,189,110,.36),rgba(30,140,80,.3));color:#e6ffed;font:800 12.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+  .onl-mc-cta.comp{background:linear-gradient(180deg,rgba(255,204,82,.36),rgba(218,142,26,.28));border-color:rgba(255,211,107,.7);color:#fff5d1}
+  .onl-mc-cta.live{background:linear-gradient(180deg,rgba(255,186,66,.3),rgba(204,126,24,.24));border-color:rgba(255,211,107,.6);color:#ffefc0}
+  .onl-room-code{font:900 22px/1.2 monospace;letter-spacing:4px;color:var(--gold);background:rgba(15,8,3,.78);padding:10px 12px;border-radius:11px;border:1.5px dashed rgba(255,211,107,.55);text-align:center;cursor:pointer;user-select:all}
+  .onl-plist{display:flex;flex-direction:column;gap:8px}
+  .onl-prow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;min-height:44px;border-radius:12px;background:rgba(22,13,6,.76);border:1px solid rgba(255,211,107,.15);font-size:13px;box-sizing:border-box}
   .onl-dot{width:8px;height:8px;border-radius:50%;background:#2dbd6e;box-shadow:0 0 6px #2dbd6e;display:inline-block;margin-right:6px;flex-shrink:0}
-  .onl-lb-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;min-height:42px;border-radius:11px;background:rgba(22,13,6,.72);border:1px solid rgba(255,211,107,.14);font-size:13px;box-sizing:border-box}
-  #onl-start{min-height:46px;font-size:15px;font-weight:800;border-radius:12px;position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 20px rgba(20,10,4,.8)}
-  .onl-lb-row.me{border-color:rgba(255,211,107,.55);background:rgba(76,47,18,.78)}
+  .onl-lb-row{display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:13px;background:rgba(22,13,6,.78);border:1px solid rgba(255,211,107,.15);font-size:13px;box-sizing:border-box}
+  .onl-lb-top,.onl-lb-bot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .onl-lb-name{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .onl-lb-duel-btn{min-height:34px;padding:5px 12px!important;font-size:12px!important;font-weight:800!important;border-radius:9px!important;border-color:rgba(255,211,107,.55)!important;background:rgba(255,211,107,.14)!important;color:#ffe294!important}
+  #onl-start{width:100%;min-height:48px;font-size:15px;font-weight:800;border-radius:13px;box-shadow:0 4px 16px rgba(0,0,0,.38)}
+  .onl-lb-row.me{border-color:rgba(255,211,107,.62);background:rgba(76,47,18,.82)}
   #onl-hud{display:none!important}
+  @media (max-width:480px){
+   .onl-card{height:94dvh;border-radius:18px!important}
+   .onl-top-chrome{padding:10px 11px 9px;gap:7px}
+   .onl-scroll{padding:10px 11px 12px}
+   .onl-tabs button{font-size:11.8px!important;min-height:40px;gap:4px}
+   .onl-mcard{padding:10px;gap:8px}
+   .onl-mc-cta{min-width:74px;padding:8px 10px;font-size:12px}
+  }
  `;
  document.head.appendChild(st);
 
@@ -9349,18 +9397,26 @@ function setAmbMenu(){
   }
   $('onl-lb-list').innerHTML=sorted.map((r,idx)=>{
    const checked=mdOn&&!r.isMe&&isSel(r);
+   const isOn=!!(r.online||r.isMe);
    return `
-   <div class="onl-lb-row ${r.isMe?'me':''}" data-md-row="${!r.isMe&&mdOn?idx:''}" style="gap:6px;flex-wrap:wrap;${checked?'border-color:rgba(255,211,107,.75);background:rgba(255,211,107,.16);':''}${mdOn&&!r.isMe?'cursor:pointer;':''}">
-    <span style="display:flex;align-items:center;gap:6px">
-     ${mdOn&&!r.isMe?`<input type="checkbox" data-md-idx="${idx}" ${checked?'checked':''} style="accent-color:#ffd36b;width:16px;height:16px;cursor:pointer">`:''}
-     <b>${medals[idx]||'#'+(idx+1)}</b> ${r.name} ${r.isMe?'<small style="color:var(--gold)">(Vous)</small>':''} ${(r.online||r.isMe)?'<small style="padding:1px 6px;border-radius:999px;background:rgba(45,189,110,.2);border:1px solid rgba(76,217,123,.5);color:#4cd97b;font-size:10.5px;font-weight:700">● Online</small>':'<small style="padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:#aaa;font-size:10.5px;font-weight:700">● Offline</small>'}
-    </span>
-    <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-     <small style="color:#ffd36b">⚪ ${r.marbles||0}</small>
-     <button type="button" data-rare-idx="${idx}" title="Voir les billes rares possédées" style="background:rgba(124,208,255,.14);border:1px solid rgba(124,208,255,.35);border-radius:7px;padding:2px 6px;color:#7cd0ff;font-size:11.5px;font-weight:700;cursor:pointer"><span class="rare-orb" style="width:11px;height:11px;vertical-align:-1px"></span>${r.rareCount||0}</button>
-     <b style="color:#8fe6a8">${calcRankScore(r)} pts</b>
-     ${!r.isMe&&!mdOn?`<button class="sec" data-duel="${r.name.replace(/"/g,'&quot;')}" data-duel-uid="${String(r.uid||'').replace(/"/g,'&quot;')}" type="button" style="padding:3px 8px;font-size:11px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Duel</button>`:''}
-    </span>
+   <div class="onl-lb-row ${r.isMe?'me':''}" data-md-row="${!r.isMe&&mdOn?idx:''}" style="${checked?'border-color:rgba(255,211,107,.82);background:rgba(255,211,107,.16);':''}${mdOn&&!r.isMe?'cursor:pointer;':''}">
+    <div class="onl-lb-top">
+     <span class="onl-lb-name">
+      ${mdOn&&!r.isMe?`<input type="checkbox" data-md-idx="${idx}" ${checked?'checked':''} style="accent-color:#ffd36b;width:18px;height:18px;cursor:pointer;flex:0 0 auto">`:''}
+      <b style="flex:0 0 auto">${medals[idx]||'#'+(idx+1)}</b>
+      <span style="font-weight:800;color:#fff6e2;overflow:hidden;text-overflow:ellipsis">${r.name}</span>
+      ${r.isMe?'<small style="color:var(--gold);font-weight:800;flex:0 0 auto">(Vous)</small>':''}
+      <span class="onl-dot" title="${isOn?'En ligne':'Hors ligne'}" style="margin:0 0 0 2px;${isOn?'':'background:#777;box-shadow:none;opacity:.6'}"></span>
+     </span>
+     <b style="color:#8fe6a8;font-size:13.5px;flex:0 0 auto">${calcRankScore(r)} pts</b>
+    </div>
+    <div class="onl-lb-bot">
+     <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <span class="onl-chip gold">⚪ ${r.marbles||0}</span>
+      <button type="button" data-rare-idx="${idx}" title="Voir les billes rares possédées" style="background:rgba(124,208,255,.14);border:1px solid rgba(124,208,255,.35);border-radius:8px;padding:3px 8px;color:#7cd0ff;font-size:11.5px;font-weight:700;cursor:pointer;min-height:28px"><span class="rare-orb" style="width:11px;height:11px;vertical-align:-1px"></span>${r.rareCount||0}</button>
+     </span>
+     ${!r.isMe&&!mdOn?`<button class="sec onl-lb-duel-btn" data-duel="${r.name.replace(/"/g,'&quot;')}" data-duel-uid="${String(r.uid||'').replace(/"/g,'&quot;')}" type="button">⚔️ Duel</button>`:''}
+    </div>
    </div>`;
   }).join('');
   if(mdOn){
@@ -9405,8 +9461,9 @@ function setAmbMenu(){
  const _PUB_TERS=['allee','terre','sable','paves','mouille'];
  const _PUB_WXS=['soleil','vent','pluie','brume'];
  const _PUB_LAYS=['ligne','tas','cercle'];
- const _PUB_M_NAMES=['Arène Express','Défi du Quartier','Cour Libre','Terrain Vif','Duel Ouvert','Cercle Libre'];
+ const _PUB_M_NAMES=['Arène Express','Défi du Quartier','Cour Libre','Terrain Vif','Duel Ouvert','Cercle Libre','Choc Rapide'];
  const _PUB_C_NAMES=['Coupe Dakoumbé','Grand Prix du Cadre','Trophée des Maîtres','Tournoi Royal'];
+ const TER_ICONS={terre:'🟤',sable:'🏖️',allee:'🏛️',paves:'🧱',mouille:'💧',auto:'🎲'};
  function _pubDayIndex(){return Math.floor(Date.now()/86400000);}
  function _makeSeededRng(seed){
   let a=(seed^0x6D2B79F5)>>>0;
@@ -9430,19 +9487,24 @@ function setAmbMenu(){
   const ters=_shuffleSeeded(_PUB_TERS,rng);
   const mNames=_shuffleSeeded(_PUB_M_NAMES,rng);
   const cNames=_shuffleSeeded(_PUB_C_NAMES,rng);
-  const mList=[0,1,2].map(i=>{
+  const mPresets=[
+   {mise:2,start:12,rounds:1},
+   {mise:3,start:15,rounds:2},
+   {mise:4,start:15,rounds:2},
+   {mise:5,start:18,rounds:3},
+   {mise:6,start:20,rounds:2}
+  ];
+  const mList=[0,1,2,3,4].map(i=>{
    const ter=ters[i%_PUB_TERS.length];
    const wx=_pickSeeded(_PUB_WXS,rng);
-   const lay=_pickSeeded(_PUB_LAYS,rng);
-   const mise=_pickSeeded([2,3,4,5],rng);
-   const start=_pickSeeded([12,15,18,20],rng);
-   const rounds=_pickSeeded([1,2,3],rng);
+   const lay=_PUB_LAYS[(i+Math.floor(rng()*_PUB_LAYS.length))%_PUB_LAYS.length];
+   const pr=mPresets[i];
    return {
     id:`pub_m${i+1}`,
     code:`PUB-M${i+1}`,
     kind:'match',
     title:`${mNames[i]} · ${TER_LABELS[ter]}`,
-    ter,wx,mise,start,lay,rounds,waitSec:15
+    ter,wx,mise:pr.mise,start:pr.start,lay,rounds:pr.rounds,waitSec:15
    };
   });
   const c1Mise=_pickSeeded([6,7,8],rng);
@@ -9981,7 +10043,14 @@ function setAmbMenu(){
     roundNo:myInProg?(roundNo||1):info.roundNo
    };
   });
-  const renderKey=(activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle')+'|'+waitInfos.map(x=>`${x.count}:${x.inProgress?1:0}:${x.roundNo}`).join(',');
+  const pubSub=ONL.pubSubTab==='comp'?'comp':'match';
+  document.querySelectorAll('#onl-pub-subseg button').forEach(b=>b.classList.toggle('on',b.dataset.psub===pubSub));
+  const matchCount=PUBLIC_PRESESSIONS.filter(ps=>ps.kind!=='tournoi').length;
+  const compCount=PUBLIC_PRESESSIONS.filter(ps=>ps.kind==='tournoi').length;
+  const subMc=$('onl-sub-mc'),subCc=$('onl-sub-cc');
+  if(subMc)subMc.textContent=String(matchCount);
+  if(subCc)subCc.textContent=String(compCount);
+  const renderKey=pubSub+'|'+(activePs?`${activePs.id}:${ONL._pubWaitLeft||0}`:'idle')+'|'+waitInfos.map(x=>`${x.count}:${x.inProgress?1:0}:${x.roundNo}`).join(',');
   if(preList._lastKey!==renderKey){
    preList._lastKey=renderKey;
    const renderRow=(ps,idx)=>{
@@ -9990,48 +10059,41 @@ function setAmbMenu(){
     const wi=waitInfos[idx]||{count:0,inProgress:false,roundNo:0};
     const wCount=wi.count||0;
     const lockedComp=isComp&&wi.inProgress&&!isCur;
-    const waitBadge=wi.inProgress
+    const terIc=TER_ICONS[ps.ter]||'🎯';
+    const statusChip=wi.inProgress
      ?(isComp
-      ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,110,90,.2);border:1px solid rgba(255,130,110,.52);color:#ffb4a8;font-weight:800">🔒 En cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`
-      :`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(255,180,60,.24);border:1px solid rgba(255,211,107,.6);color:#ffd36b;font-weight:800">🎮 En cours${wi.roundNo>1?` (M${wi.roundNo})`:''}</small>`)
+      ?`<span class="onl-chip red">🔒 En cours${wi.roundNo>1?` · M${wi.roundNo}`:''}</span>`
+      :`<span class="onl-chip amber">🎮 En cours${wi.roundNo>1?` · M${wi.roundNo}`:''}</span>`)
      :(wCount>0
-      ?`<small style="margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(45,189,110,.24);border:1px solid rgba(143,230,168,.5);color:#8fe6a8;font-weight:800">👥 ${wCount} en attente</small>`
-      :`<small style="margin-left:6px;opacity:.58">0 en attente</small>`);
-    const metaTxt=isComp
-     ?`<div style="font-size:11px;opacity:.88;margin-top:3px;color:#f5dec0">Quart → Demi → Finale · 💰 <b style="color:#ffd36b">Pactole ${ps.pactole} billes</b> · ${WX_LABELS[ps.wx]||ps.wx} · ${LAY_LABELS[ps.lay]||ps.lay}</div>`
-     :`<div style="font-size:11px;opacity:.78;margin-top:3px;color:#e8d6bc">${WX_LABELS[ps.wx]||ps.wx} · ${LAY_LABELS[ps.lay]||ps.lay} · ${ps.start} billes · ${ps.rounds||2} manche${(ps.rounds||2)>1?'s':''}</div>`;
+      ?`<span class="onl-chip green">👥 ${wCount} en attente</span>`
+      :'');
+    const chipsHtml=isComp
+     ?`<span class="onl-chip gold">⚪ Mise ${ps.mise}</span><span class="onl-chip gold">💰 Pactole ${ps.pactole}</span><span class="onl-chip">Quart → Finale</span><span class="onl-chip">${WX_LABELS[ps.wx]||ps.wx}</span>`
+     :`<span class="onl-chip gold">⚪ ${ps.mise} billes</span><span class="onl-chip">🔁 ${ps.rounds||2} manche${(ps.rounds||2)>1?'s':''}</span><span class="onl-chip">${WX_LABELS[ps.wx]||ps.wx}</span><span class="onl-chip">${LAY_LABELS[ps.lay]||ps.lay}</span>`;
+    const cls=['onl-mcard',isComp?'is-comp':'',isCur?'is-cur':'',(!lockedComp&&wi.inProgress)?'is-live':'',lockedComp?'is-locked':''].filter(Boolean).join(' ');
+    const ctaHtml=lockedComp
+     ?`<span class="onl-chip red" style="padding:7px 10px;font-size:11.5px">🔒 Lancée</span>`
+     :(isCur
+      ?`<span class="onl-chip green" style="padding:8px 10px;font-size:12px">⏳ ${ONL._pubWaitLeft||0}s</span>`
+      :`<button class="onl-mc-cta ${isComp?'comp':(wi.inProgress?'live':'')}" data-join-pre="${ps.id}" type="button">▶ ${wi.inProgress?'Rejoindre':'Jouer'}</button>`);
     return `
-    <div class="onl-prow" ${lockedComp?'':`data-join-pre="${ps.id}"`} style="flex-wrap:wrap;gap:6px;cursor:${lockedComp?'not-allowed':'pointer'};${lockedComp?'opacity:.76;border-color:rgba(255,130,110,.45);background:rgba(60,22,16,.45);':(isCur?'border-color:rgba(143,230,168,.65);background:rgba(45,189,110,.14);':(isComp?'border-color:rgba(255,211,107,.48);background:rgba(255,190,65,.09);':(wi.inProgress?'border-color:rgba(255,211,107,.45);background:rgba(255,180,60,.08);':'')))}">
-     <span style="flex:1 1 210px;min-width:0">
-      <div>
-       <span class="onl-dot" style="background:${lockedComp?'#ff7a68':(isCur||wi.inProgress?'#ffd36b':(isComp?'#f5a623':(wCount>0?'#2dbd6e':'#777')))}"></span>
-       <b>${ps.title}</b>
-       <small style="color:#ffd36b;margin-left:4px">⚪ ${ps.mise} billes</small>
-       ${waitBadge}
+    <div class="${cls}" ${lockedComp?'':`data-join-pre="${ps.id}"`}>
+     <div class="onl-mc-left">
+      <div class="onl-mc-top">
+       <span style="font-size:15px;line-height:1">${terIc}</span>
+       <span class="onl-mc-title">${ps.title}</span>
+       ${statusChip}
       </div>
-      ${metaTxt}
-     </span>
-     <span>
-      ${lockedComp
-       ?`<span style="display:inline-block;padding:5px 10px;font-size:11.5px;border-radius:8px;background:rgba(255,110,90,.16);border:1px solid rgba(255,130,110,.45);color:#ffb4a8;font-weight:700">🔒 Déjà lancée</span>`
-       :(isCur
-        ?`<small style="color:#8fe6a8;font-weight:800">⏳ ${ONL._pubWaitLeft||0}s…</small>`
-        :`<button class="sec" data-join-pre="${ps.id}" type="button" style="padding:5px 11px;font-size:12px;background:${isComp?'rgba(255,190,65,.24)':(wi.inProgress?'rgba(255,180,60,.22)':'rgba(45,189,110,.22)')};border-color:${isComp?'rgba(255,211,107,.65)':(wi.inProgress?'rgba(255,211,107,.55)':'rgba(143,230,168,.5)')};color:${isComp?'#fff2c2':(wi.inProgress?'#ffe7a8':'#c8f7d6')}">▶ ${wi.inProgress?'Rejoindre la partie':'Rejoindre'}</button>`)}
-     </span>
+      <div class="onl-mc-chips">${chipsHtml}</div>
+     </div>
+     ${ctaHtml}
     </div>`;
    };
-   const matchRows=PUBLIC_PRESESSIONS.map((ps,idx)=>ps.kind!=='tournoi'?renderRow(ps,idx):'').join('');
-   const compRows=PUBLIC_PRESESSIONS.map((ps,idx)=>ps.kind==='tournoi'?renderRow(ps,idx):'').join('');
+   const rows=PUBLIC_PRESESSIONS
+    .map((ps,idx)=>((pubSub==='comp')===(ps.kind==='tournoi'))?renderRow(ps,idx):'')
+    .join('');
    syncDailyPublicPreSessions();
-   preList.innerHTML=`
-    <div style="margin-bottom:2px">
-     <small style="font-weight:800;color:#c8f7d6;letter-spacing:.04em;text-transform:uppercase">🎯 Matchs uniques (3)</small>
-    </div>
-    ${matchRows}
-    <div style="margin-top:6px;margin-bottom:2px">
-     <small style="font-weight:800;color:#ffd36b;letter-spacing:.04em;text-transform:uppercase">🏆 Compétitions</small>
-    </div>
-    ${compRows}`;
+   preList.innerHTML=rows;
   }
  }
 
@@ -10113,7 +10175,7 @@ function setAmbMenu(){
   const connected=all.filter(r=>!r.isMe&&r.online);
   const onlineTotal=all.filter(r=>r.online||r.isMe).length;
   const cntEl=$('onl-pub-count');
-  if(cntEl)cntEl.textContent=`${onlineTotal} personne${onlineTotal>1?'s':''} en ligne`;
+  if(cntEl)cntEl.textContent=`● ${onlineTotal} en ligne`;
   const listEl=$('onl-pub-list');
   if(!listEl)return;
   const others=all.filter(r=>!r.isMe&&!r.online);
@@ -10199,9 +10261,9 @@ function setAmbMenu(){
   const st=getMyOnlineStats();
   const myNm=getMyPlayerName();
   if($('onl-prof-name')&&document.activeElement!==$('onl-prof-name'))$('onl-prof-name').value=myNm;
-  if($('onl-prof-rank'))$('onl-prof-rank').textContent=`🏅 Rang #${st.rank} (${st.score} pts)`;
-  if($('onl-prof-norm'))$('onl-prof-norm').textContent=`⚪ ${vlt.marbles||0} billes`;
-  if($('onl-prof-rare'))$('onl-prof-rare').innerHTML=`<span class="rare-orb"></span>${st.rareCount} billes rares`;
+  if($('onl-prof-rank'))$('onl-prof-rank').textContent=`🏅 #${st.rank} · ${st.score} pts`;
+  if($('onl-prof-norm'))$('onl-prof-norm').textContent=`⚪ ${vlt.marbles||0}`;
+  if($('onl-prof-rare'))$('onl-prof-rare').innerHTML=`<span class="rare-orb" style="width:11px;height:11px;margin-right:2px"></span>${st.rareCount} rare${st.rareCount>1?'s':''}`;
   if($('onl-code'))$('onl-code').textContent=ONL.roomCode;
   if($('onl-ws-url')&&document.activeElement!==$('onl-ws-url'))$('onl-ws-url').value=ONL.serverUrl;
   const stEl=$('onl-net-st');
@@ -10226,10 +10288,10 @@ function setAmbMenu(){
      :'<b>🎯 Match unique · Salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
 
   if($('onl-profile-card'))$('onl-profile-card').style.display=ONL.tab==='ranking'?'none':'flex';
-  if($('onl-join-card'))$('onl-join-card').style.display=ONL.tab==='ranking'?'none':'flex';
   if($('onl-public-pane'))$('onl-public-pane').style.display=ONL.tab==='public'?'flex':'none';
   $('onl-lobby-pane').style.display=ONL.tab==='lobby'?'flex':'none';
   $('onl-lb-pane').style.display=ONL.tab==='ranking'?'flex':'none';
+  if($('onl-foot-bar'))$('onl-foot-bar').classList.toggle('show',ONL.tab==='lobby');
   if($('onl-cfg-box')){
    $('onl-cfg-box').style.display=(ONL.tab==='lobby'&&ONL.isHost)?'flex':'none';
    if(ONL.duelCfg){
@@ -11162,167 +11224,168 @@ function setAmbMenu(){
  onlOv.id='onl-ov';onlOv.className='ov h';
  onlOv.innerHTML=`
   <div class="card onl-card">
-   <div class="onl-sec-hd">
-    <div style="display:flex;align-items:center;gap:8px;min-width:0">
-     <h1 style="margin:0;font-size:19px">🏆 En ligne</h1>
-     <span id="onl-net-st" style="font-size:11.5px;opacity:.92"></span>
-    </div>
-    <button class="sec" id="onl-close" type="button" style="min-width:36px;min-height:36px;padding:4px 10px">✕</button>
-   </div>
-   <div id="onl-profile-card" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:rgba(255,211,107,.07);border:1px solid rgba(255,211,107,.22);border-radius:13px">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px">
-     <span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 160px">
-      <span style="font-size:15px;flex:0 0 auto">👤</span>
-      <input id="onl-prof-name" maxlength="16" placeholder="Ton pseudo…" autocomplete="nickname" enterkeyhint="done" style="flex:1 1 90px;min-width:0;background:rgba(0,0,0,.28);border:1px solid rgba(255,211,107,.38);border-radius:8px;color:#fff6e5;font-weight:800;font-size:14px;padding:6px 10px;outline:none">
-      <button id="onl-prof-acct" type="button" class="sec" style="flex:0 0 auto;min-height:32px;padding:4px 8px;font-size:12px;border-color:rgba(255,211,107,.28);color:#fff2d6" title="Récupérer un ancien compte">🔑</button>
-     </span>
-     <span id="onl-prof-rank" style="flex:0 0 auto;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:rgba(255,211,107,.16);color:#ffd36b;white-space:nowrap">🏅 #—</span>
-    </div>
-    <div style="display:flex;gap:8px;font-size:12.5px">
-     <span id="onl-prof-norm" style="padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.07);color:#fff2d6">⚪ 0 billes</span>
-     <span id="onl-prof-rare" role="button" tabindex="0" title="Voir mes billes rares" style="padding:3px 9px;border-radius:8px;background:rgba(124,208,255,.14);color:#7cd0ff;cursor:pointer"><span class="rare-orb"></span>0 rares</span>
-    </div>
-   </div>
-   <div class="onl-box" id="onl-join-card" style="border-color:rgba(143,230,168,.35);background:rgba(20,42,28,.55);gap:8px">
+   <div class="onl-top-chrome">
     <div class="onl-sec-hd">
-     <span class="onl-sec-title" style="color:#8fe6a8">🔑 Rejoindre un salon</span>
-     <span style="font-size:11.5px;color:rgba(200,247,214,.75)">Avec un code</span>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center">
-     <input id="onl-join-code" type="text" maxlength="10" placeholder="Ex : DK-48A9" style="flex:1;min-width:0;min-height:42px;padding:8px 11px;border-radius:10px;border:1px solid rgba(143,230,168,.42);background:rgba(0,0,0,.38);color:#fff;font-size:15px;font-weight:800;letter-spacing:2px;text-transform:uppercase;box-sizing:border-box">
-     <button class="sec" id="onl-join-btn" type="button" style="min-height:42px;padding:8px 15px;font-size:13px;font-weight:800;background:rgba(45,189,110,.26);border-color:rgba(143,230,168,.55);color:#d7fce2;white-space:nowrap">Rejoindre</button>
-    </div>
-    <div id="onl-join-msg" style="font-size:12px"></div>
-   </div>
-   <div class="pills onl-tabs" id="onl-view-seg">
-    <button type="button" data-v="public" class="on"><span class="onl-tab-ic">🌍</span><span>Public</span></button>
-    <button type="button" data-v="lobby"><span class="onl-tab-ic">🔒</span><span>Privé</span></button>
-    <button type="button" data-v="ranking"><span class="onl-tab-ic">🏅</span><span>Classement</span></button>
-   </div>
-   <div id="onl-public-pane" style="display:flex;flex-direction:column;gap:12px">
-    <div class="onl-box" id="onl-pub-pre-box">
-     <div class="onl-sec-hd">
-      <span class="onl-sec-title">⏱️ Pré-séances rapides</span>
-      <span id="onl-pub-timer-badge" style="display:none;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(45,189,110,.22);color:#8fe6a8">⏳ 15s</span>
+     <div style="min-width:0;flex:1">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+       <h1 style="margin:0;font-size:18px;line-height:1.15">🌐 Mode en ligne</h1>
+       <span id="onl-pub-count" class="onl-online-pill">● 0 en ligne</span>
+      </div>
+      <div class="onl-hd-meta">
+       <span id="onl-net-st" style="font-size:11px;opacity:.92"></span>
+      </div>
      </div>
-     <div id="onl-pub-pre-desc" style="display:none"></div>
-     <div id="onl-pub-pre-list" class="onl-plist"></div>
-     <div id="onl-pub-wait-box" style="display:none;flex-direction:column;gap:8px;padding:9px 10px;border-radius:10px;background:rgba(45,189,110,.12);border:1px solid rgba(143,230,168,.38)">
+     <button class="sec" id="onl-close" type="button" style="min-width:36px;min-height:36px;padding:4px 10px">✕</button>
+    </div>
+    <div id="onl-profile-card" class="onl-prof-strip">
+     <div class="onl-prof-row1">
+      <span style="font-size:14px;flex:0 0 auto">👤</span>
+      <input id="onl-prof-name" maxlength="16" placeholder="Ton pseudo…" autocomplete="nickname" enterkeyhint="done" style="flex:1 1 auto;min-width:0;min-height:34px;background:rgba(0,0,0,.32);border:1px solid rgba(255,211,107,.35);border-radius:9px;color:#fff6e5;font-weight:800;font-size:13.5px;padding:4px 9px;outline:none">
+      <button id="onl-prof-acct" type="button" class="sec" style="flex:0 0 auto;min-height:34px;padding:4px 9px;font-size:12px;border-color:rgba(255,211,107,.3);color:#fff2d6;border-radius:9px" title="Récupérer un ancien compte">🔑</button>
+     </div>
+     <div class="onl-prof-row2">
+      <span id="onl-prof-norm" class="onl-stat-chip">⚪ 0</span>
+      <span id="onl-prof-rare" class="onl-stat-chip rare" role="button" tabindex="0" title="Voir mes billes rares"><span class="rare-orb" style="width:11px;height:11px"></span>0 rares</span>
+      <span id="onl-prof-rank" class="onl-stat-chip rank">🏅 #—</span>
+     </div>
+    </div>
+    <div class="pills onl-tabs" id="onl-view-seg">
+     <button type="button" data-v="public" class="on"><span class="onl-tab-ic">⚡</span><span>Jouer</span></button>
+     <button type="button" data-v="lobby"><span class="onl-tab-ic">🔒</span><span>Privé</span></button>
+     <button type="button" data-v="ranking"><span class="onl-tab-ic">🏅</span><span>Top</span></button>
+    </div>
+   </div>
+   <div class="onl-scroll" id="onl-scroll">
+    <div id="onl-public-pane" style="display:flex;flex-direction:column;gap:10px">
+     <div id="onl-pub-wait-box" style="display:none;flex-direction:column;gap:8px;padding:10px 11px;border-radius:13px;background:rgba(24,58,36,.85);border:1.5px solid rgba(143,230,168,.52)">
       <div class="onl-sec-hd" style="flex-wrap:wrap">
-       <span id="onl-pub-wait-txt" style="font-size:12.5px;font-weight:700;color:#c8f7d6">⏳ En attente de joueurs…</span>
-       <button class="sec" id="onl-pub-leave-pre" type="button" style="padding:5px 10px;font-size:12px;border-color:rgba(255,130,110,.48);color:#ffb4a8">Quitter</button>
+       <span id="onl-pub-wait-txt" style="font-size:12.5px;font-weight:800;color:#d6ffe2">⏳ En attente de joueurs…</span>
+       <button class="sec" id="onl-pub-leave-pre" type="button" style="min-height:32px;padding:4px 10px;font-size:12px;border-color:rgba(255,130,110,.55);color:#ffb4a8">Quitter</button>
       </div>
       <div id="onl-pub-wait-plist" class="onl-plist"></div>
      </div>
+     <div class="onl-subseg" id="onl-pub-subseg">
+      <button type="button" data-psub="match" class="on"><span>🎯 Matchs rapides</span><span class="onl-sub-cnt" id="onl-sub-mc">5</span></button>
+      <button type="button" data-psub="comp"><span>🏆 Compétitions</span><span class="onl-sub-cnt" id="onl-sub-cc">2</span></button>
+     </div>
+     <span id="onl-pub-timer-badge" style="display:none;align-self:flex-end;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(45,189,110,.22);color:#8fe6a8">⏳ 15s</span>
+     <div id="onl-pub-pre-desc" style="display:none"></div>
+     <div id="onl-pub-pre-list" class="onl-plist"></div>
     </div>
-    <div class="onl-box" style="border-color:rgba(92,192,255,.28)">
-     <div class="onl-sec-hd">
-      <span class="onl-sec-title" style="color:#9ad8ff">🌍 Personnes en ligne</span>
-      <span id="onl-pub-count" style="font-size:13px;font-weight:800;color:#8fe6a8">0 en ligne</span>
+    <div id="onl-lobby-pane" style="display:none;flex-direction:column;gap:11px">
+     <div class="onl-box" id="onl-join-card" style="border-color:rgba(143,230,168,.38);background:rgba(20,42,28,.62);gap:8px">
+      <div class="onl-sec-hd">
+       <span class="onl-sec-title" style="color:#8fe6a8">🔑 Rejoindre par code</span>
+       <span style="font-size:11px;color:rgba(200,247,214,.75)">Salon d’un ami</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+       <input id="onl-join-code" type="text" maxlength="10" placeholder="Ex : DK-48A9" style="flex:1;min-width:0;min-height:44px;padding:8px 11px;border-radius:11px;border:1px solid rgba(143,230,168,.45);background:rgba(0,0,0,.38);color:#fff;font-size:15px;font-weight:800;letter-spacing:2px;text-transform:uppercase;box-sizing:border-box">
+       <button class="sec" id="onl-join-btn" type="button" style="min-height:44px;padding:8px 15px;font-size:13px;font-weight:800;background:rgba(45,189,110,.28);border-color:rgba(143,230,168,.58);color:#dcffe6;white-space:nowrap;border-radius:11px">Rejoindre</button>
+      </div>
+      <div id="onl-join-msg" style="font-size:12px"></div>
+     </div>
+     <div class="onl-box" style="border-color:rgba(255,211,107,.32)">
+      <div class="onl-sec-hd">
+       <span class="onl-sec-title">🎲 Mon salon privé</span>
+       <button class="sec" id="onl-new-code" type="button" style="min-height:34px;padding:5px 10px;font-size:12px;border-radius:9px">↻ Nouveau</button>
+      </div>
+      <div id="onl-code" class="onl-room-code" title="Cliquez pour copier">DK-0000</div>
+      <div style="font-size:11px;text-align:center;color:rgba(255,235,195,.68);margin-top:-4px">Touchez le code pour le copier et l’envoyer</div>
+      <div id="onl-info" style="font-size:12.5px;color:#ead7b5;line-height:1.38"></div>
+     </div>
+     <div class="onl-box">
+      <div class="onl-sec-hd">
+       <span class="onl-sec-title" style="color:#fff2d6">👥 Joueurs du salon</span>
+       <button class="sec" id="onl-add-bot" type="button" style="min-height:34px;padding:5px 11px;font-size:12px;border-radius:9px">+ Bot</button>
+      </div>
+      <div class="onl-plist" id="onl-plist"></div>
+     </div>
+     <details class="onl-box" id="onl-cfg-box" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box">
+      <summary class="onl-sec-title" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px"><span>⚙️ Paramètres du match</span><span style="font-size:12px;opacity:.75">▾</span></summary>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:12.5px">
+       <label style="display:flex;flex-direction:column;gap:4px">
+        <span style="opacity:.82">Mise / manche</span>
+        <select id="onl-cfg-mise" style="width:100%;min-height:40px;padding:6px 8px;border-radius:9px;background:#26160a;color:#ffd36b;font-weight:700;border:1px solid rgba(255,211,107,.45);font-size:13px">
+         <option value="2">2 billes</option>
+         <option value="3">3 billes</option>
+         <option value="4" selected>4 billes</option>
+         <option value="5">5 billes</option>
+         <option value="6">6 billes</option>
+        </select>
+       </label>
+       <label style="display:flex;flex-direction:column;gap:4px">
+        <span style="opacity:.82">Départ</span>
+        <select id="onl-cfg-start" style="width:100%;min-height:40px;padding:6px 8px;border-radius:9px;background:#26160a;color:#ffd36b;font-weight:700;border:1px solid rgba(255,211,107,.45);font-size:13px">
+         <option value="10">10 billes</option>
+         <option value="15" selected>15 billes</option>
+         <option value="20">20 billes</option>
+         <option value="25">25 billes</option>
+        </select>
+       </label>
+       <label style="display:flex;flex-direction:column;gap:4px">
+        <span style="opacity:.82">Terrain</span>
+        <select id="onl-cfg-ter" style="width:100%;min-height:40px;padding:6px 8px;border-radius:9px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
+         <option value="auto">Aléatoire</option>
+         <option value="terre">Terre battue</option>
+         <option value="sable">Sable fin</option>
+         <option value="allee">Allée</option>
+         <option value="paves">Pavés</option>
+         <option value="mouille">Terre mouillée</option>
+        </select>
+       </label>
+       <label style="display:flex;flex-direction:column;gap:4px">
+        <span style="opacity:.82">Météo</span>
+        <select id="onl-cfg-wx" style="width:100%;min-height:40px;padding:6px 8px;border-radius:9px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
+         <option value="auto">Soleil</option>
+         <option value="soleil">☀️ Soleil</option>
+         <option value="vent">💨 Vent</option>
+         <option value="pluie">🌧️ Pluie</option>
+         <option value="brume">🌫️ Brume</option>
+        </select>
+       </label>
+       <label style="display:flex;flex-direction:column;gap:4px">
+        <span style="opacity:.82">Disposition</span>
+        <select id="onl-cfg-lay" style="width:100%;min-height:40px;padding:6px 8px;border-radius:9px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
+         <option value="ligne" selected>Ligne</option>
+         <option value="tas">Tas</option>
+         <option value="cercle">Cercle</option>
+        </select>
+       </label>
+       <label style="display:flex;flex-direction:column;gap:4px">
+        <span style="opacity:.82">Manches</span>
+        <select id="onl-cfg-rounds" style="width:100%;min-height:40px;padding:6px 8px;border-radius:9px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
+         <option value="1">1 manche</option>
+         <option value="2" selected>2 manches</option>
+         <option value="3">3 manches</option>
+         <option value="5">5 manches</option>
+         <option value="0">∞ Libre</option>
+        </select>
+       </label>
+      </div>
+     </details>
+     <div class="onl-box" style="display:none">
+      <input id="onl-ws-url" type="text">
+      <button class="sec" id="onl-ws-save" type="button">Connecter</button>
      </div>
     </div>
-   </div>
-   <div id="onl-lobby-pane" style="display:none;flex-direction:column;gap:12px">
-    <div class="onl-box" style="border-color:rgba(255,211,107,.32)">
-     <div class="onl-sec-hd">
-      <span class="onl-sec-title">🎲 Mon salon privé</span>
-      <button class="sec" id="onl-new-code" type="button" style="padding:5px 10px;font-size:12px">Nouveau code</button>
-     </div>
-     <div id="onl-code" class="onl-room-code" title="Cliquez pour copier">DK-0000</div>
-     <div id="onl-info" style="font-size:12.5px;color:#ead7b5;line-height:1.38"></div>
-    </div>
-    <div class="onl-box">
-     <div class="onl-sec-hd">
-      <span class="onl-sec-title" style="color:#fff2d6">👥 Joueurs du salon</span>
-      <button class="sec" id="onl-add-bot" type="button" style="padding:5px 10px;font-size:12px">+ Bot</button>
-     </div>
-     <div class="onl-plist" id="onl-plist"></div>
-    </div>
-    <details class="onl-box" id="onl-cfg-box" style="width:100%;max-width:100%;min-width:0;box-sizing:border-box">
-     <summary class="onl-sec-title" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center"><span>⚙️ Paramètres de la partie</span><span style="font-size:12px;opacity:.75">▾</span></summary>
-     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:12.5px">
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.82">Mise / manche</span>
-       <select id="onl-cfg-mise" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#ffd36b;font-weight:700;border:1px solid rgba(255,211,107,.45);font-size:13px">
-        <option value="2">2 billes</option>
-        <option value="3">3 billes</option>
-        <option value="4" selected>4 billes</option>
-        <option value="5">5 billes</option>
-        <option value="6">6 billes</option>
-       </select>
-      </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.82">Départ</span>
-       <select id="onl-cfg-start" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#ffd36b;font-weight:700;border:1px solid rgba(255,211,107,.45);font-size:13px">
-        <option value="10">10 billes</option>
-        <option value="15" selected>15 billes</option>
-        <option value="20">20 billes</option>
-        <option value="25">25 billes</option>
-       </select>
-      </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.82">Terrain</span>
-       <select id="onl-cfg-ter" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
-        <option value="auto">Aléatoire</option>
-        <option value="terre">Terre battue</option>
-        <option value="sable">Sable fin</option>
-        <option value="allee">Allée</option>
-        <option value="paves">Pavés</option>
-        <option value="mouille">Terre mouillée</option>
-       </select>
-      </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.82">Météo</span>
-       <select id="onl-cfg-wx" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
-        <option value="auto">Soleil</option>
-        <option value="soleil">☀️ Soleil</option>
-        <option value="vent">💨 Vent</option>
-        <option value="pluie">🌧️ Pluie</option>
-        <option value="brume">🌫️ Brume</option>
-       </select>
-      </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.82">Disposition</span>
-       <select id="onl-cfg-lay" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
-        <option value="ligne" selected>Ligne</option>
-        <option value="tas">Tas</option>
-        <option value="cercle">Cercle</option>
-       </select>
-      </label>
-      <label style="display:flex;flex-direction:column;gap:4px">
-       <span style="opacity:.82">Manches</span>
-       <select id="onl-cfg-rounds" style="width:100%;min-height:38px;padding:6px 8px;border-radius:8px;background:#26160a;color:#fff2d6;border:1px solid rgba(255,211,107,.32);font-size:13px">
-        <option value="1">1 manche</option>
-        <option value="2" selected>2 manches</option>
-        <option value="3">3 manches</option>
-        <option value="5">5 manches</option>
-        <option value="0">∞ Libre</option>
-       </select>
-      </label>
-     </div>
-    </details>
-    <div class="onl-box" style="display:none">
-     <input id="onl-ws-url" type="text">
-     <button class="sec" id="onl-ws-save" type="button">Connecter</button>
-    </div>
-   </div>
-   <div id="onl-lb-pane" style="display:none;flex-direction:column;gap:12px">
-    <div class="onl-box">
-     <div class="onl-sec-hd">
+    <div id="onl-lb-pane" style="display:none;flex-direction:column;gap:10px">
+     <div class="onl-sec-hd" style="padding:0 2px">
       <span class="onl-sec-title">🏅 Classement général</span>
-      <button class="sec" id="onl-multi-duel-btn" type="button" style="padding:5px 10px;font-size:12px;border-color:rgba(255,211,107,.45);color:#ffd36b">⚔️ Multi-duel</button>
+      <button class="sec" id="onl-multi-duel-btn" type="button" style="min-height:34px;padding:5px 11px;font-size:12px;border-radius:9px;border-color:rgba(255,211,107,.48);color:#ffd36b">⚔️ Multi-duel</button>
      </div>
-     <div id="onl-multi-duel-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(255,211,107,.12);border:1px solid rgba(255,211,107,.35);font-size:12px">
+     <div id="onl-multi-duel-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;border-radius:12px;background:rgba(255,211,107,.13);border:1px solid rgba(255,211,107,.4);font-size:12px">
       <span id="onl-md-count" style="color:#ffd36b;font-weight:700">Sélectionnez jusqu’à 3 adversaires</span>
       <span style="display:flex;gap:6px;align-items:center">
-       <button class="sec" id="onl-md-cancel" type="button" style="padding:5px 9px;font-size:12px">Annuler</button>
-       <button class="act" id="onl-md-send" type="button" style="padding:5px 11px;font-size:12px" disabled>⚔️ Envoyer (0)</button>
+       <button class="sec" id="onl-md-cancel" type="button" style="min-height:34px;padding:5px 10px;font-size:12px">Annuler</button>
+       <button class="act" id="onl-md-send" type="button" style="min-height:34px;padding:5px 12px;font-size:12px" disabled>⚔️ Envoyer (0)</button>
       </span>
      </div>
      <div class="onl-plist" id="onl-lb-list"></div>
     </div>
    </div>
-   <button class="act" id="onl-start" type="button">▶ Lancer en ligne</button>
+   <div class="onl-foot-bar" id="onl-foot-bar">
+    <button class="act" id="onl-start" type="button">▶ Lancer le match</button>
+   </div>
   </div>`;
  document.body.appendChild(onlOv);
 
@@ -11416,7 +11479,18 @@ function setAmbMenu(){
     ONL.kind='match';ONL.compPactole=0;
    }
    document.querySelectorAll('#onl-view-seg button').forEach(x=>x.classList.toggle('on',x.dataset.v===ONL.tab));
+   if($('onl-scroll'))$('onl-scroll').scrollTop=0;
    renderOnlineLobby();
+   sfx('ping');
+  };
+ });
+ document.querySelectorAll('#onl-pub-subseg button').forEach(b=>{
+  b.onclick=()=>{
+   ONL.pubSubTab=b.dataset.psub==='comp'?'comp':'match';
+   const preList=$('onl-pub-pre-list');
+   if(preList)preList._lastKey='';
+   if($('onl-scroll'))$('onl-scroll').scrollTop=0;
+   renderPublicPreSessions();
    sfx('ping');
   };
  });
