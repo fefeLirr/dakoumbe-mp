@@ -234,6 +234,7 @@ canvas#c{position:fixed;inset:0;width:100vw;height:100dvh;touch-action:none;disp
 .pause-grid button{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 10px}
 #pause-lab-tuto{background:linear-gradient(180deg,#8d96a3,#67707c);color:#ffffff;border:1.5px solid #cdd5df;box-shadow:0 3px 12px rgba(0,0,0,.38);font-weight:800;letter-spacing:.01em}
 #pause-lab-tuto:active{transform:scale(.97);filter:brightness(1.07)}
+#pause-lab-tuto.h{display:none!important}
 button.act{font:800 14px/1.1 system-ui,sans-serif;background:linear-gradient(180deg,#ffe082,#f2a922);color:#241304;border:0;border-radius:11px;padding:11px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 button.sec{font:700 13px/1.1 system-ui,sans-serif;background:rgba(68,45,23,.9);color:#f6e9d0;border:1px solid rgba(255,211,107,.22);border-radius:11px;padding:9px 13px;cursor:pointer}
 select,.card input{font:inherit;background:#2e1e10;color:#f6e9d0;border:1px solid #6b4a28;border-radius:9px;padding:8px}
@@ -1086,14 +1087,29 @@ function tourPrep(){const rd=TR.rd;TR.ters=TR.ters||[];TR.vens=TR.vens||[];if(!T
 function tourPhase(){const al=TR.rd<PRE?[0,TR.pre[TR.rd]]:TR.rd===PRE?TR.field:TR.alive,ms=[];for(let i=0;i<al.length;i+=2){const m={a:al[i],b:al[i+1],sa:0,sb:0,w:null,done:false};if(m.a&&m.b)simM(m,TTG[TR.rd]);ms.push(m)}
  TR.hist[TR.rd]=ms;TR.cur=ms.find(m=>m.a===0||m.b===0);const opp=TR.cur.a===0?TR.cur.b:TR.cur.a;
  tourPrep();AMB.stage=TVIS[TR.rd];AMB.title=TNAME[TR.rd].toUpperCase();AMB.tod=TTOD[TR.rd];AMB.crowd=TCROWD[TR.rd];ac();ambInit();
- if(typeof paChime==='function')paChime();
- showBkt(`ÉTAPE ${TR.rd+1}/${NS} · ${TNAME[TR.rd]}`,()=>startMatch(opp),tourCard(opp))}
+ const prevRd=(typeof TR._prevRd==='number')?TR._prevRd:TR.rd;TR._prevRd=TR.rd;
+ const rd=TR.rd,t=TTG[rd],ter=(TERS[TR.ters[rd]]||TER).nom;
+ const openCard=()=>{
+  if(typeof paChime==='function')paChime();
+  bk.classList.remove('bk-anim');void bk.offsetWidth;bk.classList.add('bk-anim');
+  showBkt(`ÉTAPE ${rd+1}/${NS} · ${TNAME[rd]}`,()=>startMatch(opp),tourCard(opp));
+ };
+ if(typeof window.__playCupPhaseEntry==='function'){
+  window.__playCupPhaseEntry({
+   rd,prevRd,total:NS,
+   sub:`VS <b>🎯 ${TR.names[opp]}</b> · ${t} round${t>1?'s':''} gagnant${t>1?'s':''} · ${ter}`
+  },openCard);
+ }else openCard()}
 function startMatch(opp){GID++;const rd=TR.rd;cfg={n:2,start:TCAP[rd],mise:TMISE[rd],lay:TLAY[rd],diff:Math.max(0,Math.min(2,TR.diff+TDB[rd])),prog:false,fmt:'tournoi'};NAMES[1]=TR.names[opp];
  P=[0,1].map(i=>({i,name:NAMES[i],ai:i>0,pile:cfg.start,r0:cfg.start,tir:true,out:false,elimR:false,last:null}));
  TR.sc=[0,0];TR.sudden=false;TR.forced=null;TR.sdBy=null;roundNo=0;LY=14;setFrame(...TFR[rd]);
  AMB.stage=TVIS[rd];AMB.title=TNAME[rd].toUpperCase();AMB.tod=TTOD[rd];AMB.crowd=TCROWD[rd];AMB.nonce++;wxSet(TWXS[rd]);
  TER=TERS[TR.ters[rd]];AMB.ven=TR.vens[rd];makeTerrain();
- $('res').innerHTML='';$('menu').classList.add('h');tbar();resize();newRound()}
+ $('res').innerHTML='';$('menu').classList.add('h');tbar();resize();
+ if(typeof window.__showCupEntryRibbon==='function'){
+  window.__showCupEntryRibbon(`🏆 ${rd<PRE?'Phase 1 · Qualif '+(rd+1)+'/'+PRE:'Phase 2'} · ${TNAME[rd]} · VS ${TR.names[opp]}`,3300);
+ }
+ newRound()}
 function tourScore(){if(roundNo<1)return false;const a=P[0],b=P[1];let w;
  if(TR.forced!=null)w=TR.forced;else{const na=a.pile-a.r0,nb=b.pile-b.r0;w=na>nb?0:nb>na?1:a.pile>b.pile?0:b.pile>a.pile?1:Math.random()<.5?0:1}
  TR.sc[w]++;TR.forced=null;TR.sdBy=null;const tg=TTG[TR.rd];
@@ -1113,7 +1129,12 @@ function tourNext(){const lw=TR.lw,gid=GID;order.sort((a,b)=>(b.i===lw)-(a.i===l
  setTimeout(()=>{if(gid!==GID)return;if(typeof refWhistle==='function')refWhistle();B=[];deposit();mode='play';qi=-1;nextTurn()},2000)}
 function tourEnd(){const m=TR.cur,hw=TR.sc[0]>TR.sc[1];tbar(roundNo);chrStop();phase='pause';
  m.sa=m.a===0?TR.sc[0]:TR.sc[1];m.sb=m.a===0?TR.sc[1]:TR.sc[0];m.w=hw?0:(m.a===0?m.b:m.a);TR.hist[TR.rd].forEach(x=>x.done=true);
- if(hw&&TR.rd<NS-1){sfx('sansdam');TR.alive=TR.hist[TR.rd].map(x=>x.w);TR.rd++;{const g_=GID;return setTimeout(()=>{if(g_===GID)tourPhase()},1600)}}
+ if(hw&&TR.rd<NS-1){
+  sfx('sansdam');confetti(90);
+  const doneNm=TNAME[TR.rd];TR.alive=TR.hist[TR.rd].map(x=>x.w);TR._prevRd=TR.rd;TR.rd++;
+  annShow(`<div style="font-size:16px;font-weight:900;color:#8ff0aa">✅ ${doneNm} validé !</div><div style="font-size:12.5px;color:#ffd36b;margin-top:3px">Direction : <b>${TNAME[TR.rd]}</b>…</div>`,1500);
+  {const g_=GID;return setTimeout(()=>{if(g_===GID)tourPhase()},1550)}
+ }
  const out=TR.rd;if(!hw&&TR.rd>=PRE)while(TR.rd<NS-1){const ws=TR.hist[TR.rd].map(x=>x.w);TR.rd++;const ms=[];for(let i=0;i<ws.length;i+=2){const q={a:ws[i],b:ws[i+1],sa:0,sb:0,w:null,done:true};simM(q,TTG[TR.rd]);ms.push(q)}TR.hist[TR.rd]=ms}
  sfx(hw?'sansdam':'prison');if(hw){confetti(220);setTimeout(()=>confetti(160),1200);setTimeout(()=>cheer(1),1500)}
  const purse=hw?1200:(TPRIZE[out]||0);
@@ -1956,7 +1977,7 @@ function deposit(){
 }
 function checkZeroMarbleEnd(inRound){
  if(window.__ONL&&window.__ONL.active&&!window.__ONL.isHost)return false;
- if(mode==='lab'||(typeof CH!=='undefined'&&CH&&!CH.ended)||(cfg&&((cfg.fmt==='tournoi'&&TR)||(cfg.prog&&CAR))))return false;
+ if(mode==='lab'||(window.__CH&&!window.__CH.ended)||(cfg&&((cfg.fmt==='tournoi'&&TR)||(cfg.prog&&CAR))))return false;
  if(!P||!P.length)return false;
  const newlyOut=[];
  P.forEach(pl=>{
@@ -2057,28 +2078,45 @@ function over(w,why,isDraw,fromNet){
  const iWon=!isDraw&&!lose&&w&&(_isOnl?(me&&w.id===me.id):(w.i===0));
  sfx(isDraw?'ok':lose?'prison':iWon?'sansdam':'prison');phase='menu';hud();
  if(typeof window.__hideOnlBanner==='function')window.__hideOnlBanner();
+ const _onlKind=(_isOnl&&window.__ONL)?window.__ONL.kind:'';
+ const _skipWin=!!window.__skipNextDuelWin;window.__skipNextDuelWin=false;
+ const _carGrand=window.__carGrandHtml||'';window.__carGrandHtml='';
  if(_isOnl){window.__ONL.active=false;window.__ONL.activePreId=null;const oh=$('onl-hud');if(oh)oh.style.display='none';}
  const R_=GS&&!GS.saved?(GS.saved=1,saveGame(lose,w)):null;
  const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>{const n=p.pile-cfg.start;return `${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''} (départ ${cfg.start}, ${n>=0?'+':'−'}${Math.abs(n)})${p.out?' · éliminé':''}`}).join('<br>');
- const resHtml=(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`${why?why+'<br>':''}<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
+ const resHtml=(_carGrand?_carGrand+'<br>':'')+(isDraw?`${why||'<b>Match nul !</b>'}`:lose?`${why||''}<br><b>Partie terminée : vous avez perdu.</b>`:`${why?why+'<br>':''}<b>Partie terminée</b> après ${roundNo} manche${roundNo>1?'s':''}.`)+'<br>'+rows+(R_?`<br><br>Score de la partie : <b>${R_.score}</b>${R_.rank?` · <b>#${R_.rank}</b> au classement`:''}${R_.newTop?'<br>🏆 <b>Nouveau meilleur score absolu !</b>':R_.newBest?'<br>⭐ <b>Nouveau record personnel !</b>':''}`:'');
  const winTitle=isDraw?'Match nul !':(w&&w.name?w.name:(iWon&&me?me.name:'Vainqueur'));
- const menuT=isDraw?'Match nul !':lose?'Partie perdue':iWon?'Victoire, '+(me?me.name:P[0].name)+' !':(w?w.name:'Adèm')+' gagne';
+ const menuT=_carGrand?'Carrière accomplie !':isDraw?'Match nul !':lose?'Partie perdue':iWon?'Victoire, '+(me?me.name:P[0].name)+' !':(w?w.name:'Adèm')+' gagne';
  $('res').innerHTML=resHtml;
  refreshBest();
- const _isQuickPlay=!_isOnl&&!(typeof CAR!=='undefined'&&CAR)&&!(cfg&&cfg.fmt==='tournoi')&&!(typeof CH!=='undefined'&&CH)&&mode!=='lab';
- if(typeof window.showEndRecap==='function'){
-  window.showEndRecap({
-   winnerName:winTitle,
-   isDraw:!!isDraw,
-   isOnline:_isOnl,
-   isQuickPlay:_isQuickPlay,
-   subtitle:isDraw?'Égalité parfaite':(lose?'Vous avez perdu la partie':'🏆 Vainqueur de la partie'),
-   htmlBody:resHtml,
-   menuTitle:menuT,
-   menuHtml:resHtml
-  });
+ const _isQuickPlay=!_isOnl&&!(typeof CAR!=='undefined'&&CAR)&&!(cfg&&cfg.fmt==='tournoi')&&!window.__CH&&mode!=='lab';
+ const _showFinal=()=>{
+  if(typeof window.showEndRecap==='function'){
+   window.showEndRecap({
+    winnerName:winTitle,
+    isDraw:!!isDraw,
+    isOnline:_isOnl,
+    isQuickPlay:_isQuickPlay,
+    subtitle:_carGrand?'🏆 10/10 paliers réussis !':(isDraw?'Égalité parfaite':(lose?'Vous avez perdu la partie':'🏆 Vainqueur de la partie')),
+    htmlBody:resHtml,
+    menuTitle:menuT,
+    menuHtml:resHtml
+   });
+  }else{
+   $('menu').classList.remove('h');$('menu').querySelector('h1').textContent=menuT;B=[];
+  }
+ };
+ const _playDuelVictory=iWon&&!_skipWin&&!_carGrand&&!isDraw&&!lose&&_onlKind!=='tournoi'&&!(cfg&&cfg.fmt==='tournoi')&&!window.__CH&&mode!=='lab';
+ if(_playDuelVictory&&typeof window.__playDuelWin==='function'){
+  const gOver=GID;
+  window.__playDuelWin({
+   onl:_isOnl,
+   title:P.length>2?'Victoire !':'Duel remporté !',
+   milestone:`👑 ${winTitle} s’impose (${me?me.pile:P[0].pile} billes)`,
+   sub:`Fin en ${roundNo} manche${roundNo>1?'s':''}`
+  },()=>{if(gOver===GID)_showFinal()});
  }else{
-  $('menu').classList.remove('h');$('menu').querySelector('h1').textContent=menuT;B=[];
+  _showFinal();
  }}
 function evaluate(){
  if(!cur||!shooter)return;
@@ -3852,6 +3890,8 @@ function syncPauseLabTutoBtn(){
  const b=$('pause-lab-tuto');if(!b)return;
  const show=(mode==='lab');
  b.classList.toggle('h',!show);
+ b.hidden=!show;
+ b.style.display=show?'':'none';
  if(show){
   b.textContent=LAB_TUTO.active?'🎓 Tutos entraînement : Activés':'🎓 Tutos entraînement : Désactivés';
  }
@@ -3994,6 +4034,7 @@ function playLabTutoDemo(){
 }
 
 function startLabTutoStep(idx,withDemo){
+ if(mode!=='lab')return;
  LAB_TUTO.active=true;
  LAB_TUTO.idx=Math.max(0,Math.min(LAB_TUTO_STEPS.length-1,idx||0));
  LAB_TUTO.passedCur=false;
@@ -4104,6 +4145,7 @@ function drawLabTutoDemo(){
 }
 
 function openLabTuto(i){
+ if(mode!=='lab')return;
  if(!LAB_TUTO.active){
   LAB_TUTO.savedHudMode=document.body.classList.contains('hud-simple')?'simple':'manuel';
   LAB_TUTO.savedView=view;
@@ -4166,7 +4208,14 @@ if(typeof ResizeObserver!=='undefined'&&$('hud-top-stack')){
  new ResizeObserver(()=>syncLabTutoPos()).observe($('hud-top-stack'));
 }
 function syncLabTutoPauseHide(){
+ syncPauseLabTutoBtn();
  const hudEl=$('lab-tuto-hud'),pov=$('pause-ov');
+ if(mode!=='lab'){
+  if(LAB_TUTO.active)closeLabTuto(false,true);
+  if(hudEl)hudEl.classList.add('h');
+  const ov=$('lab-tuto-ov');if(ov)ov.classList.add('h');
+  return;
+ }
  if(!hudEl||!pov)return;
  const paused=!pov.classList.contains('h');
  hudEl.classList.toggle('pause-hidden',paused);
@@ -4215,7 +4264,7 @@ if($('pause-lab-tuto'))$('pause-lab-tuto').onclick=()=>{
   openLabTuto(LAB_TUTO.idx||0);
  }
 };
-if($('ltuto-btn'))$('ltuto-btn').onclick=()=>{openLabTuto(0);ac();sfx('ping')};
+if($('ltuto-btn'))$('ltuto-btn').onclick=()=>{if(mode!=='lab')return;openLabTuto(0);ac();sfx('ping')};
 document.querySelectorAll('#lab [data-t]').forEach(x=>x.onclick=()=>{if(mode!=='lab')return;setTerrain(x.dataset.t);labReset();syncLabLayout()});
 $('lt').onclick=()=>{if(phase==='run'||mode!=='lab')return;labReset();fire(-Math.PI/2+(Math.random()-.5)*.06,95+Math.random()*50,calcAutoEff(115,tech),tech)};
 $('lc').onclick=clearTrails;if($('lv'))$('lv').onclick=()=>$('vb').click();
@@ -5819,6 +5868,7 @@ function setAmbMenu(){
  ];
 
  let CH=null;
+ Object.defineProperty(window,'__CH',{configurable:true,get:()=>CH});
  const chHud=document.createElement('div');
  chHud.id='chl-hud';
  $('top-hud').after(chHud);
@@ -5843,12 +5893,30 @@ function setAmbMenu(){
    sfx('prison');
   }
   chrStop();phase='pause';
-  setTimeout(()=>{
+  const _chEndGid=GID;
+  const _showChlRes=()=>{
+   if(_chEndGid!==GID)return;
    chHud.style.display='none';
    $('chl-res-t').textContent=ok?`🏆 Défi #${c.id} réussi !`:`❌ Défi #${c.id} échoué`;
    $('chl-res-b').innerHTML=`<b>${c.nom}</b><br>${reason}<br><br>`+(ok?`Récompense : <b style="color:#ffd36b">+${gain} FCFA</b> ${first?'(Prime complète !)': '(Bonus rejouabilité 40%)'}<br>Solde actuel : <b>${ldEco().coins} FCFA</b>`:`Objectif : <em>${c.desc}</em>`);
-   $('chl-res-ov').classList.remove('h');
-  },700);
+   const _rOv=$('chl-res-ov');
+   _rOv.classList.remove('chl-anim');void _rOv.offsetWidth;_rOv.classList.add('chl-anim');
+   _rOv.classList.remove('h');
+  };
+  if(ok&&typeof window.__playChallengeWin==='function'){
+   setTimeout(()=>{
+    if(_chEndGid!==GID)return;
+    chHud.style.display='none';
+    const _ecoNow=ldEco();
+    const _doneIds=Object.keys(_ecoNow.done||{}).filter(k=>_ecoNow.done[k]>0).map(Number);
+    window.__playChallengeWin({
+     id:c.id,nom:`Défi #${c.id} réussi !`,gain,first,doneIds:_doneIds,
+     sub:`<b>${c.nom}</b> · Solde : <b>${_ecoNow.coins} FCFA</b>`
+    },_showChlRes);
+   },450);
+  }else{
+   setTimeout(_showChlRes,700);
+  }
  }
 
  /* Prépare un cadre solo propre (sans IA ni lancer d'ordre préalable) */
@@ -5890,35 +5958,56 @@ function setAmbMenu(){
   GS={shots:0,hits:0,won:0,gain:0,lost:0,sans:0,prison:0,miss:0,rounds:0,rw:0,tech:{},saved:1};
   P=[];
   for(let i=0;i<nPl;i++)P.push({i,name:NAMES[i],ai:i>0,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null});
-  roundNo=0;clearTrails();
+  roundNo=0;clearTrails();B=[];phase='pause';chHud.style.display='none';
+  if(typeof resize==='function')resize();
 
-  /* #13 : Duel de la poursuite express (cible mobile à toucher seul en < 5 coups, sans lancer d'ordre) */
-  if(c.pursuit){
-   roundNo=1;mode='play';B=[];
-   const target=mk(35,34,1,false);
-   shooter=mk(35,100,0,true);skinPlayerBall(shooter);
-   B=[target,shooter];cur=P[0];canPlace=true;phase='ready';
-   setTech('volee');hud();
-   updChHud(`Coups : 0 / ${c.maxShots} · Touchez la bille adverse !`);
-   say(`<b>Poursuite express</b> : touchez la bille en moins de ${c.maxShots} coups !`);
-   return;
+  const _chGid=GID;
+  const _launchChBody=()=>{
+   if(_chGid!==GID||!CH||CH.def.id!==c.id)return;
+   if(typeof window.__showCupEntryRibbon==='function'){
+    window.__showCupEntryRibbon(`⭐ Défi #${c.id} · ${c.nom} (+${c.rw} FCFA)`,3100);
+   }
+   /* #13 : Duel de la poursuite express (cible mobile à toucher seul en < 5 coups, sans lancer d'ordre) */
+   if(c.pursuit){
+    roundNo=1;mode='play';B=[];
+    const target=mk(35,34,1,false);
+    shooter=mk(35,100,0,true);skinPlayerBall(shooter);
+    B=[target,shooter];cur=P[0];canPlace=true;phase='ready';
+    setTech('volee');hud();
+    updChHud(`Coups : 0 / ${c.maxShots} · Touchez la bille adverse !`);
+    say(`<b>Poursuite express</b> : touchez la bille en moins de ${c.maxShots} coups !`);
+    return;
+   }
+
+   /* #3 & #4 : Défis directs de lancer d'ordre (sans IA) */
+   if(c.onlyOrder||c.orderStreak){
+    setupOrderChallenge();
+    return;
+   }
+
+   /* Tous les défis solo (#1, #2, #5, #6, #7, #8, #9, #10, #11, #12, #14) démarrent DIRECTEMENT en jeu sans IA ni lancer d'ordre */
+   if(c.solo){
+    setupSoloChallenge();
+    return;
+   }
+
+   /* Seul le #15 (Double Sans-dam de tournoi) implique un mini-match avec adversaire */
+   updChHud(c.desc);
+   newRound();
+  };
+
+  if(typeof window.__playChallengeEntry==='function'){
+   const _eco=ldEco();
+   const _doneIds=Object.keys(_eco.done||{}).filter(k=>_eco.done[k]>0).map(Number);
+   const _shortDesc=c.desc.length>92?c.desc.slice(0,89)+'…':c.desc;
+   window.__playChallengeEntry({
+    id:c.id,nom:c.nom,rw:c.rw,terNom:TER?TER.nom:'Terrain',doneIds:_doneIds,
+    milestone:`💰 Prime : +${c.rw} FCFA · ${TER?TER.nom:'Terrain'}${c.maxShots?` · ${c.maxShots} tirs max`:''}`,
+    sub:_shortDesc
+   },_launchChBody);
+  }else{
+   _launchChBody();
   }
-
-  /* #3 & #4 : Défis directs de lancer d'ordre (sans IA) */
-  if(c.onlyOrder||c.orderStreak){
-   setupOrderChallenge();
-   return;
-  }
-
-  /* Tous les défis solo (#1, #2, #5, #6, #7, #8, #9, #10, #11, #12, #14) démarrent DIRECTEMENT en jeu sans IA ni lancer d'ordre */
-  if(c.solo){
-   setupSoloChallenge();
-   return;
-  }
-
-  /* Seul le #15 (Double Sans-dam de tournoi) implique un mini-match avec adversaire */
-  updChHud(c.desc);
-  newRound();
  }
 
  function setupOrderChallenge(){
@@ -6151,7 +6240,7 @@ function setAmbMenu(){
    if(p0.pile<cfg.mise+1)p0.pile=cfg.start;
    if(p1&&p1.pile<cfg.mise+1)p1.pile=cfg.start;
   }
-  _origEndRound(t+rareWonTxt);
+  _origEndRound(t);
  };
 
  const _origStartGame=startGame;
@@ -9172,10 +9261,9 @@ function setAmbMenu(){
     </div>
     ${matchRows}
     <div style="margin-top:6px;margin-bottom:2px">
-     <small style="font-weight:800;color:#ffd36b;letter-spacing:.04em;text-transform:uppercase">🏆 Compétitions (2 · Quart → Demi → Finale · Gros pactole)</small>
+     <small style="font-weight:800;color:#ffd36b;letter-spacing:.04em;text-transform:uppercase">🏆 Compétitions</small>
     </div>
-    ${compRows}
-    <div style="font-size:11px;opacity:.76;color:#f5dec0;margin-top:3px">✨ Des billes rares apparaissent aléatoirement de manière éparse uniquement dès 2 joueurs humains.</div>`;
+    ${compRows}`;
   }
  }
 
@@ -10958,7 +11046,7 @@ function tourLadder(){
   { lbl: 'Finale', st: TR.rd < 14 ? 'todo' : 'cur' }
  ];
  const track = steps.map(s => `
-  <div style="flex:1;min-width:0;text-align:center;padding:6px 3px;border-radius:9px;
+  <div class="${s.st==='cur'?'cpfx-cur-pill':''}" style="flex:1;min-width:0;text-align:center;padding:6px 3px;border-radius:9px;
    border:1.5px solid ${s.st==='cur'?'#ffd36b':s.st==='done'?'rgba(95,208,122,.45)':'rgba(255,255,255,.12)'};
    background:${s.st==='cur'?'rgba(255,211,107,.20)':s.st==='done'?'rgba(80,200,120,.14)':'rgba(255,255,255,.03)'};
    opacity:${s.st==='todo'?.58:1}">
@@ -11025,7 +11113,7 @@ function carCard(cb){
 
  const steps = Array.from({ length: 10 }, (_, i) => {
   const st = i + 1 < L ? 'done' : i + 1 === L ? 'cur' : 'todo';
-  return `<div style="text-align:center;padding:5px 0;border-radius:8px;font-size:11.5px;font-weight:800;
+  return `<div class="${st==='cur'?'cpfx-cur-pill':''}" style="text-align:center;padding:5px 0;border-radius:8px;font-size:11.5px;font-weight:800;
    border:1px solid ${st==='cur'?'#ffd36b':st==='done'?'rgba(95,208,122,.4)':'rgba(255,255,255,.1)'};
    background:${st==='cur'?'rgba(255,211,107,.22)':st==='done'?'rgba(80,200,120,.14)':'rgba(255,255,255,.03)'};
    color:${st==='cur'?'#ffd36b':st==='done'?'#8fe6a8':'rgba(246,233,208,.55)'}">${st==='done'?'✓':i+1}</div>`;
@@ -11047,14 +11135,57 @@ function carCard(cb){
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:5px">${carRulesTags(L)}</div>`;
  $('car-go').textContent = `▶ Jouer le palier ${L}`;
+ carOv.classList.remove('car-anim'); void carOv.offsetWidth; carOv.classList.add('car-anim');
  carOv.classList.remove('h');
- $('car-go').onclick = () => { carOv.classList.add('h'); cb(); };
+ $('car-go').onclick = () => {
+  carOv.classList.add('h');
+  if (typeof window.__showCupEntryRibbon === 'function') {
+   window.__showCupEntryRibbon(`🎯 Carrière · Palier ${L}/10 · ${TERS[PRG[L - 1][3]].nom}`, 3100);
+  }
+  cb();
+ };
 }
 newRound=(function(_nr){return function(){
  if(cfg&&cfg.prog&&CAR&&!CAR.go){CAR.judged=0;
   if(CAR.lives<=0){const L=Math.min(10,CAR.lvl);P[0].out=true;return over(null,`<b>Plus de vie</b> : ta carrière s’arrête au palier ${L}/10 · ${CAR.gain} FCFA gagnés.`)}
-  if(CAR.lvl>10){try{window.__bacEco.add(CBONUS)}catch(e){}const gg=CAR.gain+CBONUS;over(P[0]);$('res').innerHTML=`🏆 <b>Carrière accomplie !</b> 10 paliers réussis · <b>${gg} FCFA</b> gagnés (bonus ${CBONUS} inclus)<br>`+$('res').innerHTML;return}
-  return carCard(()=>{CAR.go=1;P.forEach(p=>{p.pile=cfg.start;p.out=false;p.tir=true});try{_nr()}finally{CAR.go=0}})}
+  if(CAR.lvl>10){
+   try{window.__bacEco.add(CBONUS)}catch(e){}
+   const gg=CAR.gain+CBONUS,gSnap=GID;
+   const finishGrand=()=>{
+    if(gSnap!==GID)return;
+    window.__skipNextDuelWin=true;
+    window.__carGrandHtml=`🏆 <b>Carrière accomplie !</b> 10 paliers réussis · <b>${gg} FCFA</b> gagnés (bonus ${CBONUS} inclus)`;
+    over(P[0]);
+   };
+   if(typeof window.__playCareerWin==='function'){
+    return window.__playCareerWin({grand:true,lvl:10,gain:gg,sub:`Gains paliers : <b>${CAR.gain} FCFA</b> + Bonus <b>+${CBONUS} FCFA</b>`},finishGrand);
+   }
+   return finishGrand();
+  }
+  const rPrev=CAR.res,L=CAR.lvl,d=carDiff(L),ter=TERS[PRG[L-1][3]].nom,rivals=NAMES.slice(1,cfg.n).join(', ')||'ton rival';
+  const showCard=()=>{
+   carCard(()=>{CAR.go=1;P.forEach(p=>{p.pile=cfg.start;p.out=false;p.tir=true});try{_nr()}finally{CAR.go=0}});
+  };
+  const playEnter=(prevLvl,retry,mTxt)=>{
+   if(typeof window.__playCareerEntry==='function'){
+    window.__playCareerEntry({
+     lvl:L,prevLvl,lives:CAR.lives,retry,
+     milestone:mTxt||undefined,
+     sub:`VS <b>🎯 ${rivals}</b> · IA <b style="color:${DCOL2[d]}">${DLAB[d]}</b> · ${ter} · +${CREW[L-1]} FCFA`
+    },showCard);
+   }else showCard();
+  };
+  if(rPrev&&rPrev.ok&&typeof window.__playCareerWin==='function'){
+   return window.__playCareerWin({
+    lvl:rPrev.L,gain:rPrev.g,
+    sub:`Total carrière : <b>${CAR.gain} FCFA</b> · ${CAR.lives} vie${CAR.lives>1?'s':''} restante${CAR.lives>1?'s':''}`
+   },()=>playEnter(rPrev.L,false));
+  }
+  if(rPrev&&(rPrev.tie||rPrev.ko)){
+   return playEnter(L,true,rPrev.tie?`🤝 Égalité · Palier ${L} rejoué`:`❌ Palier ${L} raté · ${CAR.lives} vie${CAR.lives>1?'s':''} restante${CAR.lives>1?'s':''}`);
+  }
+  return playEnter(L,false);
+ }
  return _nr.apply(this,arguments)}})(newRound);
 endRound=(function(_e){return function(){if(cfg&&cfg.prog&&CAR&&!CAR.judged){CAR.judged=1;carJudge()}return _e.apply(this,arguments)}})(endRound);
 
@@ -12747,6 +12878,7 @@ function wxFx(dt,tm,top){
   function closeModalToMenu() {
     playersDropdownOpen = false;
     if (typeof GID !== 'undefined') GID++;
+    if (typeof window.__stopCupPhaseFx === 'function') window.__stopCupPhaseFx();
     if (typeof TR !== 'undefined') TR = null;
     if (typeof CAR !== 'undefined') CAR = null;
     if (typeof bk !== 'undefined' && bk) bk.classList.add('h');
@@ -12847,6 +12979,7 @@ function wxFx(dt,tm,top){
     tutoOv.classList.add('h');
     if (tutoFromPause) {
       tutoFromPause = false;
+      if (typeof window.syncPauseLabTutoBtn === 'function') window.syncPauseLabTutoBtn();
       document.getElementById('pause-ov').classList.remove('h');
     } else if (typeof phase !== 'undefined' && phase === 'menu') {
       menu.classList.remove('h');
@@ -12987,6 +13120,12 @@ function wxFx(dt,tm,top){
   });
 
   function closeTopmostModal() {
+    const cpfxEl = document.getElementById('cup-phase-fx');
+    if (cpfxEl && cpfxEl.classList.contains('on')) {
+      if (typeof window.__skipCupPhaseFx === 'function') window.__skipCupPhaseFx();
+      else if (typeof window.__stopCupPhaseFx === 'function') window.__stopCupPhaseFx();
+      return true;
+    }
     const isVis = el => el && !el.classList.contains('h');
 
     if (isVis(document.getElementById('tuto'))) { closeTutoBack(); return true; }
@@ -13431,4 +13570,866 @@ function wxFx(dt,tm,top){
 })();
 </script>
 
+
+<style id="cup-phase-fx-css">
+#cup-phase-fx{
+  position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  padding:16px;box-sizing:border-box;overflow:hidden;
+  background:radial-gradient(circle at 50% 42%, var(--cp-glow, rgba(255,190,70,.30)) 0%, rgba(18,10,5,.91) 58%, rgba(8,4,2,.97) 100%);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:0;pointer-events:none;transition:opacity .28s ease;
+  user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#cup-phase-fx.on{opacity:1;pointer-events:auto;cursor:pointer}
+#cup-phase-fx.out{opacity:0;transition:opacity .32s ease}
+#cpfx-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+.cpfx-rays{
+  position:absolute;width:150vmax;height:150vmax;left:50%;top:45%;
+  transform:translate(-50%,-50%) scale(.5);
+  background:repeating-conic-gradient(
+    from 0deg,
+    var(--cp-ray, rgba(255,215,115,.13)) 0deg 10deg,
+    transparent 10deg 22deg
+  );
+  border-radius:50%;opacity:0;pointer-events:none;
+  animation:cpfxSpin 14s linear infinite;
+}
+#cup-phase-fx.on .cpfx-rays{opacity:1;transform:translate(-50%,-50%) scale(1);transition:transform .55s cubic-bezier(.16,1,.3,1),opacity .45s ease}
+
+.cpfx-ring{
+  position:absolute;left:50%;top:45%;width:120px;height:120px;border-radius:50%;
+  border:3px solid var(--cp-acc, #ffd36b);opacity:0;pointer-events:none;
+  transform:translate(-50%,-50%) scale(.2);
+}
+#cup-phase-fx.on .cpfx-ring.r1{animation:cpfxRing .85s cubic-bezier(.16,1,.3,1) .06s forwards}
+#cup-phase-fx.on .cpfx-ring.r2{animation:cpfxRing 1.05s cubic-bezier(.16,1,.3,1) .22s forwards;border-width:2px}
+
+.cpfx-stage{
+  position:relative;z-index:2;width:min(100%, 410px);
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;
+}
+
+.cpfx-ribbon{
+  position:relative;overflow:hidden;
+  padding:5px 14px;border-radius:999px;
+  font:800 11px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:.14em;text-transform:uppercase;
+  color:#231304;background:linear-gradient(90deg, var(--cp-acc, #ffd36b), #fff3c7, var(--cp-acc, #ffd36b));
+  box-shadow:0 6px 20px rgba(0,0,0,.45), 0 0 18px var(--cp-glow, rgba(255,211,107,.35));
+  opacity:0;transform:translateY(-14px) scale(.86);
+}
+#cup-phase-fx.on .cpfx-ribbon{animation:cpfxPopDown .48s cubic-bezier(.22,1.35,.36,1) .05s forwards}
+
+.cpfx-emblem-wrap{
+  position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center;
+  opacity:0;transform:scale(.25) rotate(-14deg);
+}
+#cup-phase-fx.on .cpfx-emblem-wrap{animation:cpfxCrest .62s cubic-bezier(.2,1.45,.32,1) .10s forwards}
+.cpfx-emblem-bg{
+  position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.32), var(--cp-badge-bg, rgba(255,196,70,.24)) 55%, rgba(0,0,0,.55));
+  border:2.5px solid var(--cp-acc, #ffd36b);
+  box-shadow:0 0 36px var(--cp-glow, rgba(255,211,107,.5)), inset 0 2px 10px rgba(255,255,255,.28);
+}
+.cpfx-emblem{
+  position:relative;font-size:48px;line-height:1;
+  filter:drop-shadow(0 6px 12px rgba(0,0,0,.55));
+  animation:cpfxFloat 1.8s ease-in-out infinite;
+}
+#cup-phase-fx.tier-final .cpfx-emblem-wrap{width:112px;height:112px}
+#cup-phase-fx.tier-final .cpfx-emblem{font-size:58px}
+
+.cpfx-title-wrap{position:relative;overflow:hidden;padding:2px 6px}
+.cpfx-title{
+  margin:0;font:900 clamp(25px, 7vw, 35px)/1.08 Georgia,'Times New Roman',serif;
+  text-transform:uppercase;letter-spacing:.04em;color:#fff8e6;
+  text-shadow:0 4px 16px rgba(0,0,0,.75), 0 0 22px var(--cp-glow, rgba(255,211,107,.45));
+  opacity:0;transform:translateY(22px) scale(.92);
+}
+#cup-phase-fx.on .cpfx-title{animation:cpfxSlideUp .52s cubic-bezier(.16,1,.3,1) .20s forwards}
+.cpfx-sheen{
+  position:absolute;top:0;bottom:0;width:55%;left:-65%;pointer-events:none;
+  background:linear-gradient(105deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%);
+  transform:skewX(-18deg);
+}
+#cup-phase-fx.on .cpfx-sheen{animation:cpfxSheen .95s ease-in-out .48s forwards}
+
+.cpfx-milestone{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 12px;border-radius:10px;
+  font:800 12px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--cp-acc, #ffd36b);
+  background:rgba(255,255,255,.08);
+  border:1.5px solid var(--cp-acc, rgba(255,211,107,.55));
+  opacity:0;transform:scale(.85);
+}
+#cup-phase-fx.on .cpfx-milestone{animation:cpfxFadePop .4s cubic-bezier(.22,1.3,.36,1) .32s forwards}
+
+.cpfx-tracker{
+  width:100%;max-width:360px;
+  display:flex;flex-direction:column;gap:6px;margin-top:4px;padding:7px 8px;
+  border-radius:12px;background:rgba(15,9,4,.64);border:1px solid rgba(255,255,255,.14);
+  box-sizing:border-box;opacity:0;transform:translateY(12px);
+}
+#cup-phase-fx.on .cpfx-tracker{animation:cpfxSlideUp .42s ease .36s forwards}
+.cpfx-steps{
+  width:100%;display:flex;align-items:center;gap:4px;box-sizing:border-box;
+}
+.cpfx-step{
+  flex:1;min-width:0;position:relative;padding:5px 2px;border-radius:8px;
+  font:800 9.5px/1.1 system-ui,-apple-system,sans-serif;text-align:center;
+  color:rgba(245,230,204,.55);background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:all .42s cubic-bezier(.22,1.4,.36,1);
+}
+.cpfx-step.done{color:#8ff0aa;background:rgba(66,196,112,.18);border-color:rgba(95,208,122,.48)}
+.cpfx-step.cur{
+  color:#231304;background:linear-gradient(180deg,#fff0be,var(--cp-acc,#ffd36b));
+  border-color:#fff6d6;transform:scale(1.09);
+  box-shadow:0 0 14px var(--cp-glow, rgba(255,211,107,.55));z-index:2;
+}
+.cpfx-step.cur.pulse{animation:cpfxNodePulse .85s ease-in-out infinite alternate}
+.cpfx-prog-track{
+  width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;
+}
+.cpfx-prog-fill{
+  height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg, #46e09a, var(--cp-acc, #ffd36b), #fff5d1);
+  box-shadow:0 0 10px var(--cp-glow, rgba(255,211,107,.55));
+  transition:width .72s cubic-bezier(.22,1,.36,1);
+}
+
+.cpfx-sub{
+  padding:8px 14px;border-radius:12px;
+  font:700 13px/1.35 system-ui,-apple-system,sans-serif;color:#f7ead2;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  opacity:0;transform:translateY(10px);
+}
+#cup-phase-fx.on .cpfx-sub{animation:cpfxSlideUp .42s ease .46s forwards}
+.cpfx-sub b{color:var(--cp-acc, #ffd36b)}
+
+.cpfx-skip{
+  margin-top:4px;font:600 11.5px/1 system-ui,-apple-system,sans-serif;
+  letter-spacing:.06em;text-transform:uppercase;color:rgba(255,244,218,.68);
+  opacity:0;
+}
+#cup-phase-fx.on .cpfx-skip{animation:cpfxBlink 1.3s ease-in-out .65s infinite}
+
+/* Entrée dynamique de la carte #bk-card et pastille active de tourLadder */
+@keyframes bkCardEnter{
+  0%{opacity:0;transform:translateY(18px) scale(.94)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+#bk-ov.bk-anim #bk-card{animation:bkCardEnter .38s cubic-bezier(.18,1.25,.32,1) both}
+.cpfx-cur-pill{animation:cpfxPillGlow 1.5s ease-in-out infinite}
+@keyframes cpfxPillGlow{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,211,107,.35), inset 0 0 8px rgba(255,211,107,.12)}
+  50%{box-shadow:0 0 12px 2px rgba(255,211,107,.55), inset 0 0 12px rgba(255,211,107,.24)}
+}
+
+/* Ruban non bloquant pendant l'intro caméra du match */
+#cup-entry-ribbon{
+  position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);
+  transform:translate(-50%,-18px) scale(.92);
+  z-index:12;pointer-events:none;opacity:0;
+  max-width:min(92vw, 390px);padding:7px 14px;border-radius:999px;
+  background:linear-gradient(90deg, rgba(32,18,7,.92), rgba(56,31,10,.95), rgba(32,18,7,.92));
+  border:1.5px solid #ffd36b;color:#fff7e2;
+  font:800 12.5px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.05em;text-transform:uppercase;
+  box-shadow:0 8px 24px rgba(0,0,0,.55), 0 0 18px rgba(255,211,107,.35);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:opacity .28s ease, transform .38s cubic-bezier(.2,1.35,.34,1);
+}
+#cup-entry-ribbon.on{opacity:1;transform:translate(-50%,0) scale(1)}
+
+@keyframes cpfxSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes cpfxRing{
+  0%{opacity:.95;transform:translate(-50%,-50%) scale(.22)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(3.4)}
+}
+@keyframes cpfxPopDown{
+  0%{opacity:0;transform:translateY(-16px) scale(.82)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes cpfxCrest{
+  0%{opacity:0;transform:scale(.22) rotate(-18deg)}
+  100%{opacity:1;transform:scale(1) rotate(0deg)}
+}
+@keyframes cpfxFloat{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-5px)}
+}
+@keyframes cpfxSlideUp{
+  0%{opacity:0;transform:translateY(20px) scale(.94)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes cpfxFadePop{
+  0%{opacity:0;transform:scale(.8)}
+  100%{opacity:1;transform:scale(1)}
+}
+@keyframes cpfxSheen{
+  0%{left:-65%}
+  100%{left:125%}
+}
+@keyframes cpfxNodePulse{
+  0%{transform:scale(1.05)}
+  100%{transform:scale(1.15)}
+}
+@keyframes cpfxBlink{
+  0%,100%{opacity:.35}
+  50%{opacity:.88}
+}
+
+
+/* Mode Carrière & Défis : apparitions dynamiques des cartes et grilles 10/15 étapes */
+#car-ov.car-anim .card,
+#chl-res-ov.chl-anim .card{animation:bkCardEnter .38s cubic-bezier(.18,1.25,.32,1) both}
+.cpfx-steps.compact{gap:3px}
+.cpfx-steps.compact .cpfx-step{font-size:9px;padding:4px 1px;border-radius:6px}
+.cpfx-steps.ultra-compact{gap:2px}
+.cpfx-steps.ultra-compact .cpfx-step{font-size:8px;padding:4px 0;border-radius:5px;letter-spacing:-.02em}
+
+/* Emblèmes agrandis pour les célébrations majeures */
+#cup-phase-fx.tier-car-t4 .cpfx-emblem-wrap,
+#cup-phase-fx.tier-car-grand .cpfx-emblem-wrap,
+#cup-phase-fx.tier-chl-t4 .cpfx-emblem-wrap,
+#cup-phase-fx.tier-chl-win .cpfx-emblem-wrap,
+#cup-phase-fx.tier-duel-win .cpfx-emblem-wrap{width:112px;height:112px}
+#cup-phase-fx.tier-car-t4 .cpfx-emblem,
+#cup-phase-fx.tier-car-grand .cpfx-emblem,
+#cup-phase-fx.tier-chl-t4 .cpfx-emblem,
+#cup-phase-fx.tier-chl-win .cpfx-emblem,
+#cup-phase-fx.tier-duel-win .cpfx-emblem{font-size:56px}
+
+/* Compteur de récompense animé (+FCFA) pour Carrière & Défis */
+.cpfx-gain-chip{
+  padding:6px 18px;border-radius:999px;
+  font:900 clamp(19px,5.2vw,24px)/1.1 Georgia,'Times New Roman',serif;
+  color:#241304;
+  background:linear-gradient(90deg,#ffd36b,#fff4c8,#55f29a);
+  border:2px solid #fff9e3;
+  box-shadow:0 8px 24px rgba(0,0,0,.48),0 0 22px var(--cp-glow,rgba(255,211,107,.55));
+  opacity:0;transform:scale(.6);
+}
+#cup-phase-fx.on .cpfx-gain-chip.show{animation:cpfxGainPop .5s cubic-bezier(.18,1.45,.32,1) .28s forwards}
+
+@keyframes cpfxGainPop{
+  0%{opacity:0;transform:scale(.55) translateY(8px)}
+  100%{opacity:1;transform:scale(1) translateY(0)}
+}
+@media (prefers-reduced-motion: reduce){
+  .cpfx-rays,.cpfx-emblem,.cpfx-step.cur.pulse,.cpfx-cur-pill,#cup-phase-fx.on .cpfx-skip{animation:none!important}
+  #cup-phase-fx.on .cpfx-ribbon,#cup-phase-fx.on .cpfx-emblem-wrap,#cup-phase-fx.on .cpfx-title,
+  #cup-phase-fx.on .cpfx-milestone,#cup-phase-fx.on .cpfx-tracker,#cup-phase-fx.on .cpfx-sub,
+  #cup-phase-fx.on .cpfx-gain-chip.show,
+  #car-ov.car-anim .card,#chl-res-ov.chl-anim .card{
+    animation:none!important;opacity:1!important;transform:none!important;
+  }
+}
+</style>
+
+<script id="cup-phase-fx-js">
+(function(){
+  const TIERS = {
+    'qualif':      { icon:'⚔️', acc:'#f5b841', glow:'rgba(245,184,65,.34)', ray:'rgba(245,184,65,.11)', bg:'rgba(245,184,65,.24)', ms:1850, conf:34,  cheer:0 },
+    'qualif-gate': { icon:'🔥', acc:'#ff9642', glow:'rgba(255,140,66,.40)', ray:'rgba(255,150,66,.14)', bg:'rgba(255,140,66,.26)', ms:2250, conf:58,  cheer:.25 },
+    'r16':         { icon:'🎫', acc:'#46e09a', glow:'rgba(70,224,154,.40)', ray:'rgba(70,224,154,.14)', bg:'rgba(70,224,154,.24)', ms:2700, conf:96,  cheer:.48 },
+    'r8':          { icon:'💰', acc:'#5ad0ff', glow:'rgba(90,208,255,.42)', ray:'rgba(90,208,255,.14)', bg:'rgba(90,208,255,.24)', ms:2700, conf:108, cheer:.56 },
+    'qf':          { icon:'💎', acc:'#9ba4ff', glow:'rgba(155,164,255,.44)', ray:'rgba(155,164,255,.15)', bg:'rgba(155,164,255,.25)', ms:2800, conf:124, cheer:.68 },
+    'sf':          { icon:'🔥', acc:'#ff7a92', glow:'rgba(255,106,128,.46)', ray:'rgba(255,122,146,.16)', bg:'rgba(255,122,146,.26)', ms:2950, conf:142, cheer:.82 },
+    'final':       { icon:'🏆', acc:'#ffd36b', glow:'rgba(255,211,107,.58)', ray:'rgba(255,222,130,.20)', bg:'rgba(255,211,107,.34)', ms:3450, conf:210, cheer:1.0 },
+    /* Mode Carrière */
+    'car-t1':      { icon:'🎯', acc:'#6be69e', glow:'rgba(107,230,158,.36)', ray:'rgba(107,230,158,.12)', bg:'rgba(107,230,158,.24)', ms:1950, conf:32,  cheer:0 },
+    'car-t2':      { icon:'🔥', acc:'#ffb84d', glow:'rgba(255,184,77,.42)',  ray:'rgba(255,184,77,.14)',  bg:'rgba(255,184,77,.26)',  ms:2100, conf:56,  cheer:.25 },
+    'car-t3':      { icon:'👑', acc:'#ff7d99', glow:'rgba(255,125,153,.45)', ray:'rgba(255,125,153,.15)', bg:'rgba(255,125,153,.26)', ms:2250, conf:82,  cheer:.48 },
+    'car-t4':      { icon:'⭐', acc:'#ffd36b', glow:'rgba(255,211,107,.54)', ray:'rgba(255,222,130,.19)', bg:'rgba(255,211,107,.32)', ms:2650, conf:130, cheer:.80 },
+    'car-retry':   { icon:'🔁', acc:'#f0b35e', glow:'rgba(240,179,94,.32)',  ray:'rgba(240,179,94,.10)',  bg:'rgba(240,179,94,.20)',  ms:1650, conf:0,   cheer:0 },
+    'car-win':     { icon:'🎉', acc:'#55f29a', glow:'rgba(85,242,154,.48)',  ray:'rgba(85,242,154,.17)',  bg:'rgba(85,242,154,.28)',  ms:2400, conf:145, cheer:.68 },
+    'car-grand':   { icon:'🏆', acc:'#ffd36b', glow:'rgba(255,211,107,.62)', ray:'rgba(255,230,145,.22)', bg:'rgba(255,211,107,.36)', ms:3500, conf:220, cheer:1.0 },
+    /* Mode Défis */
+    'chl-t1':      { icon:'🎯', acc:'#3fe0b5', glow:'rgba(63,224,181,.38)',  ray:'rgba(63,224,181,.13)',  bg:'rgba(63,224,181,.24)',  ms:1950, conf:36,  cheer:.12 },
+    'chl-t2':      { icon:'🔥', acc:'#ffb347', glow:'rgba(255,179,71,.42)',  ray:'rgba(255,179,71,.14)',  bg:'rgba(255,179,71,.26)',  ms:2100, conf:58,  cheer:.28 },
+    'chl-t3':      { icon:'⚡', acc:'#ff7d99', glow:'rgba(255,125,153,.46)', ray:'rgba(255,125,153,.15)', bg:'rgba(255,125,153,.26)', ms:2250, conf:86,  cheer:.48 },
+    'chl-t4':      { icon:'👑', acc:'#ffd36b', glow:'rgba(255,211,107,.55)', ray:'rgba(255,222,130,.19)', bg:'rgba(255,211,107,.33)', ms:2600, conf:135, cheer:.82 },
+    'chl-win':     { icon:'🏆', acc:'#55f29a', glow:'rgba(85,242,154,.50)',  ray:'rgba(85,242,154,.18)',  bg:'rgba(85,242,154,.30)',  ms:2450, conf:155, cheer:.72 },
+    /* Mode Duel (victoire) */
+    'duel-win':    { icon:'🏆', acc:'#ffd36b', glow:'rgba(255,211,107,.55)', ray:'rgba(255,220,120,.19)', bg:'rgba(255,211,107,.32)', ms:2250, conf:150, cheer:.76 }
+  };
+
+  let ov = null, cv = null, g = null, ribbonEl = null;
+  let timer = 0, stepTimer = 0, ribTimer = 0, raf = 0, waveTimer = 0, waveTimer2 = 0, progTimer = 0, countRaf = 0;
+  let activeDone = null, activeGid = -1;
+  let parts = [];
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+  function ensureDOM(){
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'cup-phase-fx';
+      ov.setAttribute('role', 'status');
+      ov.setAttribute('aria-live', 'assertive');
+      ov.innerHTML = `
+        <canvas id="cpfx-cv"></canvas>
+        <div class="cpfx-rays"></div>
+        <div class="cpfx-ring r1"></div>
+        <div class="cpfx-ring r2"></div>
+        <div class="cpfx-stage">
+          <div class="cpfx-ribbon" id="cpfx-ribbon"></div>
+          <div class="cpfx-emblem-wrap">
+            <div class="cpfx-emblem-bg"></div>
+            <div class="cpfx-emblem" id="cpfx-emblem">🏆</div>
+          </div>
+          <div class="cpfx-title-wrap">
+            <h2 class="cpfx-title" id="cpfx-title"></h2>
+            <div class="cpfx-sheen"></div>
+          </div>
+          <div class="cpfx-gain-chip" id="cpfx-gain-chip" style="display:none"></div>
+          <div class="cpfx-milestone" id="cpfx-milestone"></div>
+          <div class="cpfx-tracker" id="cpfx-tracker">
+            <div class="cpfx-steps" id="cpfx-steps"></div>
+            <div class="cpfx-prog-track"><div class="cpfx-prog-fill" id="cpfx-prog-fill"></div></div>
+          </div>
+          <div class="cpfx-sub" id="cpfx-sub"></div>
+          <div class="cpfx-skip">Toucher pour continuer</div>
+        </div>`;
+      document.body.appendChild(ov);
+      cv = ov.querySelector('#cpfx-cv');
+      g = cv.getContext('2d');
+      ov.addEventListener('click', () => finish(true));
+    }
+    if (!ribbonEl) {
+      ribbonEl = document.createElement('div');
+      ribbonEl.id = 'cup-entry-ribbon';
+      document.body.appendChild(ribbonEl);
+    }
+  }
+
+  function resizeCv(){
+    if (!cv) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+    cv.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    if (g) g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function burst(count, accent){
+    if (!count) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const cols = [accent, '#fff5d1', '#ffd36b', '#46e09a', '#ff7a59', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+      const fromSide = i < count * 0.72;
+      const side = (i % 2 === 0) ? 0 : 1;
+      const x = fromSide ? (side === 0 ? w * 0.08 : w * 0.92) : (Math.random() * w);
+      const y = fromSide ? (h * (0.72 + Math.random() * 0.16)) : (-18 - Math.random() * h * 0.25);
+      const ang = fromSide
+        ? ((side === 0 ? -1.12 : -2.02) + (Math.random() - 0.5) * 0.78)
+        : (Math.PI / 2 + (Math.random() - 0.5) * 0.45);
+      const spd = fromSide ? (260 + Math.random() * 480) : (120 + Math.random() * 200);
+      parts.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        w: 5 + Math.random() * 7,
+        h: 3 + Math.random() * 5,
+        rot: Math.random() * 6.283,
+        vr: (Math.random() - 0.5) * 10,
+        col: cols[i % cols.length],
+        life: 0,
+        maxLife: 1.4 + Math.random() * 1.4,
+        spark: (i % 5 === 0)
+      });
+    }
+    if (parts.length > 360) parts.splice(0, parts.length - 360);
+  }
+
+  let lastT = 0;
+  function tick(now){
+    if (!g || !cv) return;
+    const dt = Math.min(0.05, (now - (lastT || now)) / 1000 || 0.016);
+    lastT = now;
+    const w = window.innerWidth, h = window.innerHeight;
+    g.clearRect(0, 0, w, h);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life += dt;
+      if (p.life >= p.maxLife || p.y > h + 40) { parts.splice(i, 1); continue; }
+      p.vy += (p.spark ? 220 : 390) * dt;
+      p.vx *= 0.99;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      const al = Math.max(0, 1 - Math.pow(p.life / p.maxLife, 1.8));
+      g.save();
+      g.globalAlpha = al;
+      g.translate(p.x, p.y);
+      g.rotate(p.rot);
+      g.fillStyle = p.col;
+      if (p.spark) {
+        g.beginPath();
+        g.arc(0, 0, p.w * 0.34, 0, 6.283);
+        g.fill();
+      } else {
+        g.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+      }
+      g.restore();
+    }
+    if (parts.length || (ov && ov.classList.contains('on'))) {
+      raf = requestAnimationFrame(tick);
+    } else {
+      raf = 0;
+    }
+  }
+
+  function animateGain(el, gainObj){
+    if (countRaf) { cancelAnimationFrame(countRaf); countRaf = 0; }
+    if (!gainObj || typeof gainObj.val !== 'number') {
+      el.style.display = 'none';
+      el.classList.remove('show');
+      return;
+    }
+    const target = Math.max(0, Math.round(gainObj.val));
+    const prefix = gainObj.prefix || '+';
+    const suffix = gainObj.suffix || ' FCFA';
+    const dur = 820;
+    const t0 = performance.now();
+    el.style.display = 'inline-block';
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    const step = now => {
+      const u = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - u, 3);
+      el.textContent = `${prefix}${Math.round(target * ease)}${suffix}`;
+      if (u < 1) countRaf = requestAnimationFrame(step);
+      else countRaf = 0;
+    };
+    countRaf = requestAnimationFrame(step);
+  }
+
+  function playFanfare(tier, cheerLvl){
+    try {
+      if (typeof ac === 'function') ac();
+      if (typeof tone !== 'function' || typeof AC === 'undefined' || !AC || (typeof muted !== 'undefined' && muted)) return;
+      if (tier === 'qualif' || tier === 'car-t1' || tier === 'chl-t1') {
+        [[440,0,.14],[554,.10,.16],[659,.20,.30]].forEach(([f,d,dur])=>tone(f,dur,'triangle',.10,0,d));
+      } else if (tier === 'car-retry') {
+        [[392,0,.14],[440,.11,.22]].forEach(([f,d,dur])=>tone(f,dur,'triangle',.09,0,d));
+      } else if (tier === 'qualif-gate' || tier === 'car-t2' || tier === 'chl-t2') {
+        [[440,0,.14],[523,.09,.15],[659,.18,.18],[784,.28,.38]].forEach(([f,d,dur])=>tone(f,dur,'triangle',.12,0,d));
+      } else if (tier === 'r16' || tier === 'car-t3' || tier === 'chl-t3') {
+        [[523,0,.16],[659,.11,.16],[784,.22,.22],[1047,.34,.52]].forEach(([f,d,dur])=>{
+          tone(f,dur,'triangle',.13,0,d);tone(f*2,dur*.6,'sine',.04,0,d);
+        });
+      } else if (tier === 'car-win' || tier === 'chl-win' || tier === 'duel-win') {
+        if (typeof noise === 'function') noise(.14,.10,1600);
+        [[523,0,.14],[659,.09,.14],[784,.18,.16],[1047,.27,.26],[1319,.38,.52]].forEach(([f,d,dur])=>{
+          tone(f,dur,'triangle',.14,0,d);tone(f*2,dur*.55,'sine',.05,0,d);
+        });
+      } else if (tier === 'r8' || tier === 'qf') {
+        if (typeof noise === 'function') noise(.18,.12,180);
+        [[392,0,.16],[523,.10,.16],[659,.20,.18],[784,.30,.24],[1047,.42,.58]].forEach(([f,d,dur])=>{
+          tone(f,dur,'triangle',.14,0,d);tone(f*1.5,dur*.55,'sine',.04,0,d);
+        });
+      } else if (tier === 'sf') {
+        tone(110,.45,'sine',.28,55,0);
+        if (typeof noise === 'function') noise(.28,.16,240);
+        [[440,0,.16],[554,.11,.16],[659,.22,.18],[880,.33,.28],[1109,.45,.62]].forEach(([f,d,dur])=>{
+          tone(f,dur,'triangle',.14,0,d);tone(f*2,dur*.55,'sine',.05,0,d);
+        });
+      } else {
+        tone(95,.65,'sine',.32,42,0);
+        if (typeof noise === 'function') noise(.35,.18,220);
+        [[523,0,.20],[659,.12,.20],[784,.24,.22],[1047,.36,.32],[1319,.50,.38],[1568,.64,.75]].forEach(([f,d,dur])=>{
+          tone(f,dur,'triangle',.15,0,d);tone(f*.5,dur*.8,'sine',.06,0,d);tone(f*2,dur*.5,'sine',.05,0,d);
+        });
+      }
+      if (cheerLvl > 0 && typeof cheer === 'function') {
+        setTimeout(() => cheer(cheerLvl), (tier === 'final' || tier === 'car-grand') ? 260 : 180);
+      }
+    } catch (e) {}
+  }
+
+  function tierForRound(rd){
+    const pre = (typeof PRE === 'number') ? PRE : 10;
+    if (rd < pre - 1) return 'qualif';
+    if (rd === pre - 1) return 'qualif-gate';
+    if (rd === 10) return 'r16';
+    if (rd === 11) return 'r8';
+    if (rd === 12) return 'qf';
+    if (rd === 13) return 'sf';
+    return 'final';
+  }
+
+  function carTierForLevel(L){
+    if (L >= 10) return 'car-t4';
+    if (L >= 7) return 'car-t3';
+    if (L >= 4) return 'car-t2';
+    return 'car-t1';
+  }
+
+  function chlTierForId(id){
+    if (id >= 15) return 'chl-t4';
+    if (id >= 11) return 'chl-t3';
+    if (id >= 6) return 'chl-t2';
+    return 'chl-t1';
+  }
+
+  function shortOnlLabel(s){
+    if (/seizi/i.test(s) || /16e/i.test(s)) return '16es';
+    if (/huiti/i.test(s) || /8e/i.test(s)) return '8es';
+    if (/quart/i.test(s)) return 'Quarts';
+    if (/demi/i.test(s)) return 'Demies';
+    if (/finale/i.test(s)) return 'Finale';
+    return s;
+  }
+
+  function buildSteps(rd, prevRd, customSteps, customIdx, customPrevIdx, doneSet, newlyDoneIdx){
+    if (Array.isArray(customSteps) && customSteps.length) {
+      const pIdx = (typeof customPrevIdx === 'number') ? customPrevIdx : customIdx;
+      return customSteps.map((lbl, i) => {
+        const isDone = doneSet ? doneSet.has(i + 1) : (i < customIdx);
+        const st = (i === customIdx && newlyDoneIdx == null) ? 'cur' : (isDone ? 'done' : (i === customIdx ? 'cur' : 'todo'));
+        const wasPrev = (typeof newlyDoneIdx === 'number') ? (i === newlyDoneIdx) : (i === pIdx && pIdx < customIdx);
+        return { lbl, st, wasPrev };
+      });
+    }
+    const pre = (typeof PRE === 'number') ? PRE : 10;
+    const isQual = rd < pre;
+    const raw = [
+      { lbl: isQual ? `Q ${rd+1}/${pre}` : 'Qualifs' },
+      { lbl: '16es' }, { lbl: '8es' }, { lbl: 'Quarts' }, { lbl: 'Demies' }, { lbl: 'Finale' }
+    ];
+    const curG = rd < pre ? 0 : (rd - 9);
+    const prevG = (typeof prevRd === 'number' && prevRd >= 0) ? (prevRd < pre ? 0 : (prevRd - 9)) : curG;
+    return raw.map((s, i) => ({
+      lbl: s.lbl,
+      st: i < curG ? 'done' : i === curG ? 'cur' : 'todo',
+      wasPrev: i === prevG && prevG < curG
+    }));
+  }
+
+  function stop(){
+    clearTimeout(timer); timer = 0;
+    clearTimeout(stepTimer); stepTimer = 0;
+    clearTimeout(waveTimer); waveTimer = 0;
+    clearTimeout(waveTimer2); waveTimer2 = 0;
+    clearTimeout(progTimer); progTimer = 0;
+    if (countRaf) { cancelAnimationFrame(countRaf); countRaf = 0; }
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    parts = [];
+    activeDone = null;
+    if (ov) {
+      ov.classList.remove('on', 'out');
+      if (g && cv) g.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+  }
+
+  function finish(skipped){
+    const cb = activeDone;
+    const gSnap = activeGid;
+    activeDone = null;
+    clearTimeout(timer); timer = 0;
+    clearTimeout(stepTimer); stepTimer = 0;
+    clearTimeout(waveTimer); waveTimer = 0;
+    clearTimeout(waveTimer2); waveTimer2 = 0;
+    clearTimeout(progTimer); progTimer = 0;
+    if (countRaf) { cancelAnimationFrame(countRaf); countRaf = 0; }
+    if (!ov) { if (cb && gSnap === GID) cb(); return; }
+    ov.classList.add('out');
+    ov.classList.remove('on');
+    setTimeout(() => {
+      if (ov && !ov.classList.contains('on')) ov.classList.remove('out');
+      if (g && cv && !parts.length) g.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (cb && gSnap === GID) cb();
+    }, skipped ? 140 : 280);
+  }
+
+  window.__stopCupPhaseFx = stop;
+  window.__skipCupPhaseFx = () => finish(true);
+
+  window.__playCupPhaseEntry = function(opts, cb){
+    ensureDOM();
+    stop();
+    const pre = (typeof PRE === 'number') ? PRE : 10;
+    const ns = (typeof NS === 'number') ? NS : 15;
+    const rd = typeof opts.rd === 'number' ? opts.rd : 0;
+    const prevRd = typeof opts.prevRd === 'number' ? opts.prevRd : rd;
+    const total = typeof opts.total === 'number' && opts.total > 0 ? opts.total : ns;
+    const tier = opts.tier || tierForRound(rd);
+    const cfgT = TIERS[tier] || TIERS.qualif;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const baseMs = opts.ms || (opts.onl ? Math.min(cfgT.ms, tier === 'final' ? 2850 : 2300) : cfgT.ms);
+    const dur = reduced ? Math.min(1250, baseMs) : baseMs;
+
+    activeGid = (typeof GID === 'number') ? GID : 0;
+    activeDone = typeof cb === 'function' ? cb : null;
+
+    ov.className = 'tier-' + tier;
+    ov.style.setProperty('--cp-acc', cfgT.acc);
+    ov.style.setProperty('--cp-glow', cfgT.glow);
+    ov.style.setProperty('--cp-ray', cfgT.ray);
+    ov.style.setProperty('--cp-badge-bg', cfgT.bg);
+
+    ov.querySelector('#cpfx-ribbon').textContent = opts.ribbon || (
+      rd < pre ? `PHASE 1 · QUALIFICATIONS (${rd+1}/${pre})`
+      : rd < ns - 1 ? `PHASE 2 · TABLEAU FINAL · ÉTAPE ${rd+1}/${ns}`
+      : `ULTIME AFFRONTEMENT · ÉTAPE ${ns}/${ns}`
+    );
+    ov.querySelector('#cpfx-emblem').textContent = opts.icon || cfgT.icon;
+    ov.querySelector('#cpfx-title').textContent = opts.title || (typeof TNAME !== 'undefined' && TNAME[rd] ? TNAME[rd] : 'Coupe');
+
+    animateGain(ov.querySelector('#cpfx-gain-chip'), opts.gain || null);
+
+    const mEl = ov.querySelector('#cpfx-milestone');
+    const mTxt = opts.milestone != null ? opts.milestone : (
+      tier === 'qualif-gate' ? 'Dernier duel avant le tableau final !' :
+      tier === 'r16' ? '✨ 32 joueurs en lice — Tableau final atteint !' :
+      tier === 'r8' ? '💰 Primes FCFA débloquées (+150 FCFA)' :
+      tier === 'qf' ? '⚔️ Plus que 8 joueurs · +300 FCFA assurés' :
+      tier === 'sf' ? '⚡ Top 4 · +500 FCFA assurés' :
+      tier === 'final' ? '👑 La Coupe & 1 200 FCFA en jeu !' :
+      `Série en cours · ${rd+1}/${pre} vers les 16es`
+    );
+    mEl.textContent = mTxt;
+    mEl.style.display = mTxt ? '' : 'none';
+
+    const trackerEl = ov.querySelector('#cpfx-tracker');
+    const stepsEl = ov.querySelector('#cpfx-steps');
+    const fillEl = ov.querySelector('#cpfx-prog-fill');
+    let hasJump = false;
+
+    if (opts.hideSteps) {
+      trackerEl.style.display = 'none';
+    } else {
+      trackerEl.style.display = 'flex';
+      const doneSet = Array.isArray(opts.doneIds) ? new Set(opts.doneIds) : null;
+      const steps = buildSteps(rd, prevRd, opts.steps, opts.stepIdx, opts.prevStepIdx, doneSet, opts.newlyDoneIdx);
+      const isUltra = steps.length > 10;
+      const isCompact = steps.length > 6 && !isUltra;
+      stepsEl.classList.toggle('ultra-compact', isUltra);
+      stepsEl.classList.toggle('compact', isCompact);
+      hasJump = steps.some(s => s.wasPrev);
+      stepsEl.innerHTML = steps.map((s, idx) => {
+        const cls = hasJump ? (s.st === 'done' && !s.wasPrev ? 'done' : s.wasPrev ? 'cur' : s.st) : s.st;
+        const prefix = cls === 'done' ? ((isCompact || isUltra) ? '✓' : '✓ ') : '';
+        const txt = (isCompact || isUltra) && cls === 'done' ? '✓' : (prefix + s.lbl);
+        return `<div class="cpfx-step ${cls}" data-i="${idx}" data-lbl="${esc(s.lbl)}" data-fin="${s.st}">${esc(txt)}</div>`;
+      }).join('');
+
+      let startPct, endPct;
+      if (typeof opts.progEnd === 'number') {
+        startPct = Math.max(0, Math.min(100, (opts.progStart ?? opts.progEnd) * 100));
+        endPct = Math.max(0, Math.min(100, opts.progEnd * 100));
+      } else {
+        const curStepNum = Array.isArray(opts.steps) ? (opts.stepIdx + 1) : (rd + 1);
+        const prevStepNum = Array.isArray(opts.steps)
+          ? ((typeof opts.prevStepIdx === 'number' ? opts.prevStepIdx : opts.stepIdx) + (opts.prevStepIdx < opts.stepIdx ? 1 : 0))
+          : (prevRd < rd ? prevRd + 1 : rd);
+        startPct = Math.max(0, Math.min(100, (prevStepNum / total) * 100));
+        endPct = Math.max(0, Math.min(100, (curStepNum / total) * 100));
+      }
+      fillEl.style.transition = 'none';
+      fillEl.style.width = startPct + '%';
+
+      progTimer = setTimeout(() => {
+        fillEl.style.transition = 'width .78s cubic-bezier(.22,1,.36,1)';
+        fillEl.style.width = endPct + '%';
+      }, 380);
+    }
+
+    const subEl = ov.querySelector('#cpfx-sub');
+    subEl.innerHTML = opts.sub || '';
+    subEl.style.display = opts.sub ? '' : 'none';
+
+    resizeCv();
+    lastT = 0;
+    void ov.offsetWidth;
+    ov.classList.add('on');
+    burst(cfgT.conf, cfgT.acc);
+    if (tier === 'final' || tier === 'car-grand') {
+      waveTimer = setTimeout(() => { if (ov && ov.classList.contains('on')) burst(120, '#ffffff'); }, 650);
+    }
+    if (tier === 'car-grand') {
+      waveTimer2 = setTimeout(() => { if (ov && ov.classList.contains('on')) burst(130, '#55f29a'); }, 1350);
+    }
+    if (!raf) raf = requestAnimationFrame(tick);
+    playFanfare(tier, cfgT.cheer);
+
+    if (!opts.hideSteps) {
+      if (hasJump) {
+        stepTimer = setTimeout(() => {
+          const isShort = stepsEl.classList.contains('compact') || stepsEl.classList.contains('ultra-compact');
+          stepsEl.querySelectorAll('.cpfx-step').forEach(el => {
+            const fin = el.dataset.fin;
+            el.classList.remove('cur', 'done', 'todo', 'pulse');
+            el.classList.add(fin);
+            el.textContent = fin === 'done' ? (isShort ? '✓' : '✓ ' + el.dataset.lbl) : el.dataset.lbl;
+            if (fin === 'cur') el.classList.add('pulse');
+          });
+        }, 640);
+      } else {
+        stepTimer = setTimeout(() => {
+          const curEl = stepsEl.querySelector('.cpfx-step.cur');
+          if (curEl) curEl.classList.add('pulse');
+        }, 520);
+      }
+    }
+
+    timer = setTimeout(() => finish(false), dur);
+  };
+
+  /* API Carrière : entrée de palier */
+  window.__playCareerEntry = function(opts, cb){
+    const L = Math.max(1, Math.min(10, opts.lvl || 1));
+    const retry = !!opts.retry;
+    const tier = retry ? 'car-retry' : carTierForLevel(L);
+    const ex = L <= 3 ? '⚪ Sorties simples' : L <= 6 ? '🔥 Série (+1 dès 2 sorties)' : '👑 Sans-dam exigé (+2)';
+    const lv = typeof opts.lives === 'number' ? opts.lives : 3;
+    const livesTxt = '❤️'.repeat(Math.max(0, lv)) + '🖤'.repeat(Math.max(0, 3 - lv));
+    window.__playCupPhaseEntry({
+      tier, total: 10,
+      ribbon: retry ? `🔁 MODE CARRIÈRE · PALIER ${L}/10` : (L === 10 ? `👑 ULTIME PALIER · 10/10` : `🎯 MODE CARRIÈRE · PALIER ${L}/10`),
+      title: opts.title || `Palier ${L}`,
+      milestone: opts.milestone || `${ex} · ${livesTxt}`,
+      steps: Array.from({length:10}, (_,i)=>String(i+1)),
+      stepIdx: L - 1,
+      prevStepIdx: Math.max(0, (opts.prevLvl || L) - 1),
+      sub: opts.sub || ''
+    }, cb);
+  };
+
+  /* API Carrière : félicitations palier réussi / carrière accomplie */
+  window.__playCareerWin = function(opts, cb){
+    const grand = !!opts.grand;
+    const L = Math.max(1, Math.min(10, opts.lvl || 1));
+    const steps = Array.from({length:10}, (_,i)=>String(i+1));
+    window.__playCupPhaseEntry({
+      tier: grand ? 'car-grand' : 'car-win',
+      total: 10,
+      ribbon: grand ? '🏆 CARRIÈRE ACCOMPLIE · 10/10 !' : '🎉 FÉLICITATIONS !',
+      title: grand ? 'Champion !' : `Palier ${L} réussi !`,
+      gain: { val: opts.gain || 0, prefix: '+', suffix: ' FCFA' },
+      milestone: grand ? '👑 Tous les 10 paliers validés (bonus +500 inclus) !' : `Progression : ${L}/10 · Cap sur le palier ${Math.min(10, L + 1)}`,
+      steps,
+      stepIdx: grand ? 9 : Math.min(9, L),
+      prevStepIdx: Math.max(0, L - 1),
+      doneIds: grand ? [1,2,3,4,5,6,7,8,9,10] : undefined,
+      newlyDoneIdx: grand ? 9 : undefined,
+      sub: opts.sub || ''
+    }, cb);
+  };
+
+  /* API Défis : entrée de défi */
+  window.__playChallengeEntry = function(opts, cb){
+    const id = Math.max(1, Math.min(15, opts.id || 1));
+    const tier = chlTierForId(id);
+    const doneIds = Array.isArray(opts.doneIds) ? opts.doneIds : [];
+    const doneCnt = doneIds.length;
+    const rw = opts.rw || 0;
+    const terNom = opts.terNom || 'Terrain';
+    window.__playCupPhaseEntry({
+      tier, total: 15,
+      ribbon: id === 15 ? `👑 DÉFI ULTIME · #15/15` : `⭐ MODE DÉFIS · #${id}/15`,
+      title: opts.nom || `Défi #${id}`,
+      milestone: opts.milestone || `💰 Prime : +${rw} FCFA · ${terNom}`,
+      steps: Array.from({length:15}, (_,i)=>String(i+1)),
+      stepIdx: id - 1,
+      prevStepIdx: id - 1,
+      doneIds,
+      progStart: doneCnt / 15,
+      progEnd: Math.max(doneCnt, id) / 15,
+      sub: opts.sub || ''
+    }, cb);
+  };
+
+  /* API Défis : félicitations défi réussi */
+  window.__playChallengeWin = function(opts, cb){
+    const id = Math.max(1, Math.min(15, opts.id || 1));
+    const doneIds = Array.isArray(opts.doneIds) ? opts.doneIds : [];
+    const prevCnt = opts.first ? Math.max(0, doneIds.length - 1) : doneIds.length;
+    window.__playCupPhaseEntry({
+      tier: 'chl-win',
+      total: 15,
+      ribbon: opts.first ? '🎉 DÉFI VALIDÉ !' : '⭐ DÉFI REVALIDÉ !',
+      title: opts.nom || `Défi #${id} réussi !`,
+      gain: { val: opts.gain || 0, prefix: '+', suffix: ' FCFA' },
+      milestone: `Progression Défis : ${doneIds.length}/15 validés`,
+      steps: Array.from({length:15}, (_,i)=>String(i+1)),
+      stepIdx: id - 1,
+      prevStepIdx: id - 1,
+      doneIds,
+      newlyDoneIdx: opts.first ? (id - 1) : -1,
+      progStart: prevCnt / 15,
+      progEnd: doneIds.length / 15,
+      sub: opts.sub || ''
+    }, cb);
+  };
+
+  /* API Duel : victoire */
+  window.__playDuelWin = function(opts, cb){
+    window.__playCupPhaseEntry({
+      tier: 'duel-win',
+      onl: !!opts.onl,
+      hideSteps: true,
+      ribbon: opts.ribbon || (opts.onl ? '🌐 VICTOIRE EN LIGNE !' : '🎉 FÉLICITATIONS !'),
+      title: opts.title || 'Duel remporté !',
+      milestone: opts.milestone || '',
+      sub: opts.sub || ''
+    }, cb);
+  };
+
+  window.__showCupEntryRibbon = function(txt, ms){
+    ensureDOM();
+    clearTimeout(ribTimer);
+    ribbonEl.textContent = txt;
+    void ribbonEl.offsetWidth;
+    ribbonEl.classList.add('on');
+    ribTimer = setTimeout(() => ribbonEl.classList.remove('on'), ms || 3100);
+  };
+
+  window.addEventListener('resize', () => {
+    if (ov && ov.classList.contains('on')) resizeCv();
+  });
+
+  // Observateur en ligne : Coupe (changements d'étape)
+  let _lastOnlRoom = '', _lastOnlIdx = -1;
+  setInterval(() => {
+    const onlOv = document.getElementById('onl-ov');
+    const inLobby = onlOv && !onlOv.classList.contains('h');
+    const onl = window.__ONL;
+    if (!onl || !onl.active || phase === 'menu' || inLobby) {
+      _lastOnlRoom = ''; _lastOnlIdx = -1;
+      return;
+    }
+    const room = onl.roomCode || 'onl';
+
+    if (onl.kind !== 'tournoi') return;
+    const stages = (Array.isArray(onl.tStages) && onl.tStages.length) ? onl.tStages : [];
+    if (!stages.length) return;
+    const idx = Math.max(0, Math.min(stages.length - 1, onl.tStage || 0));
+    if (room !== _lastOnlRoom || idx !== _lastOnlIdx) {
+      const prevIdx = (room === _lastOnlRoom && _lastOnlIdx >= 0) ? _lastOnlIdx : idx;
+      _lastOnlRoom = room;
+      _lastOnlIdx = idx;
+      const stName = stages[idx];
+      const tier = /finale$/i.test(stName) && !/demi|quart|huiti|seizi/i.test(stName) ? 'final'
+                 : /demi/i.test(stName) ? 'sf'
+                 : /quart/i.test(stName) ? 'qf'
+                 : /8e|huiti/i.test(stName) ? 'r8' : 'r16';
+      window.__playCupPhaseEntry({
+        tier, onl: true, total: stages.length,
+        ribbon: `🌐 COUPE EN LIGNE · ÉTAPE ${idx + 1}/${stages.length}`,
+        title: stName,
+        milestone: tier === 'final' ? '👑 Dernier match pour le pactole !' : `Tableau en ligne · ${onl.players ? onl.players.length : 2} joueurs en lice`,
+        steps: stages.map(shortOnlLabel),
+        stepIdx: idx,
+        prevStepIdx: prevIdx,
+        sub: `Mise : <b>⚪ ${onl.entryFee || 0} billes</b> · Bonne chance !`
+      });
+    }
+  }, 450);
+})();
+</script>
 </body></html>
