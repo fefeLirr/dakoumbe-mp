@@ -3234,33 +3234,35 @@ function renderUnifiedHand(g,sk,pose){
  for(let i=0;i<longF.length-1;i++){
   traceWebbing(g,longF[i],longF[i+1],.20);g.stroke();g.fill();
  }
- // Palmure thénar / muscle 1er interosseux entre le pouce et l'index
+ // Palmure thénar / muscle 1er interosseux entre le pouce et l'index (ciblé explicitement via .index)
  const thumbF=allFingers.find(f=>f.cfg.thumb);
- const indexF=longF[longF.length-1];
+ const indexF=longF.find(f=>f.cfg.index)||longF[longF.length-1];
+ const wd=pose.webDepth??.20;
  if(thumbF&&indexF){
-  traceWebbing(g,thumbF,indexF,.17);g.stroke();g.fill();
+  traceWebbing(g,thumbF,indexF,Math.max(.16,wd-.03));g.stroke();g.fill();
  }
 
- // Racines de TOUS les doigts + corps des doigts extrudés dans le plan de la main
+ // Racines de TOUS les doigts + corps des doigts extrudés (fullShadow pour le pouce saillant de Pichenette)
  baseFingers.forEach(fg=>{traceTubePath(g,fg.poly);g.stroke();g.fill()});
  overFingers.forEach(fg=>{
-  // Sa racine (0..38%) fusionne dans la masse de la main sans trait transversal
+  if(fg.cfg.fullShadow){traceTubePath(g,fg.poly);g.stroke();g.fill();return}
   const subPts=fg.pts.slice(0,Math.max(4,Math.round(fg.N*.42)));
   const subRad=fg.radii.slice(0,subPts.length);
   traceTubePath(g,buildTubePoly(subPts,subRad));g.stroke();g.fill();
  });
  g.restore();
 
- // --- PASSE 2 : Chair continue unifiée (efface 100% des lignes internes poignet/paume/racines des doigts !) ---
+ // --- PASSE 2 : Chair continue unifiée ---
  const baseTone=isPalm?sk.palm:sk.deep;
  g.save();
  g.fillStyle=baseTone;
  traceHandBody(g,pose);g.fill();
  tracePalmBody(g,pose);g.fill();
- for(let i=0;i<longF.length-1;i++){traceWebbing(g,longF[i],longF[i+1],.22);g.fill()}
- if(thumbF&&indexF){traceWebbing(g,thumbF,indexF,.19);g.fill()}
+ for(let i=0;i<longF.length-1;i++){traceWebbing(g,longF[i],longF[i+1],wd+.02);g.fill()}
+ if(thumbF&&indexF){traceWebbing(g,thumbF,indexF,Math.max(.18,wd-.01));g.fill()}
  baseFingers.forEach(fg=>{traceTubePath(g,fg.poly);g.fill()});
  overFingers.forEach(fg=>{
+  if(fg.cfg.fullShadow){traceTubePath(g,fg.poly);g.fill();return}
   const subPts=fg.pts.slice(0,Math.max(4,Math.round(fg.N*.44)));
   const subRad=fg.radii.slice(0,subPts.length);
   traceTubePath(g,buildTubePoly(subPts,subRad));g.fill();
@@ -3295,25 +3297,42 @@ function renderUnifiedHand(g,sk,pose){
  g.fillStyle=pg;g.fill();
  g.restore();
 
- // Volume cylindrique continu des doigts du plan principal (sans aucune coupure à la base)
+ // Volume cylindrique continu des doigts du plan principal
  baseFingers.forEach(fg=>shadeFingerVolume(g,sk,fg,isPalm));
 
- // Détails continus main -> doigts (tendons extenseurs continus ou plis palmaires + commissures douces)
+ // Détails continus main -> doigts
  g.save();
  if(isPalm){
-  // Galbe thénar & hypothénar + lignes de la paume
-  g.fillStyle=sk.palmHi;g.globalAlpha=.42;
-  g.beginPath();g.ellipse(px-pw*.10,py-ph*.44,pw*.64,ph*.38,-.25,0,7);g.fill();
-  g.beginPath();g.ellipse(px-pw*.08,py+ph*.46,pw*.58,ph*.30,.18,0,7);g.fill();
-  g.fillStyle=sk.deep;g.globalAlpha=.14;
-  g.beginPath();g.ellipse(px+pw*.25,py,pw*.50,ph*.44,0,0,7);g.fill();
+  // Galbe thénar & hypothénar + creux accentué en coupe pour Bombé
+  g.fillStyle=sk.palmHi;g.globalAlpha=pose.cupped?.58:.42;
+  g.beginPath();g.ellipse(px-pw*.10,py-ph*.44,pw*.66,ph*.39,-.25,0,7);g.fill();
+  g.beginPath();g.ellipse(px-pw*.08,py+ph*.47,pw*.60,ph*.32,.18,0,7);g.fill();
+  if(pose.cupped){
+   // Creux central concave (la paume forme un berceau pour porter la bille)
+   const cg=g.createRadialGradient(px+pw*.20,py+.02,pw*.06,px+pw*.20,py+.02,pw*.86);
+   cg.addColorStop(0,sk.deep);cg.addColorStop(.64,'rgba(0,0,0,0)');
+   g.fillStyle=cg;g.globalAlpha=.36;
+   g.beginPath();g.ellipse(px+pw*.20,py+.02,pw*.72,ph*.62,0,0,7);g.fill();
+   // Coussinets lumineux sous les racines des 4 doigts repliés en coupe
+   g.fillStyle=sk.palmHi;g.globalAlpha=.32;
+   longF.forEach(fg=>{
+    const pr=fg.pts[0];
+    g.beginPath();g.ellipse(pr[0]-.10,pr[1],.26,.22,0,0,7);g.fill();
+   });
+   // Ombre douce soulignant la courbure interne des doigts en berceau
+   g.strokeStyle=sk.cleft;g.globalAlpha=.24;g.lineWidth=.12;
+   g.beginPath();g.arc(px+pw*.16,py+.02,pw*.74,-1.0,1.0);g.stroke();
+  }else{
+   g.fillStyle=sk.deep;g.globalAlpha=.14;
+   g.beginPath();g.ellipse(px+pw*.25,py,pw*.50,ph*.44,0,0,7);g.fill();
+  }
   g.globalAlpha=1;
-  g.strokeStyle=sk.palmLine;g.lineWidth=.036;
+  g.strokeStyle=sk.palmLine;g.lineWidth=pose.cupped?.045:.036;
   g.beginPath();g.moveTo(px+pw*.58,py-ph*.58);g.quadraticCurveTo(px-.05,py-ph*.10,px-pw*.52,py+ph*.18);g.stroke();
-  g.beginPath();g.moveTo(px+pw*.76,py-ph*.28);g.quadraticCurveTo(px+pw*.20,py+ph*.08,px-pw*.22,py+ph*.36);g.stroke();
-  g.beginPath();g.moveTo(px+pw*.84,py+ph*.54);g.quadraticCurveTo(px+pw*.38,py+ph*.12,px+pw*.18,py-ph*.38);g.stroke();
+  g.beginPath();g.moveTo(px+pw*.76,py-ph*.28);g.quadraticCurveTo(px+pw*.18,py+ph*.12,px-pw*.24,py+ph*.38);g.stroke();
+  g.beginPath();g.moveTo(px+pw*.84,py+ph*.54);g.quadraticCurveTo(px+pw*.36,py+ph*.14,px+pw*.16,py-ph*.40);g.stroke();
  }else{
-  // Tendons extenseurs continus qui filent du dos de la main jusque dans la 1re phalange de chaque doigt !
+  // Tendons extenseurs continus du dos de la main jusque dans la 1re phalange
   longF.forEach(fg=>{
    const pRoot=fg.pts[0],pMid=fg.pts[Math.min(fg.N-1,4)];
    const sx=px-pw*.68,sy=py+(pRoot[1]-py)*.46;
@@ -3321,10 +3340,23 @@ function renderUnifiedHand(g,sk,pose){
    g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(pRoot[0]-.45,pRoot[1]*.92,pMid[0],pMid[1]);g.stroke();
    g.strokeStyle=sk.tendon;g.lineWidth=.052;
    g.beginPath();g.moveTo(sx,sy-.045);g.quadraticCurveTo(pRoot[0]-.45,pRoot[1]*.92-.045,pMid[0],pMid[1]-.04);g.stroke();
-   // Dôme lumineux doux de la jointure MCP (pont osseux main-doigt)
    g.fillStyle=sk.hi;g.globalAlpha=.22;
    g.beginPath();g.ellipse(pRoot[0]+.18,pRoot[1]-.03,.24,.20,0,0,7);g.fill();g.globalAlpha=1;
   });
+  if(pose.fist){
+   // Relief des phalanges repliées vers l'intérieur + lèvre d'ombre frontale du poing (Pichenette)
+   longF.forEach(fg=>{
+    const tip=fg.pts[fg.N-1],prev=fg.pts[Math.max(0,fg.N-3)],rTip=fg.radii[fg.N-1];
+    const ang=Math.atan2(tip[1]-prev[1],tip[0]-prev[0]);
+    const kp=fg.pts[Math.min(fg.N-2,Math.round(fg.N*.56))];
+    g.fillStyle=sk.hi;g.globalAlpha=.30;
+    g.beginPath();g.ellipse(kp[0]-.04,kp[1]-.04,rTip*.78,rTip*.52,ang,0,7);g.fill();
+    // Crête d'ombre de la phalange recourbée sous l'articulation PIP
+    g.strokeStyle=sk.cleft;g.globalAlpha=.55;g.lineWidth=.068;
+    g.beginPath();g.arc(tip[0],tip[1],rTip*.96,ang-1.08,ang+1.08);g.stroke();
+    g.globalAlpha=1;
+   });
+  }
  }
 
  // Petits sillons interdigitaux effilés UNIQUEMENT dans le creux entre deux doigts (jamais en travers d'un doigt !)
@@ -3390,15 +3422,17 @@ function drawActionCue(g,t){
   g.strokeStyle='rgba(255,220,160,.55)';g.lineWidth=.09;
   g.beginPath();g.moveTo(-.4,-2.15);g.lineTo(1.5,-2.15);g.stroke();
  }else if(t==='bombe'){
+  // Arc lobé partant de la paume creusée vers le haut puis retombant en cloche
   g.strokeStyle='rgba(255,215,107,.95)';g.lineWidth=.13;g.setLineDash([.26,.22]);
-  g.beginPath();g.moveTo(.4,-1.3);g.quadraticCurveTo(1.85,-2.85,3.05,-.95);g.stroke();g.setLineDash([]);
-  g.beginPath();g.moveTo(2.68,-1.18);g.lineTo(3.08,-.90);g.lineTo(3.12,-1.40);g.stroke();
+  g.beginPath();g.moveTo(-.25,-1.42);g.quadraticCurveTo(1.42,-2.82,2.98,-.72);g.stroke();g.setLineDash([]);
+  g.beginPath();g.moveTo(2.60,-.96);g.lineTo(3.00,-.68);g.lineTo(3.06,-1.18);g.stroke();
  }else if(t==='pichenette'){
+  // Mouvement de détente centré sur la trajectoire du pouce + étincelles d'impact
   g.strokeStyle='rgba(155,238,255,.95)';g.lineWidth=.13;
-  g.beginPath();g.arc(.55,-.15,1.05,-.75,.55);g.stroke();
-  [[1.15,-.95],[1.42,-.18],[1.12,.58]].forEach(([sx,sy],i)=>{
-   const a=(i-1)*.48;
-   g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+Math.cos(a)*.55,sy+Math.sin(a)*.55);
+  g.beginPath();g.moveTo(-.68,-1.52);g.quadraticCurveTo(.10,-1.48,.22,-.56);g.stroke();
+  g.beginPath();g.moveTo(-.02,-.84);g.lineTo(.22,-.52);g.lineTo(.42,-.86);g.stroke();
+  [[.28,-.82,.58,-1.16],[2.20,-.62,2.66,-.92],[2.32,.02,2.82,.02]].forEach(([x0,y0,x1,y1])=>{
+   g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);
    g.strokeStyle='rgba(255,235,150,.92)';g.lineWidth=.11;g.stroke();
   });
  }else if(t==='roule'){
@@ -3433,35 +3467,44 @@ function handSprite(t,marble){
   });
 
  }else if(t==='bombe'){
-  /* 2. BOMBÉ : main arquée (dos bombé), doigts serrés qui épousent la bille, pouce replié dessous */
+  /* 2. BOMBÉ : paume ouverte creusée en coupe, 4 doigts recourbés en berceau autour de la bille, pouce guide */
   renderUnifiedHand(g,sk,{
-   palm:false,arm:[[-8.8,.55],[-6.8,.40],[-4.8,.26]],px:-3.62,py:.22,pw:2.28,ph:1.86,rot:-.08,
+   palm:true,cupped:true,webDepth:.25,
+   arm:[[-8.8,.34],[-6.8,.22],[-4.8,.12]],px:-3.45,py:.08,pw:2.16,ph:1.88,rot:-.02,
    fingers:[
-    {p:[[-2.28,1.14],[-1.20,1.42],[-.34,1.38],[.22,1.08]],r:[.30,.21],flare:.15,joints:[.42,.74],nail:true},
-    {p:[[-2.30,.52],[-1.12,.80],[-.22,.78],[.40,.52]],r:[.34,.23],flare:.16,joints:[.42,.74],nail:true},
-    {p:[[-2.30,-.12],[-1.04,.04],[-.06,.02],[.56,-.12]],r:[.37,.25],flare:.18,joints:[.42,.74],nail:true}
+    {p:[[-2.20,1.24],[-1.18,1.40],[-.34,1.24],[.22,.90]],r:[.31,.23],flare:.16},
+    {p:[[-2.14,.58],[-.98,.68],[-.08,.56],[.54,.36]],r:[.36,.25],flare:.18},
+    {p:[[-2.12,-.12],[-.88,-.12],[.06,-.08],[.68,-.06]],r:[.39,.27],flare:.19},
+    {index:true,p:[[-2.18,-.80],[-1.02,-.84],[-.12,-.74],[.46,-.54]],r:[.37,.25],flare:.18}
    ],
    overFingers:[
-    {p:[[-2.30,-.78],[-1.06,-.98],[-.10,-.92],[.52,-.58]],r:[.37,.25],flare:.18,joints:[.40,.72],nail:'side'},
-    {thumb:true,p:[[-3.50,-.36],[-2.55,-1.04],[-1.45,-1.28],[-.45,-1.14],[.30,-.84]],r:[.47,.30],flare:.22,joints:[.48],nail:'side'}
+    {thumb:true,p:[[-3.38,-1.04],[-2.36,-1.78],[-1.24,-1.80],[-.38,-1.44],[.16,-1.02]],r:[.48,.30],flare:.22,joints:[.48],nail:'side'}
    ],
-   marbleFn:marble?()=>{drawHeldMarble(g,1.46,-.22,.96,'#f0b429');drawActionCue(g,'bombe')}:null
+   marbleFn:marble?()=>{
+    g.save();
+    g.fillStyle='rgba(20,10,4,.32)';
+    g.beginPath();g.ellipse(.52,.10,.76,.58,-.06,0,7);g.fill();
+    g.restore();
+    drawHeldMarble(g,1.02,-.02,.94,'#f0b429');
+    drawActionCue(g,'bombe');
+   }:null
   });
 
  }else if(t==='pichenette'){
-  /* 3. PICHENETTE : poing fermé, index tendu vers les billes (il les pousse d'un coup sec), pouce replié contre le majeur */
+  /* 3. PICHENETTE : poing compact (4 doigts repliés), grand pouce dégagé qui propulse la bille */
   renderUnifiedHand(g,sk,{
-   palm:false,arm:[[-8.8,.20],[-6.8,.14],[-4.8,.08]],px:-3.70,py:.10,pw:2.18,ph:1.78,rot:.03,
+   palm:false,fist:true,
+   arm:[[-8.8,.26],[-6.8,.18],[-4.8,.14]],px:-3.68,py:.16,pw:2.15,ph:1.80,rot:.04,
    fingers:[
-    {p:[[-2.30,-.66],[-1.25,-.68],[-.40,-.55],[.12,-.32]],r:[.38,.25],flare:.17,joints:[.42,.72],nail:true}
+    {p:[[-2.38,1.28],[-1.82,1.32],[-1.42,1.24]],r:[.31,.27],flare:.15,joints:[.46]},
+    {p:[[-2.30,.68],[-1.64,.72],[-1.18,.64]],r:[.36,.31],flare:.17,joints:[.46]},
+    {p:[[-2.24,.04],[-1.52,.06],[-1.02,.00]],r:[.39,.33],flare:.18,joints:[.46]},
+    {index:true,p:[[-2.26,-.58],[-1.60,-.60],[-1.16,-.62]],r:[.37,.31],flare:.17,joints:[.46]}
    ],
    overFingers:[
-    {p:[[-2.40,1.30],[-1.40,1.50],[-1.10,1.12],[-1.56,.90]],r:[.30,.23],flare:.15,joints:[.44,.74]},
-    {p:[[-2.32,.70],[-1.20,.86],[-.90,.50],[-1.40,.30]],r:[.35,.26],flare:.16,joints:[.44,.74]},
-    {p:[[-2.26,.04],[-1.06,.10],[-.72,-.20],[-1.16,-.36]],r:[.38,.27],flare:.17,joints:[.44,.74]},
-    {thumb:true,p:[[-3.52,-.95],[-2.50,-1.45],[-1.50,-1.30],[-.92,-.92]],r:[.46,.30],flare:.21,joints:[.48],nail:'side'}
+    {thumb:true,fullShadow:true,p:[[-3.48,-.92],[-2.32,-1.68],[-1.14,-1.54],[-.38,-.90],[.00,-.16]],r:[.51,.32],flare:.24,joints:[.44,.74],nail:'side'}
    ],
-   marbleFn:marble?()=>{drawHeldMarble(g,1.06,.04,.94,'#2f9fe8');drawActionCue(g,'pichenette')}:null
+   marbleFn:marble?()=>{drawHeldMarble(g,1.22,-.02,.94,'#2f9fe8');drawActionCue(g,'pichenette')}:null
   });
 
  }else{
@@ -3532,7 +3575,7 @@ function handPose(){
  const useTech=(rAim&&rAim.tech&&TECHS[rAim.tech])?rAim.tech:tech;
  const a=actAim?actAim.ang:mode==='order'?-Math.PI/2:Math.atan2(FR.cy-shooter.y,FR.cx-shooter.x);
  const pull=actAim?actAim.v/(VMAX*(TECHS[useTech]?.spd||1))*3.1:0;
- const baseG=useTech==='pichenette'?1.0:useTech==='bombe'?1.38:.72;
+ const baseG=useTech==='pichenette'?1.22:useTech==='bombe'?1.02:.72;
  return{a,g:baseG+pull,t:useTech};
 }
 const hsm={a:0,g:.7,x:0,y:0,al:0,t:0,last:0};
