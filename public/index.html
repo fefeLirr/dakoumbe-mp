@@ -7193,8 +7193,7 @@ function setAmbMenu(){
   .onl-lb-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;min-height:42px;border-radius:11px;background:rgba(22,13,6,.72);border:1px solid rgba(255,211,107,.14);font-size:13px;box-sizing:border-box}
   #onl-start{min-height:46px;font-size:15px;font-weight:800;border-radius:12px;position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 20px rgba(20,10,4,.8)}
   .onl-lb-row.me{border-color:rgba(255,211,107,.55);background:rgba(76,47,18,.78)}
-  #onl-hud{display:none;background:rgba(16,32,48,.88);backdrop-filter:blur(8px);border:1px solid rgba(92,192,255,.45);border-radius:12px;padding:4px 11px;font-size:12px;color:#e6f5ff;text-align:center;pointer-events:auto;max-width:100%}
-  #onl-hud b{color:#7cd0ff}
+  #onl-hud{display:none!important}
  `;
  document.head.appendChild(st);
 
@@ -9129,7 +9128,10 @@ function setAmbMenu(){
   const code=genCode();
   const myName=getMyPlayerName();
   const stats=getMyOnlineStats();
-  ONL.kind='tournoi';
+  ONL.kind='match';
+  ONL.compPactole=0;
+  ONL.activePreId=null;
+  ONL.inPublicPre=null;
   ONL.tab='lobby';
   ONL.roomCode=code;
   ONL.isHost=true;
@@ -9146,7 +9148,7 @@ function setAmbMenu(){
    targets.forEach(t=>{
     const payload=JSON.stringify({
      type:'duel_invite',sender:ONL.myId,fromName:myName,toName:t.name,toUid:t.uid||'',room:code,
-     stats,duelCfg:ONL.duelCfg,expiresAt:exp,multiCount,invitedNames
+     kind:'match',stats,duelCfg:ONL.duelCfg,expiresAt:exp,multiCount,invitedNames
     });
     try{ONL.duelWs.send(payload)}catch(e){}
    });
@@ -9180,7 +9182,7 @@ function setAmbMenu(){
      <span style="padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.1);color:#fff2d6">⚪ ${st.marbles} billes</span>
      <span style="padding:2px 7px;border-radius:6px;background:rgba(124,208,255,.15);color:#7cd0ff"><span class="rare-orb" style="width:11px;height:11px;vertical-align:-1px"></span>${st.rareCount} billes rares</span>
     </div>
-    ${msg.duelCfg?`<div style="margin-top:5px;font-size:11.5px;color:#ffd36b">⚙️ ${msg.duelCfg.ter==='auto'?'Terrain favorable':(TERS[msg.duelCfg.ter]?.nom||msg.duelCfg.ter)} · Mise ${msg.duelCfg.mise} · Capital ${msg.duelCfg.start} · ${msg.duelCfg.lay}</div>`:''}
+    ${msg.duelCfg?`<div style="margin-top:5px;font-size:11.5px;color:#ffd36b">🎯 Match unique (${typeof msg.duelCfg.rounds==='number'&&msg.duelCfg.rounds>0?(msg.duelCfg.rounds+' manche'+(msg.duelCfg.rounds>1?'s':'')):(msg.duelCfg.rounds===0?'∞ Libre':'2 manches')}) · ${msg.duelCfg.ter==='auto'?'Terrain favorable':(TERS[msg.duelCfg.ter]?.nom||msg.duelCfg.ter)} · Mise ${msg.duelCfg.mise} · Capital ${msg.duelCfg.start}</div>`:`<div style="margin-top:5px;font-size:11.5px;color:#ffd36b">🎯 Match unique</div>`}
     <div style="margin-top:5px;font-size:12px;color:#8fe6a8">Code du salon : <b>${roomCode}</b></div>
    </div>
    <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -9219,6 +9221,11 @@ function setAmbMenu(){
    if(ONL.duelWs&&ONL.duelWs.readyState===1){
     try{ONL.duelWs.send(JSON.stringify({type:'duel_accept',sender:ONL.myId,target:fromUid,fromName:myName,room:roomCode}))}catch(e){}
    }
+   ONL.kind='match';
+   ONL.compPactole=0;
+   ONL.activePreId=null;
+   ONL.inPublicPre=null;
+   if(msg.duelCfg)ONL.duelCfg=msg.duelCfg;
    ONL.tab='lobby';
    document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='lobby'));
    $('onl-ov').classList.remove('h');
@@ -10215,8 +10222,8 @@ function setAmbMenu(){
      ?`<b>Partie en ligne (mise : ⚪ ${ONL.entryFee} billes)</b> : 4 étapes (8es → Quarts → Demi → Finale). Pactole final : <b>${finalPot} billes</b> !`
      :`<b>Partie en ligne (${ONL.roomCode})</b> : mise de <b style="color:#ffd36b">⚪ ${ONL.entryFee} billes</b> · Pactole final : <b>${finalPot} billes</b>. En attente de l’hôte…`)
    :(ONL.isHost
-     ?'<b>Hôte du salon (2 à 4 joueurs)</b> : partagez le code du salon ou ajoutez des bots, puis lancez.'
-     :'<b>Connecté au salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
+     ?'<b>🎯 Match unique · Salon '+ONL.roomCode+' (2 à 4 joueurs)</b> : attendez vos adversaires ou ajoutez des bots, puis lancez.'
+     :'<b>🎯 Match unique · Salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
 
   if($('onl-profile-card'))$('onl-profile-card').style.display=ONL.tab==='ranking'?'none':'flex';
   if($('onl-join-card'))$('onl-join-card').style.display=ONL.tab==='ranking'?'none':'flex';
@@ -10237,7 +10244,7 @@ function setAmbMenu(){
   $('onl-start').style.display=ONL.tab==='lobby'?'block':'none';
   $('onl-start').disabled=!ONL.isHost||ONL.players.length<2;
   $('onl-start').style.opacity=($('onl-start').disabled)?.5:1;
-  $('onl-start').textContent=ONL.isHost?'▶ Lancer en ligne':'⏳ En attente de l’hôte…';
+  $('onl-start').textContent=ONL.isHost?(isTour?'▶ Lancer la compétition':'▶ Lancer le match'):'⏳ En attente de l’hôte…';
 
   $('onl-plist').innerHTML=ONL.players.map((p,idx)=>`
    <div class="onl-prow">
@@ -10363,7 +10370,7 @@ function setAmbMenu(){
 
  const onlOppChatBubble=document.createElement('div');
  onlOppChatBubble.id='onl-opp-chat-bubble';
- onlOppChatBubble.style.cssText='position:fixed;top:76px;left:50%;transform:translate(-50%,-6px);z-index:91;display:none;align-items:center;gap:7px;padding:6px 14px;border-radius:999px;background:rgba(16,11,7,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1.5px solid rgba(255,211,107,.55);color:#fff6e5;font-size:12.5px;line-height:1.25;box-shadow:0 6px 20px rgba(0,0,0,.42);pointer-events:none;white-space:nowrap;max-width:min(360px,88vw);overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .22s ease,transform .22s ease';
+ onlOppChatBubble.style.cssText='position:fixed;top:76px;left:50%;transform:translate(-50%,-6px);z-index:91;display:none;align-items:center;gap:8px;padding:9px 17px;border-radius:18px;background:rgba(16,11,7,.90);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:2px solid rgba(255,211,107,.65);color:#fff6e5;font-size:14.5px;line-height:1.32;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;white-space:normal;max-width:min(420px,92vw);opacity:0;transition:opacity .22s ease,transform .22s ease';
  document.body.appendChild(onlOppChatBubble);
  let _oppChatTimer=null;
  let _oppChatFadeTimer=null;
@@ -10375,21 +10382,24 @@ function setAmbMenu(){
   const topStack=document.getElementById('hud-top-stack');
   if(topStack){
    const rect=topStack.getBoundingClientRect();
-   if(rect&&rect.bottom>0)onlOppChatBubble.style.top=Math.round(rect.bottom+6)+'px';
+   if(rect&&rect.bottom>0)onlOppChatBubble.style.top=Math.round(rect.bottom+8)+'px';
   }
   onlOppChatBubble.style.borderColor=col;
-  onlOppChatBubble.style.boxShadow=`0 6px 20px rgba(0,0,0,.42), 0 0 14px ${col}44`;
+  onlOppChatBubble.style.boxShadow=`0 8px 24px rgba(0,0,0,.52), 0 0 16px ${col}55`;
   onlOppChatBubble.innerHTML='';
   const ic=document.createElement('span');
   ic.textContent='💬';
   ic.style.flex='0 0 auto';
+  ic.style.fontSize='16px';
   const nm=document.createElement('b');
   nm.style.color=col;
   nm.style.flex='0 0 auto';
+  nm.style.fontSize='14.5px';
   nm.textContent=(senderName||'Adversaire')+' :';
   const msgSpan=document.createElement('span');
-  msgSpan.style.overflow='hidden';
-  msgSpan.style.textOverflow='ellipsis';
+  msgSpan.style.fontSize='14.5px';
+  msgSpan.style.fontWeight='600';
+  msgSpan.style.wordBreak='break-word';
   msgSpan.textContent=cleanTxt;
   onlOppChatBubble.appendChild(ic);
   onlOppChatBubble.appendChild(nm);
@@ -10879,16 +10889,13 @@ function setAmbMenu(){
    return {i,id:pl.id,name:nm,ai:!isMe,remote:!isMe,isHuman:!!pl.isHuman,pile:stCap,r0:stCap,tir:true,out:false,elimR:false,last:null};
   });
   roundNo=0;(tbarE.style.display='none',tbarE.dataset.active='');annE.style.opacity=0;
-  $('onl-hud').style.display='block';
   updOnlineHud();
   newRound();
  }
 
- function updOnlineHud(extra){
-  if(!ONL.active){$('onl-hud').style.display='none';return}
-  const tag=ONL.kind==='tournoi'?`🌐 Tournoi (⚪ ${ONL.entryFee} billes) · ${ONL.tStages[Math.min(3,ONL.tStage)]}`:`🌐 Salon ${ONL.roomCode} (${P.length} joueurs)`;
-  const rareTag=ONL.rareInPlay?` · <span style="color:#ffd36b">✨ Bille rare : ${ONL.rareInPlay.nm}</span>`:'';
-  $('onl-hud').innerHTML=`<b>${tag}</b>${rareTag}${extra?` · <span>${extra}</span>`:''}`;
+ function updOnlineHud(){
+  const oh=$('onl-hud');
+  if(oh)oh.style.display='none';
  }
 
  const _origEndRound=endRound;
@@ -11405,6 +11412,9 @@ function setAmbMenu(){
  document.querySelectorAll('#onl-view-seg button').forEach(b=>{
   b.onclick=()=>{
    ONL.tab=b.dataset.v;
+   if(ONL.tab==='lobby'&&!ONL.inPublicPre&&!String(ONL.roomCode||'').startsWith('PUB-')&&ONL.isHost){
+    ONL.kind='match';ONL.compPactole=0;
+   }
    document.querySelectorAll('#onl-view-seg button').forEach(x=>x.classList.toggle('on',x.dataset.v===ONL.tab));
    renderOnlineLobby();
    sfx('ping');
@@ -11434,6 +11444,7 @@ function setAmbMenu(){
   sfx('ok');
  };
  $('onl-new-code').onclick=()=>{
+  ONL.kind='match';ONL.compPactole=0;ONL.activePreId=null;ONL.inPublicPre=null;
   ONL.roomCode=genCode();ONL.isHost=true;
   const myName=cleanName($('pname').value)||'Joueur';
   ONL.players=[{id:ONL.myId,name:myName,remote:false,isHuman:true,ping:14}];
