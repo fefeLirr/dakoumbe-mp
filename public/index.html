@@ -249,19 +249,24 @@ details p{margin-top:6px;line-height:1.4}
 @keyframes bn{0%{opacity:0;transform:scale(.3) rotate(-6deg)}12%{opacity:1;transform:scale(1.25) rotate(2deg)}22%{transform:scale(1) rotate(0)}80%{opacity:1}100%{opacity:0;transform:scale(1.1) translateY(-20px)}}
 #flash{position:fixed;inset:0;background:radial-gradient(circle,#fff8d6cc,#ffd36b00 70%);opacity:0;pointer-events:none;z-index:7}
 #flash.go{animation:fl .7s ease-out}@keyframes fl{0%{opacity:1}100%{opacity:0}}
-#tuto .card{max-height:92dvh;overflow-y:auto}
-#tuto h2{font:800 19px Georgia,serif;color:#fff5dc;margin-top:2px}#tuto svg{width:100%;background:#322010;border-radius:10px;border:1px solid rgba(255,211,107,.2)}
-#tuto .st{color:var(--gold);letter-spacing:.06em;line-height:1.55;font-size:13px}#tuto .nav{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
-.tuto-train-tip{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:13px;background:linear-gradient(135deg,rgba(45,189,110,.17),rgba(255,211,107,.13));border:1.5px solid rgba(107,230,158,.46);box-shadow:0 4px 14px rgba(0,0,0,.28)}
-.tuto-train-tip.first-hl{border-color:#ffd36b;background:linear-gradient(135deg,rgba(255,211,107,.22),rgba(45,189,110,.18));box-shadow:0 4px 18px rgba(255,211,107,.22)}
-.tuto-train-tip .ttt-body{display:flex;align-items:flex-start;gap:9px}
-.tuto-train-tip .ttt-ic{font-size:20px;line-height:1.1;flex:0 0 auto;margin-top:1px}
-.tuto-train-tip .ttt-txt{display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.4;color:#f6e9d0}
-.tuto-train-tip .ttt-txt b{color:#ffd36b}
-.tuto-train-tip .ttt-btn{width:100%;padding:8px 12px;font-size:13px;font-weight:800;border-radius:10px;border-color:rgba(107,230,158,.6);background:rgba(36,92,62,.62);color:#e9fff2}
-.tuto-train-tip .ttt-btn:active{transform:scale(.98)}
-.tuto-skip{width:100%;padding:8px 12px;font-size:12.5px;font-weight:700;opacity:.92}
-.tuto-skip.h,.tuto-train-tip.h{display:none!important}
+#tuto h2{font:800 20px Georgia,serif;color:#fff5dc;margin-top:4px}#tuto svg{width:100%;background:#322010;border-radius:10px;border:1px solid rgba(255,211,107,.2)}
+#tuto .st{color:var(--gold);letter-spacing:.06em;line-height:1.65;font-size:13px}#tuto .nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+#tuto.tuto-quick .card{max-width:392px;gap:10px}
+#tuto.tuto-quick svg{max-height:98px;display:block}
+#tuto.tuto-quick h2{font-size:19px;margin:8px 0 6px}
+.tq-mode-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#ffd36b;background:rgba(255,211,107,.14);border:1px solid rgba(255,211,107,.35);margin-bottom:6px}
+.tq-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.tq-list li{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:11px;background:rgba(52,33,16,.72);border:1px solid rgba(255,211,107,.16);font-size:13px;line-height:1.38;color:#f7ebd6}
+.tq-list li .tq-ic{flex:0 0 auto;font-size:16px;line-height:1.2;margin-top:1px}
+.tq-list li b{color:#ffe299}
+.tq-train-box{margin-top:9px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,rgba(45,189,110,.20),rgba(255,211,107,.13));border:1.5px solid rgba(95,208,122,.52);display:flex;flex-direction:column;gap:8px}
+.tq-train-txt{font-size:12.5px;line-height:1.4;color:#eef9f1}
+.tq-train-txt b{color:#8ff0aa}
+.tq-train-btn{align-self:stretch;padding:9px 12px;border-radius:10px;border:1.5px solid rgba(95,208,122,.62);background:rgba(30,96,58,.65);color:#e9fff0;font:800 13px/1.15 system-ui,-apple-system,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.tq-train-btn:active{transform:scale(.98)}
+.tq-dots{display:inline-flex;align-items:center;gap:6px}
+.tq-dots i{display:block;width:7px;height:7px;border-radius:99px;background:rgba(255,244,218,.26);transition:all .22s ease}
+.tq-dots i.on{width:20px;background:#ffd36b;box-shadow:0 0 8px rgba(255,211,107,.5)}
 #banner.mini{font-size:clamp(22px,7vw,38px);color:#fff;text-shadow:0 2px 0 #7a1b10,0 0 18px #e5483b}#banner.mini.go{animation-duration:1.8s}
 #lab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom,8px));z-index:26;width:min(540px,calc(100vw - 20px));max-width:calc(100vw - 20px);box-sizing:border-box;display:flex;flex-direction:column;gap:5px;align-items:stretch;padding:6px 8px;border-radius:14px;background:rgba(24,14,6,.90);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,211,107,.32);box-shadow:0 4px 16px rgba(0,0,0,.45);pointer-events:auto}#lab.h{display:none}#lab .lab-soils{display:flex;flex-wrap:nowrap;gap:4px;width:100%;justify-content:space-between;align-items:center}#lab .lab-soils button{flex:1 1 0;min-width:0;padding:6px 4px;font-size:11px;border-radius:10px;white-space:nowrap;text-align:center}#lab .lab-actions{display:flex;gap:6px;justify-content:center;align-items:center;width:100%}#lab .lab-actions button{padding:5px 10px;font-size:11.5px;border-radius:10px;white-space:nowrap}#lab button.on{background:var(--gold);color:#241304}body.lab-on.hud-simple #techs{bottom:calc(max(8px,env(safe-area-inset-bottom,8px)) + var(--lab-h,78px) + 8px)!important}body.lab-on.hud-simple #pow{bottom:calc(max(8px,env(safe-area-inset-bottom,8px)) + var(--lab-h,78px) + 94px)!important}body.lab-on:not(.hud-simple) #lab{left:max(10px,env(safe-area-inset-left,10px));right:max(10px,env(safe-area-inset-right,10px));width:auto;max-width:560px;margin:0 auto;transform:none}body.lab-on:not(.hud-simple) #techs{bottom:calc(max(10px,env(safe-area-inset-bottom,10px)) + var(--lab-h,82px) + 18px)!important}body.lab-on:not(.hud-simple) #hit-wrap,body.lab-on:not(.hud-simple) #elev-wrap{bottom:calc(max(10px,env(safe-area-inset-bottom,10px)) + var(--lab-h,82px) + 18px)!important}
 
@@ -845,13 +850,8 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
  <button id="go" type="button"></button>
 </div>
 
-<div id="tuto" class="ov h"><div class="card"><div class="modal-back-hd"><button class="sec back-pill" id="tuto-back" type="button">← Retour</button><div class="modal-hd-titles"><h1 style="font-size:20px">Règles du jeu</h1><p class="s" id="tuto-sub" style="display:none;margin:2px 0 0;font-size:12px"></p></div></div><div id="tc"></div>
- <div id="tuto-train-tip" class="tuto-train-tip">
-  <div class="ttt-body"><span class="ttt-ic">🎯</span><div class="ttt-txt"><b>Apprenez à jouer dans le menu Entraînement !</b><span>Testez la visée, les effets et les 4 techniques guidées pas à pas avant de défier vos adversaires.</span></div></div>
-  <button class="sec ttt-btn" id="tuto-go-train" type="button">🎯 Ouvrir le menu Entraînement</button>
- </div>
- <div class="nav"><button class="sec" id="tp" type="button">Précédent</button><span id="tn" style="font-size:13px;opacity:.8"></span><button class="act" id="tx" type="button">Suivant</button></div>
- <button class="sec tuto-skip h" id="tuto-skip" type="button">Passer et lancer la partie ▶</button></div></div>
+<div id="tuto" class="ov h"><div class="card"><div class="modal-back-hd"><button class="sec back-pill" id="tuto-back" type="button">← Retour</button><div class="modal-hd-titles"><h1 style="font-size:20px">Règles du jeu</h1></div></div><div id="tc"></div>
+ <div class="nav"><button class="sec" id="tp" type="button">Précédent</button><span id="tn" style="font-size:13px;opacity:.8"></span><button class="act" id="tx" type="button">Suivant</button></div></div></div>
 
 <div id="banner"></div><div id="flash"></div>
 <!-- FENÊTRE PROFIL : PSEUDO + SÉLECTION DE LA MAIN -->
@@ -3027,62 +3027,118 @@ cv.addEventListener('pointerup',()=>{
 });
 cv.addEventListener('pointercancel',()=>{drag=null;aim=null;if(typeof window.__onlSendAim==='function')window.__onlSendAim(0,0,tech,true);});
 const mb=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#fff" stroke-opacity=".6"/>`,GR_='#2dbd6e',RD_='#e5483b',ln=(d,w)=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="${w||'5 4'}"/>`;
-const FIRST_RULES_KEY='bac_first_rules_v1';
 const TUT=[
- {t:'But du jeu · Règles du Dakoumbé',s:null,g:'<rect x="52" y="14" width="96" height="52" rx="4" fill="rgba(255,211,107,.08)" stroke="#ffd36b" stroke-width="2" stroke-dasharray="4 3"/>'+mb(22,44,GR_)+mb(92,40,RD_)+mb(108,32,'#4aa3f0')+mb(112,50,'#f5b841')+ln('M29 44H84','4 3')+'<path d="M126 40h42m-8-7l9 7-9 7" fill="none" stroke="#55f29a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+mb(176,40,RD_),d:'Chaque joueur mise des billes dans le cadre. <b>Objectif :</b> éjecter les billes hors du cadre pour les remporter et rejouer aussitôt.<br>• <b>Sans-dam :</b> sortir au moins une bille en gardant votre tireuse dans le cadre vous fait rafler <b>tout le cadre</b> !<br>• <b>Prisonnière :</b> si votre tireuse reste dans le cadre sans rien sortir, elle est bloquée jusqu’au prochain coup.',u:'Gagnez la partie en terminant avec le plus de billes ou en éliminant vos adversaires.'},
  {t:'Visée & jauge de puissance',s:null,g:mb(156,42,GR_)+'<path d="M132 33l-9 9 9 9" fill="none" stroke="#40da73" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M112 31l-10 11 10 11" fill="none" stroke="#a8d855" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 29l-11 13 11 13" fill="none" stroke="#ffd140" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 27l-12 15 12 15" fill="none" stroke="#ff8c3a" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 25l-13 17 13 17" fill="none" stroke="#ff3b30" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>',d:'Glissez vers l’arrière depuis votre bille pour viser et charger la puissance : plus vous étirez loin, plus le tir est puissant. En vue avancée (mode Avancé), la jauge de puissance apparaît directement derrière votre bille sous forme de bouts de flèches discontinus qui s’ajoutent au fur et à mesure, du vert (faible) au jaune/orange (moyen) jusqu’au rouge (puissance maximale).',u:'Astuce : relâchez près de la bille pour un tir doux, ou étirez jusqu’au rouge pour un choc maximal.'},
  {t:'1. À la volée',s:[4,3,4],g:mb(20,60,GR_)+mb(150,60,RD_)+ln('M28 60H138')+'<path d="M160 52l10-8M162 60h12M160 68l10 8" stroke="#ffd36b" stroke-width="2"/>',d:'Trajectoire aérienne rectiligne (sans cloche) qui survole le sol avant l’impact. Plus la visée aérienne est lointaine, moins le tir est puissant et précis (jusqu’à −12 % à pleine portée).',u:'Quand : billes groupées ou cible lointaine.'},
  {t:'2. Bombé',s:[3,3,5],g:mb(20,60,GR_)+mb(150,60,RD_)+'<path d="M24 54Q85 -22 146 54" fill="none" stroke="#ffd36b" stroke-width="2" stroke-dasharray="2 4"/><ellipse cx="150" cy="70" rx="15.5" ry="4.8" fill="none" stroke="#ffd36b"/>',d:'Lobé : la bille monte en cloche, retombe dans le cercle doré (précision modérée) et frappe très fort. Elle reste sur place : si elle est dans le cadre et sort une bille, c’est le SANS-DAM !',u:'Quand : viser le Sans-dam en tenant compte de la légère dispersion.'},
  {t:'3. Pichenette',s:[2,5,4],g:mb(20,60,GR_)+mb(85,60,RD_)+ln('M28 60H74','3 3'),d:'Détente sèche du pouce : tir chirurgical et très puissant à courte portée, mais la bille s’essouffle et perd vite sa force de loin.',u:'Quand : cible proche à éjecter net.'},
  {t:'4. Roulé (Roulette)',s:[5,4,3],g:mb(20,60,GR_)+mb(188,58,RD_)+'<path d="M28 60C52 51 68 68 92 58L180 58" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/>',d:'Brouillon et instable à courte portée, mais la bille prend sa ligne à longue distance en conservant une bonne précision et un choc solide.',u:'Quand : lancer d’ordre ou cible éloignée.'},
  {t:'Terrains et manches',s:null,g:'<rect x="10" y="10" width="42" height="60" fill="#d3b985"/><rect x="58" y="10" width="42" height="60" fill="#94693f"/><rect x="106" y="10" width="42" height="60" fill="#9a9890"/><rect x="154" y="10" width="36" height="60" fill="#5a544b"/>',d:'Sable fin : freine fort. Terre battue : cailloux. Terre mouillée : flaques qui freinent, boue. Allée : glisse et rebondit. Pavés : déviations. Chaque sol a une légère pente (flèche en haut). Plus les manches avancent, plus il devient piégeux.',u:'Sol dur : le bombé glisse après l’impact. Le Sans-dam devient très difficile.'}];
-let ti=0,after=null,tutoOpts=null;
-function markFirstRulesSeen(){try{localStorage.setItem(FIRST_RULES_KEY,'1');localStorage.setItem('bac_tuto','1')}catch(e){}}
-function finishTutoAndRun(){
- $('tuto').classList.add('h');
- markFirstRulesSeen();
- if(after){const f=after;after=null;tutoOpts=null;f()}else{tutoOpts=null}
-}
-function renderTuto(){const d=TUT[ti],bar=n=>'●'.repeat(n)+'○'.repeat(5-n);
- $('tc').innerHTML=`<svg viewBox="0 0 200 80">${d.g}</svg><h2>${d.t}</h2><p>${d.d}</p>${d.s?`<p class="st">Portée ${bar(d.s[0])}<br>Précision ${bar(d.s[1])}<br>Impact ${bar(d.s[2])}</p>`:''}<p class="s">${d.u}</p>`;
- $('tn').textContent=(ti+1)+' / '+TUT.length;
- $('tp').style.visibility=ti?'visible':'hidden';
- $('tx').textContent=ti<TUT.length-1?'Suivant':(after?'C’est parti ▶':'Fermer');
- const sub=$('tuto-sub');
- if(sub){
-  if(tutoOpts&&tutoOpts.firstLaunch){
-   sub.textContent='Première partie · '+(tutoOpts.modeLabel||'Bienvenue');
-   sub.style.display='';
-  }else{
-   sub.style.display='none';
+const TUT_INTRO_KEY='bac_rules_intro_v1';
+const TUT_MODE_LAB={libre:'⚡ Partie rapide',tournoi:'🏆 Coupe',carriere:'🧭 Carrière'};
+const TUT_QUICK=[
+ {
+  t:'1. Le but du jeu',
+  g:'<rect x="46" y="14" width="108" height="52" rx="6" fill="rgba(255,211,107,.08)" stroke="#ffd36b" stroke-width="2" stroke-dasharray="5 3"/>'
+   +mb(26,56,GR_)+mb(96,42,RD_)+mb(122,30,'#f2a93b')
+   +'<path d="M34 53L88 43" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>'
+   +'<path d="M104 40L166 28" fill="none" stroke="#ff7a6b" stroke-width="2.4" stroke-linecap="round"/>'
+   +'<path d="M159 24l8 4-6 6" fill="none" stroke="#ff7a6b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+   +mb(176,26,RD_),
+  items:[
+   ['🎯','<b>Sortez les billes du cadre</b> pour les capturer et marquer des points.'],
+   ['🔁','<b>Rejouez aussitôt</b> : chaque bille éjectée vous redonne la main.'],
+   ['🏆','<b>Remportez la partie</b> en gardant le plus de billes (ou en éliminant vos rivaux).']
+  ]
+ },
+ {
+  t:'2. Viser, tirer & coups clés',
+  g:mb(150,42,GR_)
+   +'<path d="M126 33l-9 9 9 9" fill="none" stroke="#40da73" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'
+   +'<path d="M104 30l-10 12 10 12" fill="none" stroke="#ffd140" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'
+   +'<path d="M78 27l-12 15 12 15" fill="none" stroke="#ff4d3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+   +'<text x="16" y="34" fill="#ffd36b" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">GLISSER</text>'
+   +'<text x="16" y="48" fill="#f3dfc0" font-size="8.5" font-family="system-ui,sans-serif">← arrière</text>'
+   +'<text x="16" y="61" fill="#8ff0aa" font-size="8.5" font-family="system-ui,sans-serif">puis relâcher</text>',
+  items:[
+   ['👆','<b>Tirer</b> : glissez vers l’arrière depuis votre bille, puis relâchez.'],
+   ['✋','<b>4 techniques</b> : <em>Volée</em>, <em>Bombé</em>, <em>Pichenette</em> et <em>Roulé</em> selon la distance.'],
+   ['⚡','<b>Attention au cadre</b> : bille coincée dedans = <b>Prisonnière</b> ; si elle sort une cible en même temps = <b>Sans-dam</b> (tout le cadre gagné !).']
+  ]
+ },
+ {
+  t:'3. Prêt à entrer dans l’arène',
+  g:'<circle cx="58" cy="40" r="24" fill="rgba(45,189,110,.16)" stroke="#5fd07a" stroke-width="2"/>'
+   +'<circle cx="58" cy="40" r="14" fill="none" stroke="#ffd36b" stroke-width="2"/>'
+   +'<circle cx="58" cy="40" r="5" fill="#ffd36b"/>'
+   +'<path d="M92 40h22" stroke="rgba(255,211,107,.55)" stroke-width="2" stroke-dasharray="4 3"/>'
+   +'<path d="M132 22h28v13a14 14 0 0 1-28 0V22z" fill="#f4b928" stroke="#fff0b5" stroke-width="1.5"/>'
+   +'<rect x="143" y="48" width="6" height="8" fill="#d9931e"/>'
+   +'<path d="M136 60h20l-2-4h-16z" fill="#f5c356"/>',
+  items:[
+   ['🌍','<b>Sol & vent</b> : chaque arène a sa glisse — touchez <b>ⓘ</b> en jeu pour les détails.'],
+   ['📖','<b>Règles complètes</b> : disponibles à tout moment via le bouton <b>Règles</b>.']
+  ],
+  trainBox:true
+ }
+];
+let ti=0,after=null,tutoQuick=false,tutoModeKey='';
+function markIntroSeen(){try{localStorage.setItem(TUT_INTRO_KEY,'1');localStorage.setItem('bac_tuto','1')}catch(e){}}
+function renderTuto(){
+ const list=tutoQuick?TUT_QUICK:TUT,d=list[ti],bar=n=>'●'.repeat(n)+'○'.repeat(5-n);
+ const ov=$('tuto'),h1=ov&&ov.querySelector('h1');
+ if(ov)ov.classList.toggle('tuto-quick',!!tutoQuick);
+ if(h1)h1.textContent=tutoQuick?'L’essentiel pour jouer':'Règles du jeu';
+ if(tutoQuick){
+  const mBadge=TUT_MODE_LAB[tutoModeKey]?`<div class="tq-mode-pill">${TUT_MODE_LAB[tutoModeKey]} · 1re partie</div>`:'';
+  const itemsHtml=d.items.map(([ic,txt])=>`<li><span class="tq-ic">${ic}</span><span>${txt}</span></li>`).join('');
+  const trainHtml=d.trainBox?`<div class="tq-train-box"><div class="tq-train-txt">🎯 <b>Envie d’apprendre à jouer ?</b><br>Vous pouvez pratiquer chaque tir avec des ateliers guidés dans le menu <b>Entraînement</b>.</div><button type="button" class="tq-train-btn" id="tuto-go-lab">🎯 Aller au menu Entraînement</button></div>`:'';
+  $('tc').innerHTML=`${mBadge}<svg viewBox="0 0 200 80">${d.g}</svg><h2>${d.t}</h2><ul class="tq-list">${itemsHtml}</ul>${trainHtml}`;
+  const goLab=$('tuto-go-lab');
+  if(goLab){
+   goLab.onclick=()=>{
+    markIntroSeen();
+    after=null;tutoQuick=false;
+    $('tuto').classList.add('h');
+    if(typeof ac==='function')ac();
+    if(typeof sfx==='function')sfx('ok');
+    if($('lb'))$('lb').click();
+   };
   }
- }
- const tip=$('tuto-train-tip');
- if(tip){
-  const inLab=mode==='lab'&&phase!=='menu';
-  tip.classList.toggle('h',inLab);
-  tip.classList.toggle('first-hl',!!(tutoOpts&&tutoOpts.firstLaunch));
- }
- const skip=$('tuto-skip');
- if(skip){
-  skip.classList.toggle('h',!(after&&ti<TUT.length-1));
+  const dots=list.map((_,i)=>`<i class="${i===ti?'on':''}"></i>`).join('');
+  $('tn').innerHTML=`<span class="tq-dots" aria-label="Étape ${ti+1} sur ${list.length}">${dots}</span>`;
+  $('tp').style.visibility=ti?'visible':'hidden';
+  $('tx').textContent=ti<list.length-1?'Suivant ▶':'▶ C’est parti !';
+ }else{
+  $('tc').innerHTML=`<svg viewBox="0 0 200 80">${d.g}</svg><h2>${d.t}</h2><p>${d.d}</p>${d.s?`<p class="st">Portée ${bar(d.s[0])}<br>Précision ${bar(d.s[1])}<br>Impact ${bar(d.s[2])}</p>`:''}<p class="s">${d.u}</p>`;
+  $('tn').textContent=(ti+1)+' / '+list.length;
+  $('tp').style.visibility=ti?'visible':'hidden';
+  $('tx').textContent=ti<list.length-1?'Suivant':after?'C’est parti':'Fermer';
  }
 }
-function showTuto(cb,opts){after=cb||null;tutoOpts=opts||null;ti=0;$('tuto').classList.remove('h');renderTuto()}
-$('tp').onclick=()=>{if(ti>0){ti--;renderTuto()}};
-$('tx').onclick=()=>{if(ti<TUT.length-1){ti++;renderTuto()}else{finishTutoAndRun()}};
-if($('tuto-skip'))$('tuto-skip').onclick=()=>finishTutoAndRun();
-if($('tuto-go-train'))$('tuto-go-train').onclick=()=>{
- $('tuto').classList.add('h');
- if($('pause-ov'))$('pause-ov').classList.add('h');
- if($('cfg-modal'))$('cfg-modal').classList.add('h');
- after=null;tutoOpts=null;
- markFirstRulesSeen();
- ac();sfx('ping');
- if($('lb'))$('lb').click();
+function showTuto(cb,opts){
+ after=cb||null;
+ tutoQuick=!!(opts&&opts.quick);
+ tutoModeKey=(opts&&opts.mode)||'';
+ ti=0;
+ $('tuto').classList.remove('h');
+ renderTuto();
+}
+$('tp').onclick=()=>{if(ti>0){ti--;renderTuto();if(typeof ac==='function')ac();if(typeof sfx==='function')sfx('ping')}};
+$('tx').onclick=()=>{
+ const list=tutoQuick?TUT_QUICK:TUT;
+ if(ti<list.length-1){ti++;renderTuto();if(typeof ac==='function')ac();if(typeof sfx==='function')sfx('ping')}
+ else{
+  $('tuto').classList.add('h');
+  if(tutoQuick)markIntroSeen();else{try{localStorage.setItem('bac_tuto','1')}catch(e){}}
+  tutoQuick=false;
+  if(typeof ac==='function')ac();
+  if(typeof sfx==='function')sfx('ok');
+  if(after){const f=after;after=null;f()}
+ }
 };
 $('tb').onclick=()=>showTuto(null);
-$('go').onclick=()=>{const nm=cleanName($('pname').value);if(!nm){openName('Il faut un pseudo pour jouer');return}try{localStorage.setItem('bac_name',nm)}catch(e){}let seen=false;try{seen=localStorage.getItem(FIRST_RULES_KEY)==='1'}catch(e){}seen?startGame():showTuto(startGame,{firstLaunch:true,modeLabel:window.__pendingLaunchLabel||'Partie rapide'})};
+$('go').onclick=()=>{const nm=cleanName($('pname').value);if(!nm){openName('Il faut un pseudo pour jouer');return}try{localStorage.setItem('bac_name',nm)}catch(e){}let seen=false;try{seen=localStorage.getItem(TUT_INTRO_KEY)==='1'}catch(e){}const mKey=$('fmt').value==='tournoi'?'tournoi':($('prog').value==='1'?'carriere':'libre');seen?startGame():showTuto(startGame,{quick:true,mode:mKey})};
 $('sb').textContent=muted?'🔇':'🔊';
 $('sb').onclick=()=>{muted=!muted;$('sb').textContent=muted?'🔇':'🔊';try{localStorage.setItem('bac_mute',muted?'1':'0')}catch(e){}ac();sfx('ok')};
 document.addEventListener('pointerdown',ac);
@@ -6249,16 +6305,15 @@ $('go').addEventListener('click',()=>{ac();ambInit()});
   let nm=cleanName($('pname').value);
   if(!nm){nm='Joueur';$('pname').value=nm}
   try{localStorage.setItem('bac_name',nm)}catch(e){}
-  let seen=false;try{seen=localStorage.getItem(FIRST_RULES_KEY)==='1'}catch(e){}
-  const lbl=window.__pendingLaunchLabel||($('fmt').value==='tournoi'?'Coupe':($('prog').value==='1'?'Carrière':'Partie rapide'));
-  window.__pendingLaunchLabel='';
-  seen?startGame():showTuto(startGame,{firstLaunch:true,modeLabel:lbl});
+  let seen=false;try{seen=localStorage.getItem(TUT_INTRO_KEY)==='1'}catch(e){}
+  const mKey=$('fmt').value==='tournoi'?'tournoi':($('prog').value==='1'?'carriere':'libre');
+  seen?startGame():showTuto(startGame,{quick:true,mode:mKey});
  };
  function launchMode(m){
   ac();ambInit();
-  if(m==='tournoi'){$('fmt').value='tournoi';$('prog').value='0';window.__pendingLaunchLabel='Coupe'}
-  else if(m==='carriere'){$('fmt').value='libre';$('prog').value='1';window.__pendingLaunchLabel='Carrière'}
-  else{$('fmt').value='libre';$('prog').value='0';window.__pendingLaunchLabel='Partie rapide'}
+  if(m==='tournoi'){$('fmt').value='tournoi';$('prog').value='0'}
+  else if(m==='carriere'){$('fmt').value='libre';$('prog').value='1'}
+  else{$('fmt').value='libre';$('prog').value='0'}
   $('cfg-modal').classList.add('h');
   $('go').click();
  }
@@ -13736,7 +13791,8 @@ function wxFx(dt,tm,top){
     const tutoOv = document.getElementById('tuto');
     if (!tutoOv || tutoOv.classList.contains('h')) return;
     if (typeof after !== 'undefined') after = null;
-    if (typeof tutoOpts !== 'undefined') tutoOpts = null;
+    if (typeof tutoQuick !== 'undefined') tutoQuick = false;
+    tutoOv.classList.remove('tuto-quick');
     tutoOv.classList.add('h');
     if (tutoFromPause) {
       tutoFromPause = false;
@@ -13872,7 +13928,7 @@ function wxFx(dt,tm,top){
     } catch (e) {}
   }
 
-  ['chl-ov', 'shp-ov', 'col-ov', 'onl-ov', 'stats', 'car-ov', 'pause-ov'].forEach(id => {
+  ['chl-ov', 'shp-ov', 'col-ov', 'onl-ov', 'stats', 'car-ov', 'pause-ov', 'tuto'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     new MutationObserver(() => {
