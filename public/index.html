@@ -249,8 +249,19 @@ details p{margin-top:6px;line-height:1.4}
 @keyframes bn{0%{opacity:0;transform:scale(.3) rotate(-6deg)}12%{opacity:1;transform:scale(1.25) rotate(2deg)}22%{transform:scale(1) rotate(0)}80%{opacity:1}100%{opacity:0;transform:scale(1.1) translateY(-20px)}}
 #flash{position:fixed;inset:0;background:radial-gradient(circle,#fff8d6cc,#ffd36b00 70%);opacity:0;pointer-events:none;z-index:7}
 #flash.go{animation:fl .7s ease-out}@keyframes fl{0%{opacity:1}100%{opacity:0}}
-#tuto h2{font:800 20px Georgia,serif;color:#fff5dc;margin-top:4px}#tuto svg{width:100%;background:#322010;border-radius:10px;border:1px solid rgba(255,211,107,.2)}
-#tuto .st{color:var(--gold);letter-spacing:.06em;line-height:1.65;font-size:13px}#tuto .nav{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+#tuto .card{max-height:92dvh;overflow-y:auto}
+#tuto h2{font:800 19px Georgia,serif;color:#fff5dc;margin-top:2px}#tuto svg{width:100%;background:#322010;border-radius:10px;border:1px solid rgba(255,211,107,.2)}
+#tuto .st{color:var(--gold);letter-spacing:.06em;line-height:1.55;font-size:13px}#tuto .nav{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.tuto-train-tip{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:13px;background:linear-gradient(135deg,rgba(45,189,110,.17),rgba(255,211,107,.13));border:1.5px solid rgba(107,230,158,.46);box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.tuto-train-tip.first-hl{border-color:#ffd36b;background:linear-gradient(135deg,rgba(255,211,107,.22),rgba(45,189,110,.18));box-shadow:0 4px 18px rgba(255,211,107,.22)}
+.tuto-train-tip .ttt-body{display:flex;align-items:flex-start;gap:9px}
+.tuto-train-tip .ttt-ic{font-size:20px;line-height:1.1;flex:0 0 auto;margin-top:1px}
+.tuto-train-tip .ttt-txt{display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.4;color:#f6e9d0}
+.tuto-train-tip .ttt-txt b{color:#ffd36b}
+.tuto-train-tip .ttt-btn{width:100%;padding:8px 12px;font-size:13px;font-weight:800;border-radius:10px;border-color:rgba(107,230,158,.6);background:rgba(36,92,62,.62);color:#e9fff2}
+.tuto-train-tip .ttt-btn:active{transform:scale(.98)}
+.tuto-skip{width:100%;padding:8px 12px;font-size:12.5px;font-weight:700;opacity:.92}
+.tuto-skip.h,.tuto-train-tip.h{display:none!important}
 #banner.mini{font-size:clamp(22px,7vw,38px);color:#fff;text-shadow:0 2px 0 #7a1b10,0 0 18px #e5483b}#banner.mini.go{animation-duration:1.8s}
 #lab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom,8px));z-index:26;width:min(540px,calc(100vw - 20px));max-width:calc(100vw - 20px);box-sizing:border-box;display:flex;flex-direction:column;gap:5px;align-items:stretch;padding:6px 8px;border-radius:14px;background:rgba(24,14,6,.90);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,211,107,.32);box-shadow:0 4px 16px rgba(0,0,0,.45);pointer-events:auto}#lab.h{display:none}#lab .lab-soils{display:flex;flex-wrap:nowrap;gap:4px;width:100%;justify-content:space-between;align-items:center}#lab .lab-soils button{flex:1 1 0;min-width:0;padding:6px 4px;font-size:11px;border-radius:10px;white-space:nowrap;text-align:center}#lab .lab-actions{display:flex;gap:6px;justify-content:center;align-items:center;width:100%}#lab .lab-actions button{padding:5px 10px;font-size:11.5px;border-radius:10px;white-space:nowrap}#lab button.on{background:var(--gold);color:#241304}body.lab-on.hud-simple #techs{bottom:calc(max(8px,env(safe-area-inset-bottom,8px)) + var(--lab-h,78px) + 8px)!important}body.lab-on.hud-simple #pow{bottom:calc(max(8px,env(safe-area-inset-bottom,8px)) + var(--lab-h,78px) + 94px)!important}body.lab-on:not(.hud-simple) #lab{left:max(10px,env(safe-area-inset-left,10px));right:max(10px,env(safe-area-inset-right,10px));width:auto;max-width:560px;margin:0 auto;transform:none}body.lab-on:not(.hud-simple) #techs{bottom:calc(max(10px,env(safe-area-inset-bottom,10px)) + var(--lab-h,82px) + 18px)!important}body.lab-on:not(.hud-simple) #hit-wrap,body.lab-on:not(.hud-simple) #elev-wrap{bottom:calc(max(10px,env(safe-area-inset-bottom,10px)) + var(--lab-h,82px) + 18px)!important}
 
@@ -685,10 +696,11 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
    <button class="sec" id="close-pref" type="button" style="padding:6px 11px">✕</button>
   </div>
   <p class="s" style="margin-top:-4px">Choisissez la précision et la tactique de l’IA.</p>
-  <div class="seg" id="ai-seg" style="display:grid;grid-template-columns:repeat(3,1fr);padding:5px;gap:6px">
+  <div class="seg" id="ai-seg" style="display:grid;grid-template-columns:repeat(2,1fr);padding:5px;gap:6px">
    <button type="button" data-d="0" style="padding:12px 6px;font-size:13px">🌱 Facile</button>
    <button type="button" data-d="1" class="on" style="padding:12px 6px;font-size:13px">⚖️ Normal</button>
    <button type="button" data-d="2" style="padding:12px 6px;font-size:13px">🔥 Expert</button>
+   <button type="button" data-d="3" style="padding:12px 6px;font-size:13px">👑 Légende</button>
   </div>
   <button class="act" id="pref-ok" type="button" style="padding:12px">✓ Valider</button>
  </div>
@@ -713,6 +725,7 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
      <button type="button" data-v="0">🌱 Facile</button>
      <button type="button" data-v="1" class="on">⚖️ Normal</button>
      <button type="button" data-v="2">🔥 Expert</button>
+     <button type="button" data-v="3">👑 Légende</button>
     </div>
    </div>
 
@@ -827,13 +840,18 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
  <select id="rounds"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="5">5</option><option value="0">Libre</option></select>
  <select id="amb"><option value="auto">Auto</option><option value="matin">Matin</option><option value="midi">Midi</option><option value="apres">Après</option><option value="gold">Gold</option><option value="sunset">Sunset</option></select>
  <select id="prog"><option value="0">Libre</option><option value="1">Carrière</option></select>
- <select id="diff"><option value="0">Facile</option><option value="1" selected>Normal</option><option value="2">Expert</option></select>
+ <select id="diff"><option value="0">Facile</option><option value="1" selected>Normal</option><option value="2">Expert</option><option value="3">Légende</option></select>
  <select id="reg"><option value="all" selected>Afrique</option><option value="cm">Cameroun</option></select>
  <button id="go" type="button"></button>
 </div>
 
-<div id="tuto" class="ov h"><div class="card"><div class="modal-back-hd"><button class="sec back-pill" id="tuto-back" type="button">← Retour</button><div class="modal-hd-titles"><h1 style="font-size:20px">Règles du jeu</h1></div></div><div id="tc"></div>
- <div class="nav"><button class="sec" id="tp" type="button">Précédent</button><span id="tn" style="font-size:13px;opacity:.8"></span><button class="act" id="tx" type="button">Suivant</button></div></div></div>
+<div id="tuto" class="ov h"><div class="card"><div class="modal-back-hd"><button class="sec back-pill" id="tuto-back" type="button">← Retour</button><div class="modal-hd-titles"><h1 style="font-size:20px">Règles du jeu</h1><p class="s" id="tuto-sub" style="display:none;margin:2px 0 0;font-size:12px"></p></div></div><div id="tc"></div>
+ <div id="tuto-train-tip" class="tuto-train-tip">
+  <div class="ttt-body"><span class="ttt-ic">🎯</span><div class="ttt-txt"><b>Apprenez à jouer dans le menu Entraînement !</b><span>Testez la visée, les effets et les 4 techniques guidées pas à pas avant de défier vos adversaires.</span></div></div>
+  <button class="sec ttt-btn" id="tuto-go-train" type="button">🎯 Ouvrir le menu Entraînement</button>
+ </div>
+ <div class="nav"><button class="sec" id="tp" type="button">Précédent</button><span id="tn" style="font-size:13px;opacity:.8"></span><button class="act" id="tx" type="button">Suivant</button></div>
+ <button class="sec tuto-skip h" id="tuto-skip" type="button">Passer et lancer la partie ▶</button></div></div>
 
 <div id="banner"></div><div id="flash"></div>
 <!-- FENÊTRE PROFIL : PSEUDO + SÉLECTION DE LA MAIN -->
@@ -1037,11 +1055,11 @@ const bk=document.createElement('div');bk.id='bk-ov';bk.className='ov h';bk.inne
 const pips=(n,t)=>'●'.repeat(n)+'○'.repeat(Math.max(0,t-n));
 const rLab=n=>{const t=TTG[TR.rd];return TR.sudden?'ROUND FINAL · SANS-DAM':TR.rd<PRE&&t===1?'ROUND ÉLIMINATOIRE':TR.rd<NS-1&&TR.sc[0]===t-1&&TR.sc[1]===t-1?'ROUND DÉCISIF':'ROUND '+n};
 function todTxt(){const T=TODS[TTOD[TR.rd]];return T.e+' '+T.nom}
-const DLAB=['Facile','Normal','Expert'],DCOL=['#7fd66b','#ffd36b','#ff6a4d'];
-function tdiff(rd){return Math.max(0,Math.min(2,TR.diff+TDB[rd]))}
+const DLAB=['Facile','Normal','Expert','Légende'],DCOL=['#7fd66b','#ffd36b','#ff6a4d','#d28cff'];
+function tdiff(rd){return Math.max(0,Math.min(3,TR.diff+TDB[rd]))}
 function tourStrip(){
  const it=TNAME.map((nm,i)=>{const d=tdiff(i),st=i<TR.rd?'done':i===TR.rd?'cur':'todo';
-  const bars=[0,1,2].map(k=>`<i style="display:inline-block;width:6px;height:${6+k*4}px;margin:0 1px;border-radius:2px;vertical-align:bottom;background:${k<=d?DCOL[d]:'rgba(255,255,255,.18)'}"></i>`).join('');
+  const bars=[0,1,2,3].map(k=>`<i style="display:inline-block;width:5px;height:${5+k*3.5}px;margin:0 1px;border-radius:2px;vertical-align:bottom;background:${k<=d?DCOL[d]:'rgba(255,255,255,.18)'}"></i>`).join('');
   return `<div style="flex:1;min-width:0;text-align:center;padding:4px 1px 3px;border-radius:9px;border:1.5px solid ${st==='cur'?'#ffd36b':'rgba(255,255,255,.14)'};background:${st==='cur'?'rgba(255,211,107,.18)':st==='done'?'rgba(80,200,120,.16)':'rgba(255,255,255,.04)'};opacity:${st==='todo'?.72:1}"><div style="font-size:10px;font-weight:800;color:${st==='cur'?'#ffd36b':'#f6e9d0'}">${st==='done'?'✓':TLBL[i]}</div><div style="height:17px;display:flex;align-items:flex-end;justify-content:center">${bars}</div></div>`}).join('');
  return `<div style="display:flex;gap:4px;margin:6px 0 4px">${it}</div>`}
 function diffTxt(n){const d=tdiff(TR.rd),p=TR.rd>0?tdiff(TR.rd-1):d,tr=d>p?' ▲':d<p?' ▼':'',bon=Math.round(Math.min(.3,.05*Math.max(0,n-1))*100);
@@ -1091,7 +1109,7 @@ function tourPhase(){const al=TR.rd<PRE?[0,TR.pre[TR.rd]]:TR.rd===PRE?TR.field:T
    sub:`VS <b>🎯 ${TR.names[opp]}</b> · ${t} round${t>1?'s':''} gagnant${t>1?'s':''} · ${ter}`
   },openCard);
  }else openCard()}
-function startMatch(opp){GID++;const rd=TR.rd;cfg={n:2,start:TCAP[rd],mise:TMISE[rd],lay:TLAY[rd],diff:Math.max(0,Math.min(2,TR.diff+TDB[rd])),prog:false,fmt:'tournoi'};NAMES[1]=TR.names[opp];
+function startMatch(opp){GID++;const rd=TR.rd;cfg={n:2,start:TCAP[rd],mise:TMISE[rd],lay:TLAY[rd],diff:Math.max(0,Math.min(3,TR.diff+TDB[rd])),prog:false,fmt:'tournoi'};NAMES[1]=TR.names[opp];
  P=[0,1].map(i=>({i,name:NAMES[i],ai:i>0,pile:cfg.start,r0:cfg.start,tir:true,out:false,elimR:false,last:null}));
  TR.sc=[0,0];TR.sudden=false;TR.forced=null;TR.sdBy=null;roundNo=0;LY=14;setFrame(...TFR[rd]);
  AMB.stage=TVIS[rd];AMB.title=TNAME[rd].toUpperCase();AMB.tod=TTOD[rd];AMB.crowd=TCROWD[rd];AMB.nonce++;wxSet(TWXS[rd]);
@@ -1663,7 +1681,7 @@ function landBall(b){
  if(vin>15){addDent(b.x,b.y,isBombe&&!bncCnt?R*1.15:R*.75,bncCnt?.45:.9);grains(b.x,b.y,isBombe&&!bncCnt?35:12,30);if(isBombe&&!bncCnt){const rad=R*5.94;for(const o of B){if(o===b||o.z>R*1.2)continue;const dx=o.x-b.x,dy=o.y-b.y,dist=Math.hypot(dx,dy);if(dist>1e-3&&dist<rad){const k=(1-dist/rad)*vin*.40365;o.vx+=(dx/dist)*k;o.vy+=(dy/dist)*k;o.wx=o.vx*.5;o.wy=o.vy*.5}}}}if(b===shooter&&(isBombe||wasVolee)){puff(b.x,b.y,isBombe&&!bncCnt?12:7,0,isBombe&&!bncCnt?22:14);sfx('land')}
  const t=TECHS[b.tech]||TECHS.volee;
  {const vImpD=wasVolee?(Math.hypot(b.x-(b._sx??b.x),b.y-(b._sy??b.y))||b._dImp||12):0;
-  const aiLandK=(b===shooter&&cur&&cur.ai&&cfg.diff>=1&&typeof aiDispScale==='function')?Math.max(.28,Math.min(.85,aiDispScale()*1.35)):1;
+  const aiLandK=(b===shooter&&cur&&cur.ai&&cfg.diff>=1&&typeof aiDispScale==='function')?Math.max(.14,Math.min(.85,aiDispScale()*1.35)):1;
   const da=gs()*.05*TER_RND*aiLandK*(wasVolee?.75*voleeErrMul(vImpD,b._elev||0):isBombe?(TER.id==='paves'?1.65:1.35):1),c0=Math.cos(da),s0=Math.sin(da),ox=b.vx,oy=b.vy;b.vx=ox*c0-oy*s0;b.vy=ox*s0+oy*c0}
  if(wasVolee){
   const dLand=Math.hypot(b.x-(b._sx??b.x),b.y-(b._sy??b.y));
@@ -1809,7 +1827,7 @@ function step(){
   const dHit=sh_&&sh_._ox!=null?Math.hypot(sh_.x-sh_._ox,sh_.y-sh_._oy):18;
   const vTouchMul=sh_&&sh_.tech==='volee'&&sh_._landD!=null?(voleeTouchPowerMul(sh_._landD)*Math.max(.68,1-Math.max(0,dHit-sh_._landD)*.010)):1;
   const diveBoost=sh_?(sh_.tech==='bombe'?(sh_.z<=.1?1.13:Math.min(1.31,TECHS.bombe.hit*.90)):sh_.tech==='pichenette'?(dHit<=14.5?.86:Math.max(.35,.86-(dHit-14.5)*.036)):sh_.tech==='roule'?((dHit<18?.58+dHit/18*.22:Math.min(1.02,.80+(dHit-18)/26*.22))*(1-(sh_._windLoss||0))):sh_.tech==='volee'?Math.min(1.12,TECHS.volee.hit*.92)*voleeElevPowerMul(sh_._elev||0)*vTouchMul*airEnergyMul*(1-(sh_._windLoss||0)):Math.min(1.14,TECHS[sh_.tech].hit*.90)):1;
-  const _aiHitScale=(sh_&&cur&&cur.ai&&cfg.diff>=1&&typeof aiDispScale==='function')?Math.max(.25,Math.min(.85,aiDispScale()*1.45)):1;
+  const _aiHitScale=(sh_&&cur&&cur.ai&&cfg.diff>=1&&typeof aiDispScale==='function')?Math.max(.12,Math.min(.85,aiDispScale()*1.45)):1;
   const hitJit=(sh_?(sh_.tech==='pichenette'&&dHit<=16?.32:sh_.tech==='roule'?(dHit<18?1.518:.4784):sh_.tech==='volee'?voleeErrMul(dHit,sh_._elev||0)*(shAirHit?1.42:1):1):1)*_aiHitScale;
   if(vn>0||relH>0){
    const rSpd=Math.hypot(rvx,rvy)||1;
@@ -2254,17 +2272,17 @@ function aiK(pl){
  const diff=cfg.diff||0;
  const r=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi')?Math.min(.32,.05*Math.max(0,roundNo-1)):(cfg.prog&&CAR?Math.min(.30,.035*(CAR.lvl-1)):0);
  const tMul=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi'&&TAIK[TR.rd])||1;
- const base=diff>=2?.46:(diff===1?.72:1.15);
+ const base=diff>=3?.26:(diff===2?.46:(diff===1?.72:1.15));
  return base*(prof.kMul||1)/(1+r)*Math.min(1.18,tMul);
 }
-/* Réduction maîtrisée de la dispersion aléatoire de fire()/landBall()/step() pour l'IA en Normal & Expert */
+/* Réduction maîtrisée de la dispersion aléatoire de fire()/landBall()/step() pour l'IA en Normal, Expert & Légende */
 function aiDispScale(pl){
  const diff=cfg.diff||0;
  if(diff<1)return 1;
  const prof=aiProfileOf(pl||cur);
  const r=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi')?Math.min(.25,.04*Math.max(0,roundNo-1)):(cfg.prog&&CAR?Math.min(.24,.03*(CAR.lvl-1)):0);
- const base=diff>=2?.21:.44;
- return Math.max(.14,Math.min(.92,base*(prof.dispMul||1)/(1+r)));
+ const base=diff>=3?.11:(diff===2?.21:.44);
+ return Math.max(.08,Math.min(.92,base*(prof.dispMul||1)/(1+r)));
 }
 /* Distance d'éjection depuis un point (tx,ty) dans la direction unitaire (ex,ey) */
 function aiExitDist(tx,ty,ex,ey){
@@ -2452,16 +2470,16 @@ function aiSimTargetRoll(x0,y0,vx,vy,wx,wy,rollMul){
 function aiChooseHit(cand,chosen,v,prof){
  prof=prof||aiProfileOf(cur);
  if(cfg.diff<1||chosen==='bombe'||chosen==='volee')return{x:0,y:0,eff:0};
- const expert=cfg.diff>=2;
+ const legend=cfg.diff>=3,expert=cfg.diff>=2;
  let hy=0,hx=0;
  if(cand.de<=7.5){
   // Cible proche du bord : rétro pour freiner la bille tireuse hors du cadre et contrôler le placement
-  hy=expert?-.76:-.52;
+  hy=legend?-.86:(expert?-.76:-.52);
  }else if(cand.de>13.5){
   // Cible profonde : coulé pour accompagner et traverser le cadre sans rester prisonnière
-  hy=expert?.66:.44;
+  hy=legend?.76:(expert?.66:.44);
  }else{
-  hy=expert?-.34:-.22;
+  hy=legend?-.40:(expert?-.34:-.22);
  }
  hy=Math.max(-1,Math.min(1,(hy+(prof.followBias||0))*(prof.spinMul||1)));
  if(WX.pw&&chosen!=='pichenette'){
@@ -2488,7 +2506,7 @@ function aiSolveShot(sx,sy,cand,chosen,prof){
  if(chosen==='bombe'){
   const dropX=cand.dropX!=null?cand.dropX:(cand.t.x-cand.ex*1.85);
   const dropY=cand.dropY!=null?cand.dropY:(cand.t.y-cand.ey*1.85);
-  const leadK=diff>=2?.96:(diff===1?.86:.65);
+  const leadK=diff>=3?.99:(diff===2?.96:(diff===1?.86:.65));
   const wxOff=.5*BT*BT*leadK;
   const rx=dropX-(WX.pw?WX.ax*wxOff:0)-sx,ry=dropY-(WX.pw?WX.ay*wxOff:0)-sy;
   const dd=Math.hypot(rx,ry);
@@ -2509,16 +2527,16 @@ function aiSolveShot(sx,sy,cand,chosen,prof){
  }
 
  // Marge de sécurité de sortie (plus généreuse pour Impulsif/Audacieux)
- const exitMargin=Math.max(2.2,(diff>=2?3.6:(diff===1?3.3:2.8))+(prof.marginAdd||0));
+ const exitMargin=Math.max(2.2,(diff>=3?4.0:(diff===2?3.6:(diff===1?3.3:2.8)))+(prof.marginAdd||0));
  const wantDist=cand.de+OUTM+exitMargin;
 
  // Estimation initiale de l'effet
  const estH=aiChooseHit(cand,chosen,vmaxT*.72,prof);
  const eff0=(chosen==='volee')?0:estH.eff;
 
- // Bisection rapide sur la vitesse v (8 étapes en Expert, 7 en Normal, 5 en Facile)
+ // Bisection rapide sur la vitesse v (9 étapes en Légende, 8 en Expert, 7 en Normal, 5 en Facile)
  let ang=baseAng;
- const nIter=diff>=2?8:(diff===1?7:5);
+ const nIter=diff>=3?9:(diff===2?8:(diff===1?7:5));
  let lo=24,hi=vmaxT,solV=hi,solSim=null;
  for(let it=0;it<nIter;it++){
   const mid=(lo+hi)*.5;
@@ -2536,9 +2554,9 @@ function aiSolveShot(sx,sy,cand,chosen,prof){
   solSim=aiSimShot(sx,sy,ang,solV,chosen,eff0,elev,cand.t,estH);
  }
 
- // Correction itérative de l'angle pour vent + pente (SL) en Normal et Expert
+ // Correction itérative de l'angle pour vent + pente (SL) en Normal, Expert et Légende
  if(diff>=1&&(WX.pw||Math.hypot(SL.x,SL.y)>1.2)){
-  const passes=diff>=2?2:1;
+  const passes=diff>=3?3:(diff===2?2:1);
   let corrX=aimX,corrY=aimY;
   for(let p=0;p<passes;p++){
    // Mesure la dérive transversale réelle à la distance exacte du point de visée
@@ -2546,7 +2564,7 @@ function aiSolveShot(sx,sy,cand,chosen,prof){
    const refT=aiSimApproachAtDist(sx,sy,ang,solV,chosen,eff0,elev,dRef);
    if(refT){
     const errX=refT.x-aimX,errY=refT.y-aimY;
-    const damp=diff>=2?.95:.82;
+    const damp=diff>=3?.98:(diff===2?.95:.82);
     corrX-=errX*damp;corrY-=errY*damp;
     ang=Math.atan2(corrY-sy,corrX-sx);
    }
@@ -2617,10 +2635,10 @@ function aiSimApproachAtDist(sx,sy,ang,v,chosen,eff,elev,dTarget){
 }
 /* Lancer d'ordre de jeu calibré par simulation physique */
 function aiThrow(){
- const diff=cfg.diff||0,prof=aiProfileOf(cur),K=aiK();
- const sg=[.09,.036,.016][diff]*K,sa=[3.4,1.1,.45][diff]*K*Math.PI/180;
+ const diff=cfg.diff||0,dIdx=Math.min(3,diff),prof=aiProfileOf(cur),K=aiK();
+ const sg=[.09,.036,.016,.008][dIdx]*K,sa=[3.4,1.1,.45,.22][dIdx]*K*Math.PI/180;
  const dTarget=Math.max(4,shooter.y-LY-.4);
- const aiH=diff>=1?{x:0,y:diff>=2?-.32:-.20}:{x:0,y:0};
+ const aiH=diff>=1?{x:0,y:diff>=3?-.38:(diff===2?-.32:-.20)}:{x:0,y:0};
  const eff=diff>=1?aiH.y*.48:0;
  let lo=16,hi=VMAX*TECHS.roule.spd,bestV=hi;
  if(diff>=1){
@@ -2633,7 +2651,7 @@ function aiThrow(){
   // Léger ajustement de l'angle contre vent latéral et pente
   const sim0=aiSimShot(shooter.x,shooter.y,-Math.PI/2,bestV,'roule',eff,0,null,aiH);
   const dxErr=sim0.endX-shooter.x;
-  const corrAng=-Math.PI/2+Math.max(-.18,Math.min(.18,dxErr/Math.max(18,dTarget)*(diff>=2?.9:.72)));
+  const corrAng=-Math.PI/2+Math.max(-.18,Math.min(.18,dxErr/Math.max(18,dTarget)*(diff>=3?.96:(diff===2?.9:.72))));
   setTech('roule');
   if(typeof syncHitUI==='function')syncHitUI(aiH,0);
   fire(corrAng+gs()*sa,Math.min(VMAX*TECHS.roule.spd,bestV*(1+gs()*sg)),eff,'roule',aiH,0);
@@ -2650,7 +2668,7 @@ function aiEvalSpot(px,py,targets,prof,allowCut){
  prof=prof||aiProfileOf(cur);
  const diff=cfg.diff||0;
  const useCut=allowCut!==false&&diff>=1&&(prof.cutMax||0)>=12;
- const minCosCut=Math.cos((diff>=2?Math.min(36,prof.cutMax||26):Math.min(28,prof.cutMax||22))*Math.PI/180);
+ const minCosCut=Math.cos((diff>=3?Math.min(40,(prof.cutMax||26)+4):(diff===2?Math.min(36,prof.cutMax||26):Math.min(28,prof.cutMax||22)))*Math.PI/180);
  let best=null;
  for(const t of targets){
   // 1) Tir direct plein fouet
@@ -2688,7 +2706,7 @@ function aiEvalSpot(px,py,targets,prof,allowCut){
         const odx=o.x-t.x,ody=o.y-t.y,proj=odx*ne.ex+ody*ne.ey;
         if(proj>0&&proj<ne.de+4&&Math.abs(odx*ne.ey-ody*ne.ex)<2.1*R)comboC++;
        }
-       const cutPen=(1-cosA)*(diff>=2?13:18);
+       const cutPen=(1-cosA)*(diff>=3?10:(diff===2?13:18));
        const hazC=(hzC.pebBlk?(prof.lobOver?5:24):0)+(hzC.pudBlk?4.2:0);
        const scC=ne.de*(prof.edgeWeight||1)+(prof.distWeight||.13)*gd+cutPen+hazC-comboC*(prof.comboWeight||4);
        if(!best||scC<best.sc){
@@ -2734,19 +2752,19 @@ function aiFindBombeCluster(sx,sy,T0,prof){
 
 /* Réflexion tactique : pousser sa bille vers un meilleur spot pour la prochaine séance */
 function aiFindPositioning(curBest,T0){
- const diff=cfg.diff||0,prof=aiProfileOf(cur);
- const thinkProb=Math.min(.99,([.26,.86,.99][diff]||.26)*(prof.posProbMul||1));
+ const diff=cfg.diff||0,dIdx=Math.min(3,diff),prof=aiProfileOf(cur);
+ const thinkProb=Math.min(1,([.26,.86,.99,1][dIdx]||.26)*(prof.posProbMul||1));
  if(Math.random()>thinkProb)return null;
 
- const badThreshold=Math.max(8.5,([30,17.5,13.0][diff]||20)+(prof.badThreshAdd||0));
- const minGain=Math.max(2.2,([10.5,5.5,3.5][diff]||7.5)*(prof.minGainMul||1));
+ const badThreshold=Math.max(8.5,([30,17.5,13.0,11.2][dIdx]||20)+(prof.badThreshAdd||0));
+ const minGain=Math.max(2.2,([10.5,5.5,3.5,2.6][dIdx]||7.5)*(prof.minGainMul||1));
  const isBlocked=curBest.bad>0;
  const isPoorShot=isBlocked||curBest.sc>badThreshold||(diff>=2&&curBest.de>11.5&&curBest.d>22);
  if(!isPoorShot)return null;
 
- const nAng=[16,36,56][diff]||16;
- const margins=diff>=2?[4.5,7.2,10.8]:(diff===1?[5.2,8.8]:[6.5]);
- const maxPush=[40,68,90][diff]||45;
+ const nAng=[16,36,56,72][dIdx]||16;
+ const margins=diff>=3?[4.2,6.8,9.8,13.0]:(diff===2?[4.5,7.2,10.8]:(diff===1?[5.2,8.8]:[6.5]));
+ const maxPush=[40,68,90,98][dIdx]||45;
 
  let bestSpot=null;
  for(let k=0;k<nAng;k++){
@@ -2776,7 +2794,7 @@ function aiFindPositioning(curBest,T0){
     }
     bonus-=Math.min(3,clearCount-1)*1.2;
    }
-   const movePen=dMove*(diff>=2?.04:.065);
+   const movePen=dMove*(diff>=3?.032:(diff===2?.04:.065));
    const spotSc=fut.sc+movePen+bonus;
    const gain=curBest.sc-spotSc;
 
@@ -2854,7 +2872,7 @@ function aiPickAndSolve(sx,sy,cand,T0,prof){
 }
 
 function aiShoot(){
- const diff=cfg.diff||0,prof=aiProfileOf(cur);
+ const diff=cfg.diff||0,dIdx=Math.min(3,diff),prof=aiProfileOf(cur);
  const T0=B.filter(b=>!b.shot);
  if(!T0.length)return endTurn();
  // En Facile uniquement, l'IA peut se focaliser sur une cible au hasard
@@ -2863,8 +2881,8 @@ function aiShoot(){
  const freePlace=!!(canPlace&&!cur.last);
  const pos=[];
  if(freePlace){
-  const nAng=diff>=2?72:(diff===1?60:40);
-  const margins=diff>=2?[6.2,8.4,11.6]:(diff===1?[6.4,9.2]:[6.8,10.2]);
+  const nAng=diff>=3?84:(diff===2?72:(diff===1?60:40));
+  const margins=diff>=3?[5.8,7.8,10.2,13.0]:(diff===2?[6.2,8.4,11.6]:(diff===1?[6.4,9.2]:[6.8,10.2]));
   for(let k=0;k<nAng;k++){
    const a=k/nAng*6.283185,c=Math.cos(a),s=Math.sin(a);
    for(const m of margins){
@@ -2902,7 +2920,7 @@ function aiShoot(){
 
  // En Normal/Expert, affiner parmi les meilleurs candidats avec la vraie simulation physique
  let bestPlan=null;
- const nRefine=diff>=2?Math.min(5,topCands.length):(diff===1?Math.min(3,topCands.length):1);
+ const nRefine=diff>=3?Math.min(6,topCands.length):(diff===2?Math.min(5,topCands.length):(diff===1?Math.min(3,topCands.length):1));
  for(let i=0;i<nRefine;i++){
   const c=topCands[i];
   const plan=aiPickAndSolve(c.p[0],c.p[1],c,T0,prof);
@@ -2925,7 +2943,7 @@ function aiShoot(){
    if(wantBombe){
     if(freePlace){shooter.x=sxB;shooter.y=syB;}
     const solB=aiSolveShot(shooter.x,shooter.y,cl,'bombe',prof);
-    const K=aiK(),sa=[3.6,1.25,.55][diff]*K*Math.PI/180,sv=[.12,.048,.024][diff]*K;
+    const K=aiK(),sa=[3.6,1.25,.55,.26][dIdx]*K*Math.PI/180,sv=[.12,.048,.024,.012][dIdx]*K;
     setTech('bombe');
     if(typeof syncHitUI==='function')syncHitUI({x:0,y:0},0);
     fire(solB.ang+gs()*sa,Math.max(25,Math.min(VMAX*TECHS.bombe.spd,solB.v*(1+gs()*sv))),0,'bombe',{x:0,y:0},0);
@@ -2942,11 +2960,11 @@ function aiShoot(){
    const pTech=techOK('roule')?'roule':(techOK('pichenette')?'pichenette':TALL.find(techOK)||'roule');
    setTech(pTech);
    const K=aiK();
-   const sa=[4.2,1.35,.55][diff]*K*Math.PI/180;
-   const sv=[.14,.05,.022][diff]*K;
+   const sa=[4.2,1.35,.55,.26][dIdx]*K*Math.PI/180;
+   const sv=[.14,.05,.022,.011][dIdx]*K;
    const dx=spot.sx-shooter.x,dy=spot.sy-shooter.y;
    let ang=Math.atan2(dy,dx);
-   const aiH=diff>=1?{x:0,y:diff>=2?-.38:-.22}:{x:0,y:0};
+   const aiH=diff>=1?{x:0,y:diff>=3?-.42:(diff===2?-.38:-.22)}:{x:0,y:0};
    const eff=diff>=1?aiH.y*.45:0;
    let vPush=32;
    if(diff>=1){
@@ -2959,7 +2977,7 @@ function aiShoot(){
     }
     const simC=aiSimShot(shooter.x,shooter.y,ang,vPush,pTech,eff,0,null,aiH);
     const errX=simC.endX-spot.sx,errY=simC.endY-spot.sy;
-    const damp=diff>=2?.88:.70;
+    const damp=diff>=3?.95:(diff===2?.88:.70);
     ang=Math.atan2(spot.sy-errY*damp-shooter.y,spot.sx-errX*damp-shooter.x);
    }else{
     const decel=AR*(TECHS[pTech].roll||1)*(TER.fr*WX.fr);
@@ -2976,8 +2994,8 @@ function aiShoot(){
  const chosen=bestPlan.tech,sol=bestPlan.sol;
  setTech(chosen);
  const K=aiK();
- const sa=[4.0,1.05,.40][diff]*K*Math.PI/180;
- const sv=[.14,.045,.020][diff]*K;
+ const sa=[4.0,1.05,.40,.18][dIdx]*K*Math.PI/180;
+ const sv=[.14,.045,.020,.009][dIdx]*K;
  const finalV=Math.max(24,Math.min(VMAX*TECHS[chosen].spd,sol.v*(1+gs()*sv)));
  const aiH=sol.hit||{x:0,y:0,eff:0};
  const aiElev=chosen==='volee'?(sol.elev||4):0;
@@ -3009,22 +3027,62 @@ cv.addEventListener('pointerup',()=>{
 });
 cv.addEventListener('pointercancel',()=>{drag=null;aim=null;if(typeof window.__onlSendAim==='function')window.__onlSendAim(0,0,tech,true);});
 const mb=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#fff" stroke-opacity=".6"/>`,GR_='#2dbd6e',RD_='#e5483b',ln=(d,w)=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="${w||'5 4'}"/>`;
+const FIRST_RULES_KEY='bac_first_rules_v1';
 const TUT=[
+ {t:'But du jeu · Règles du Dakoumbé',s:null,g:'<rect x="52" y="14" width="96" height="52" rx="4" fill="rgba(255,211,107,.08)" stroke="#ffd36b" stroke-width="2" stroke-dasharray="4 3"/>'+mb(22,44,GR_)+mb(92,40,RD_)+mb(108,32,'#4aa3f0')+mb(112,50,'#f5b841')+ln('M29 44H84','4 3')+'<path d="M126 40h42m-8-7l9 7-9 7" fill="none" stroke="#55f29a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+mb(176,40,RD_),d:'Chaque joueur mise des billes dans le cadre. <b>Objectif :</b> éjecter les billes hors du cadre pour les remporter et rejouer aussitôt.<br>• <b>Sans-dam :</b> sortir au moins une bille en gardant votre tireuse dans le cadre vous fait rafler <b>tout le cadre</b> !<br>• <b>Prisonnière :</b> si votre tireuse reste dans le cadre sans rien sortir, elle est bloquée jusqu’au prochain coup.',u:'Gagnez la partie en terminant avec le plus de billes ou en éliminant vos adversaires.'},
  {t:'Visée & jauge de puissance',s:null,g:mb(156,42,GR_)+'<path d="M132 33l-9 9 9 9" fill="none" stroke="#40da73" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M112 31l-10 11 10 11" fill="none" stroke="#a8d855" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 29l-11 13 11 13" fill="none" stroke="#ffd140" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 27l-12 15 12 15" fill="none" stroke="#ff8c3a" stroke-width="4.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 25l-13 17 13 17" fill="none" stroke="#ff3b30" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>',d:'Glissez vers l’arrière depuis votre bille pour viser et charger la puissance : plus vous étirez loin, plus le tir est puissant. En vue avancée (mode Avancé), la jauge de puissance apparaît directement derrière votre bille sous forme de bouts de flèches discontinus qui s’ajoutent au fur et à mesure, du vert (faible) au jaune/orange (moyen) jusqu’au rouge (puissance maximale).',u:'Astuce : relâchez près de la bille pour un tir doux, ou étirez jusqu’au rouge pour un choc maximal.'},
  {t:'1. À la volée',s:[4,3,4],g:mb(20,60,GR_)+mb(150,60,RD_)+ln('M28 60H138')+'<path d="M160 52l10-8M162 60h12M160 68l10 8" stroke="#ffd36b" stroke-width="2"/>',d:'Trajectoire aérienne rectiligne (sans cloche) qui survole le sol avant l’impact. Plus la visée aérienne est lointaine, moins le tir est puissant et précis (jusqu’à −12 % à pleine portée).',u:'Quand : billes groupées ou cible lointaine.'},
  {t:'2. Bombé',s:[3,3,5],g:mb(20,60,GR_)+mb(150,60,RD_)+'<path d="M24 54Q85 -22 146 54" fill="none" stroke="#ffd36b" stroke-width="2" stroke-dasharray="2 4"/><ellipse cx="150" cy="70" rx="15.5" ry="4.8" fill="none" stroke="#ffd36b"/>',d:'Lobé : la bille monte en cloche, retombe dans le cercle doré (précision modérée) et frappe très fort. Elle reste sur place : si elle est dans le cadre et sort une bille, c’est le SANS-DAM !',u:'Quand : viser le Sans-dam en tenant compte de la légère dispersion.'},
  {t:'3. Pichenette',s:[2,5,4],g:mb(20,60,GR_)+mb(85,60,RD_)+ln('M28 60H74','3 3'),d:'Détente sèche du pouce : tir chirurgical et très puissant à courte portée, mais la bille s’essouffle et perd vite sa force de loin.',u:'Quand : cible proche à éjecter net.'},
  {t:'4. Roulé (Roulette)',s:[5,4,3],g:mb(20,60,GR_)+mb(188,58,RD_)+'<path d="M28 60C52 51 68 68 92 58L180 58" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/>',d:'Brouillon et instable à courte portée, mais la bille prend sa ligne à longue distance en conservant une bonne précision et un choc solide.',u:'Quand : lancer d’ordre ou cible éloignée.'},
  {t:'Terrains et manches',s:null,g:'<rect x="10" y="10" width="42" height="60" fill="#d3b985"/><rect x="58" y="10" width="42" height="60" fill="#94693f"/><rect x="106" y="10" width="42" height="60" fill="#9a9890"/><rect x="154" y="10" width="36" height="60" fill="#5a544b"/>',d:'Sable fin : freine fort. Terre battue : cailloux. Terre mouillée : flaques qui freinent, boue. Allée : glisse et rebondit. Pavés : déviations. Chaque sol a une légère pente (flèche en haut). Plus les manches avancent, plus il devient piégeux.',u:'Sol dur : le bombé glisse après l’impact. Le Sans-dam devient très difficile.'}];
-let ti=0,after=null;
+let ti=0,after=null,tutoOpts=null;
+function markFirstRulesSeen(){try{localStorage.setItem(FIRST_RULES_KEY,'1');localStorage.setItem('bac_tuto','1')}catch(e){}}
+function finishTutoAndRun(){
+ $('tuto').classList.add('h');
+ markFirstRulesSeen();
+ if(after){const f=after;after=null;tutoOpts=null;f()}else{tutoOpts=null}
+}
 function renderTuto(){const d=TUT[ti],bar=n=>'●'.repeat(n)+'○'.repeat(5-n);
  $('tc').innerHTML=`<svg viewBox="0 0 200 80">${d.g}</svg><h2>${d.t}</h2><p>${d.d}</p>${d.s?`<p class="st">Portée ${bar(d.s[0])}<br>Précision ${bar(d.s[1])}<br>Impact ${bar(d.s[2])}</p>`:''}<p class="s">${d.u}</p>`;
- $('tn').textContent=(ti+1)+' / '+TUT.length;$('tp').style.visibility=ti?'visible':'hidden';$('tx').textContent=ti<TUT.length-1?'Suivant':after?'C’est parti':'Fermer'}
-function showTuto(cb){after=cb;ti=0;$('tuto').classList.remove('h');renderTuto()}
+ $('tn').textContent=(ti+1)+' / '+TUT.length;
+ $('tp').style.visibility=ti?'visible':'hidden';
+ $('tx').textContent=ti<TUT.length-1?'Suivant':(after?'C’est parti ▶':'Fermer');
+ const sub=$('tuto-sub');
+ if(sub){
+  if(tutoOpts&&tutoOpts.firstLaunch){
+   sub.textContent='Première partie · '+(tutoOpts.modeLabel||'Bienvenue');
+   sub.style.display='';
+  }else{
+   sub.style.display='none';
+  }
+ }
+ const tip=$('tuto-train-tip');
+ if(tip){
+  const inLab=mode==='lab'&&phase!=='menu';
+  tip.classList.toggle('h',inLab);
+  tip.classList.toggle('first-hl',!!(tutoOpts&&tutoOpts.firstLaunch));
+ }
+ const skip=$('tuto-skip');
+ if(skip){
+  skip.classList.toggle('h',!(after&&ti<TUT.length-1));
+ }
+}
+function showTuto(cb,opts){after=cb||null;tutoOpts=opts||null;ti=0;$('tuto').classList.remove('h');renderTuto()}
 $('tp').onclick=()=>{if(ti>0){ti--;renderTuto()}};
-$('tx').onclick=()=>{if(ti<TUT.length-1){ti++;renderTuto()}else{$('tuto').classList.add('h');try{localStorage.setItem('bac_tuto','1')}catch(e){}if(after){const f=after;after=null;f()}}};
+$('tx').onclick=()=>{if(ti<TUT.length-1){ti++;renderTuto()}else{finishTutoAndRun()}};
+if($('tuto-skip'))$('tuto-skip').onclick=()=>finishTutoAndRun();
+if($('tuto-go-train'))$('tuto-go-train').onclick=()=>{
+ $('tuto').classList.add('h');
+ if($('pause-ov'))$('pause-ov').classList.add('h');
+ if($('cfg-modal'))$('cfg-modal').classList.add('h');
+ after=null;tutoOpts=null;
+ markFirstRulesSeen();
+ ac();sfx('ping');
+ if($('lb'))$('lb').click();
+};
 $('tb').onclick=()=>showTuto(null);
-$('go').onclick=()=>{const nm=cleanName($('pname').value);if(!nm){openName('Il faut un pseudo pour jouer');return}try{localStorage.setItem('bac_name',nm)}catch(e){}let seen=false;try{seen=localStorage.getItem('bac_tuto')==='1'}catch(e){}seen?startGame():showTuto(startGame)};
+$('go').onclick=()=>{const nm=cleanName($('pname').value);if(!nm){openName('Il faut un pseudo pour jouer');return}try{localStorage.setItem('bac_name',nm)}catch(e){}let seen=false;try{seen=localStorage.getItem(FIRST_RULES_KEY)==='1'}catch(e){}seen?startGame():showTuto(startGame,{firstLaunch:true,modeLabel:window.__pendingLaunchLabel||'Partie rapide'})};
 $('sb').textContent=muted?'🔇':'🔊';
 $('sb').onclick=()=>{muted=!muted;$('sb').textContent=muted?'🔇':'🔊';try{localStorage.setItem('bac_mute',muted?'1':'0')}catch(e){}ac();sfx('ok')};
 document.addEventListener('pointerdown',ac);
@@ -4159,7 +4217,7 @@ function syncPrefSummaryUI(){
  if($('pref-skin-lbl'))$('pref-skin-lbl').textContent=sk.label;
  if($('pref-skin-dot'))$('pref-skin-dot').style.background=sk.base;
  const dVal=$('diff')?$('diff').value:'1';
- const dNames={'0':'Facile','1':'Normal','2':'Expert'};
+ const dNames={'0':'Facile','1':'Normal','2':'Expert','3':'Légende'};
  if($('pref-ai-lbl'))$('pref-ai-lbl').textContent=dNames[dVal]||'Normal';
 }
 function setHandSkin(id){
@@ -6150,6 +6208,7 @@ $('go').addEventListener('click',()=>{ac();ambInit()});
   btn.onclick=()=>{
    $('diff').value=btn.dataset.d;
    document.querySelectorAll('#ai-seg button').forEach(b=>b.classList.toggle('on',b===btn));
+   document.querySelectorAll('#cfg-modal .pills[data-bind="diff"] button').forEach(b=>b.classList.toggle('on',b.dataset.v===btn.dataset.d));
    if(typeof syncPrefSummaryUI==='function')syncPrefSummaryUI();
    ac();sfx('ping');
   };
@@ -6190,14 +6249,16 @@ $('go').addEventListener('click',()=>{ac();ambInit()});
   let nm=cleanName($('pname').value);
   if(!nm){nm='Joueur';$('pname').value=nm}
   try{localStorage.setItem('bac_name',nm)}catch(e){}
-  let seen=false;try{seen=localStorage.getItem('bac_tuto')==='1'}catch(e){}
-  seen?startGame():showTuto(startGame);
+  let seen=false;try{seen=localStorage.getItem(FIRST_RULES_KEY)==='1'}catch(e){}
+  const lbl=window.__pendingLaunchLabel||($('fmt').value==='tournoi'?'Coupe':($('prog').value==='1'?'Carrière':'Partie rapide'));
+  window.__pendingLaunchLabel='';
+  seen?startGame():showTuto(startGame,{firstLaunch:true,modeLabel:lbl});
  };
  function launchMode(m){
   ac();ambInit();
-  if(m==='tournoi'){$('fmt').value='tournoi';$('prog').value='0'}
-  else if(m==='carriere'){$('fmt').value='libre';$('prog').value='1'}
-  else{$('fmt').value='libre';$('prog').value='0'}
+  if(m==='tournoi'){$('fmt').value='tournoi';$('prog').value='0';window.__pendingLaunchLabel='Coupe'}
+  else if(m==='carriere'){$('fmt').value='libre';$('prog').value='1';window.__pendingLaunchLabel='Carrière'}
+  else{$('fmt').value='libre';$('prog').value='0';window.__pendingLaunchLabel='Partie rapide'}
   $('cfg-modal').classList.add('h');
   $('go').click();
  }
@@ -11632,7 +11693,7 @@ function setAmbMenu(){
 const WXN=['Calme','Brise','Vent fort','Tempête'],WXBASE=[0,14,38,62];
 const RAINF={sable:{fr:1.12,mus:1.05},terre:{fr:.8,mus:.8},allee:{fr:.6,mus:.6},paves:{fr:.5,mus:.55},mouille:{fr:.78,mus:.8}};
 const TWXS=[[0,0],[0,1],[0,0],[0,1],[0,0],[0,1,1],[0,0],[0,1],[0,2],[0,1,1],[0,0],[0,1,1],[0,2],[1,1],[1,2]],TPRIZE=[0,0,0,0,0,0,0,0,0,0,0,150,300,500,750],CWX=[[0,0],[0,0,1],[0,1],[0,1,1],[1,0],[0,2],[0,1,1],[1,1],[1,2],[1,3]],CREW=[40,50,60,80,100,130,160,200,250,350],CBONUS=500;
-const DCOL2=['#7fd66b','#ffd36b','#ff6a4d'];
+const DCOL2=['#7fd66b','#ffd36b','#ff6a4d','#d28cff'];
 const wxbar=document.createElement('div');wxbar.id='wxbar';
 const progbar=document.createElement('div');progbar.id='progbar';
 $('top-hud').after(progbar,wxbar);
@@ -11689,7 +11750,7 @@ function wxTick(dt){
 /* =====================================================================
    PROGRESSION : barre toujours visible (étapes / paliers, difficulté, enjeux)
    ===================================================================== */
-const dbars=d=>[0,1,2].map(k=>`<i style="display:inline-block;width:5px;height:${5+k*3}px;margin:0 1px;border-radius:2px;vertical-align:bottom;background:${k<=d?DCOL2[d]:'rgba(255,255,255,.2)'}"></i>`).join('');
+const dbars=d=>[0,1,2,3].map(k=>`<i style="display:inline-block;width:5px;height:${5+k*3}px;margin:0 1px;border-radius:2px;vertical-align:bottom;background:${k<=d?DCOL2[d]:'rgba(255,255,255,.2)'}"></i>`).join('');
 const pdots=(n,cur)=>`<div style="display:flex;gap:3px;margin:0 0 3px">${Array.from({length:n},(_,i)=>`<i style="flex:1;height:6px;border-radius:3px;background:${i<cur?'#5fd07a':i===cur?'#ffd36b':'rgba(255,255,255,.22)'}"></i>`).join('')}</div>`;
 function progUpdate(){
  let h='';const inGame=!menuOpen()&&mode!=='lab';document.body.classList.toggle('lab-on',mode==='lab'&&!menuOpen());
@@ -11764,7 +11825,7 @@ function tourCard(opp){
 }
 
 /* ---------- Carrière : 10 paliers, 3 vies ---------- */
-function carDiff(L){return Math.max(0,Math.min(2,(CAR?CAR.base:1)+(L>=8?1:L>=4?0:-1)))}
+function carDiff(L){return Math.max(0,Math.min(3,(CAR?CAR.base:1)+(L>=8?1:L>=4?0:-1)))}
 function carRule(L){const t=PRG[L-1],ex=L<=3?0:L<=6?1:2,pri=L<5?0:L<9?1:2,chr=L<6?0:[20,18,15,12,10][L-6],r=[`Cadre : ${t[6]}`];
  r.push(['Sorties simples : chaque bille sortie est à toi','Série : dès la 2e sortie d’affilée, +1 bille de prime','Sans-dam exigé : +2 billes de prime si tu le réussis'][ex]);
  if(pri)r.push(`Bille prisonnière : −${pri} bille${pri>1?'s':''}`);if(chr)r.push(`⏱ ${chr} s par tir`);return r}
@@ -12418,6 +12479,11 @@ function wxFx(dt,tm,top){
   font-size: 11.5px !important;
   letter-spacing: 0.03em;
   color: rgba(238, 214, 176, 0.88) !important;
+}
+#cfg-modal .pills[data-bind="diff"] {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
 }
 #cfg-modal .pills button {
   min-height: 41px;
@@ -13249,7 +13315,7 @@ function wxFx(dt,tm,top){
   const freeSum = document.getElementById('free-sum');
   const cfgSubLive = document.getElementById('cfg-sub-live');
   const terShort = { alea: 'Sol au hasard', terre: 'Terre battue', sable: 'Sable fin', allee: 'Allée', paves: 'Pavés', mouille: 'Sol mouillé' };
-  const aiShort = { '0': 'IA Facile', '1': 'IA Normal', '2': 'IA Expert' };
+  const aiShort = { '0': 'IA Facile', '1': 'IA Normal', '2': 'IA Expert', '3': 'IA Légende' };
 
   function syncDiffPills() {
     const dEl = document.getElementById('diff');
@@ -13257,6 +13323,10 @@ function wxFx(dt,tm,top){
     document.querySelectorAll('#cfg-modal .pills[data-bind="diff"] button').forEach(b => {
       b.classList.toggle('on', b.dataset.v === dVal);
     });
+    document.querySelectorAll('#ai-seg button').forEach(b => {
+      b.classList.toggle('on', b.dataset.d === dVal);
+    });
+    if (typeof syncPrefSummaryUI === 'function') syncPrefSummaryUI();
   }
 
   function updateHeroSub() {
@@ -13666,6 +13736,7 @@ function wxFx(dt,tm,top){
     const tutoOv = document.getElementById('tuto');
     if (!tutoOv || tutoOv.classList.contains('h')) return;
     if (typeof after !== 'undefined') after = null;
+    if (typeof tutoOpts !== 'undefined') tutoOpts = null;
     tutoOv.classList.add('h');
     if (tutoFromPause) {
       tutoFromPause = false;
