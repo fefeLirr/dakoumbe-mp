@@ -748,21 +748,12 @@ body.hud-simple #pow{bottom:calc(max(12px,env(safe-area-inset-bottom,12px)) + 86
     </div>
    </div>
 
-   <div class="cfg-2col">
-    <div class="cfg-row">
-     <div class="cfg-lbl">Mise au cadre</div>
-     <div class="pills pills-lg" data-bind="mise">
-      <button type="button" data-v="3">3</button>
-      <button type="button" data-v="5" class="on">5</button>
-      <button type="button" data-v="8">8</button>
-     </div>
-    </div>
-    <div class="cfg-row">
-     <div class="cfg-lbl">Format</div>
-     <div class="pills pills-lg" data-bind="fmt">
-      <button type="button" data-v="libre" class="on">Libre</button>
-      <button type="button" data-v="subite">1 manche</button>
-     </div>
+   <div class="cfg-row">
+    <div class="cfg-lbl">Mise au cadre</div>
+    <div class="pills pills-lg" data-bind="mise">
+     <button type="button" data-v="3">3</button>
+     <button type="button" data-v="5" class="on">5</button>
+     <button type="button" data-v="8">8</button>
     </div>
    </div>
   </div>
@@ -1141,7 +1132,21 @@ function tourEnd(){const m=TR.cur,hw=TR.sc[0]>TR.sc[1];tbar(roundNo);chrStop();p
  window.__lastTourPurse=purse;
  if(typeof window.__grantTourPurse==='function')window.__grantTourPurse(purse,hw,out);
  const headline=hw?`🏆 Champion ! Pactole : +${purse} FCFA`:(purse?`Éliminé en ${TNAME[out].toLowerCase()} · Prime : +${purse} FCFA`:`Éliminé à l’étape « ${TNAME[out]} » · pas de prime avant les huitièmes`);
- setTimeout(()=>showBkt(headline,null),hw?3200:900)}
+ if(!hw&&typeof window.__playDuelLoss==='function'){
+  const gTourEnd=GID;
+  setTimeout(()=>{
+   if(gTourEnd!==GID)return;
+   window.__playDuelLoss({
+    icon:'❌',
+    ribbon:`💔 COUPE DU CADRE · ${TNAME[out].toUpperCase()}`,
+    title:'Vous avez perdu !',
+    milestone:`Éliminé contre ${P[1]?P[1].name:'Adversaire'} (${TR.sc[0]} – ${TR.sc[1]})`,
+    sub:purse?`Prime de consolation : <b>+${purse} FCFA</b>`:`Étape ${out+1}/${NS} · Retentez votre chance !`
+   },()=>{if(gTourEnd===GID)showBkt(headline,null)});
+  },420);
+ }else{
+  setTimeout(()=>showBkt(headline,null),hw?3200:900);
+ }}
 function chrStop(){clearInterval(chrT);chrT=null;chrE.textContent=''}
 function chrStart(sec,p){chrStop();chrN=sec;chrE.textContent='⏱ '+chrN;const gid=GID;chrT=setInterval(()=>{if(gid!==GID||phase!=='ready'||cur!==p||!shooter)return chrStop();chrN--;chrE.textContent='⏱ '+chrN;
  if(chrN<=0){chrStop();ftext(shooter.x,shooter.y,'Temps écoulé','#ffb3a0');sfx('miss');cur.last=canPlace?null:{x:shooter.x,y:shooter.y};B=B.filter(b=>b!==shooter);aim=null;say(`Temps écoulé pour ${cur.name}`);hud();endTurn()}},1000)}
@@ -1658,7 +1663,8 @@ function landBall(b){
  if(vin>15){addDent(b.x,b.y,isBombe&&!bncCnt?R*1.15:R*.75,bncCnt?.45:.9);grains(b.x,b.y,isBombe&&!bncCnt?35:12,30);if(isBombe&&!bncCnt){const rad=R*5.94;for(const o of B){if(o===b||o.z>R*1.2)continue;const dx=o.x-b.x,dy=o.y-b.y,dist=Math.hypot(dx,dy);if(dist>1e-3&&dist<rad){const k=(1-dist/rad)*vin*.40365;o.vx+=(dx/dist)*k;o.vy+=(dy/dist)*k;o.wx=o.vx*.5;o.wy=o.vy*.5}}}}if(b===shooter&&(isBombe||wasVolee)){puff(b.x,b.y,isBombe&&!bncCnt?12:7,0,isBombe&&!bncCnt?22:14);sfx('land')}
  const t=TECHS[b.tech]||TECHS.volee;
  {const vImpD=wasVolee?(Math.hypot(b.x-(b._sx??b.x),b.y-(b._sy??b.y))||b._dImp||12):0;
-  const da=gs()*.05*TER_RND*(wasVolee?.75*voleeErrMul(vImpD,b._elev||0):isBombe?(TER.id==='paves'?1.65:1.35):1),c0=Math.cos(da),s0=Math.sin(da),ox=b.vx,oy=b.vy;b.vx=ox*c0-oy*s0;b.vy=ox*s0+oy*c0}
+  const aiLandK=(b===shooter&&cur&&cur.ai&&cfg.diff>=1&&typeof aiDispScale==='function')?Math.max(.28,Math.min(.85,aiDispScale()*1.35)):1;
+  const da=gs()*.05*TER_RND*aiLandK*(wasVolee?.75*voleeErrMul(vImpD,b._elev||0):isBombe?(TER.id==='paves'?1.65:1.35):1),c0=Math.cos(da),s0=Math.sin(da),ox=b.vx,oy=b.vy;b.vx=ox*c0-oy*s0;b.vy=ox*s0+oy*c0}
  if(wasVolee){
   const dLand=Math.hypot(b.x-(b._sx??b.x),b.y-(b._sy??b.y));
   b._landD=dLand;
@@ -1803,7 +1809,8 @@ function step(){
   const dHit=sh_&&sh_._ox!=null?Math.hypot(sh_.x-sh_._ox,sh_.y-sh_._oy):18;
   const vTouchMul=sh_&&sh_.tech==='volee'&&sh_._landD!=null?(voleeTouchPowerMul(sh_._landD)*Math.max(.68,1-Math.max(0,dHit-sh_._landD)*.010)):1;
   const diveBoost=sh_?(sh_.tech==='bombe'?(sh_.z<=.1?1.13:Math.min(1.31,TECHS.bombe.hit*.90)):sh_.tech==='pichenette'?(dHit<=14.5?.86:Math.max(.35,.86-(dHit-14.5)*.036)):sh_.tech==='roule'?((dHit<18?.58+dHit/18*.22:Math.min(1.02,.80+(dHit-18)/26*.22))*(1-(sh_._windLoss||0))):sh_.tech==='volee'?Math.min(1.12,TECHS.volee.hit*.92)*voleeElevPowerMul(sh_._elev||0)*vTouchMul*airEnergyMul*(1-(sh_._windLoss||0)):Math.min(1.14,TECHS[sh_.tech].hit*.90)):1;
-  const hitJit=sh_?(sh_.tech==='pichenette'&&dHit<=16?.32:sh_.tech==='roule'?(dHit<18?1.518:.4784):sh_.tech==='volee'?voleeErrMul(dHit,sh_._elev||0)*(shAirHit?1.42:1):1):1;
+  const _aiHitScale=(sh_&&cur&&cur.ai&&cfg.diff>=1&&typeof aiDispScale==='function')?Math.max(.25,Math.min(.85,aiDispScale()*1.45)):1;
+  const hitJit=(sh_?(sh_.tech==='pichenette'&&dHit<=16?.32:sh_.tech==='roule'?(dHit<18?1.518:.4784):sh_.tech==='volee'?voleeErrMul(dHit,sh_._elev||0)*(shAirHit?1.42:1):1):1)*_aiHitScale;
   if(vn>0||relH>0){
    const rSpd=Math.hypot(rvx,rvy)||1;
    // cos(theta) sur la surface circulaire : 1 = plein fouet, proche de 0 = frôlement angulaire
@@ -1872,7 +1879,8 @@ function fire(ang,v,eff,chosenTech=tech,hitOpt=null,elevOpt=null){
  const vEstD=chosenTech==='volee'?voleeRangeEst(v,0,elevDeg):3.5,vErrK=chosenTech==='volee'?voleeErrMul(vEstD,elevDeg):1;
  const rouleOver=chosenTech==='roule'?Math.max(0,(uSpd-.62)/.38):0;
  const verrM=(chosenTech==='roule'?(1.15+1.15*rouleOver):1)*vErrK,errM=(chosenTech==='roule'?(1.05+1.85*rouleOver):chosenTech==='pichenette'?(.36+.34*uSpd):(.5+.6*v/VMAX))*vErrK;
- if(!window.__onlNoDispersion){v*=1+gs()*t.verr*2.2*verrM;ang+=gs()*t.err*2.2*Math.PI/180*errM;}if(chosenTech==='bombe'||chosenTech==='volee')eff=0;const hSrc=hitOpt||(cur&&cur.ai?{x:0,y:0}:window.HIT)||{x:0,y:0};s._hitX=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.x||0);s._hitY=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.y||0);s._windLoss=0;s._landD=null;s._bncN=0;s._elev=elevDeg;s._sentAng=ang;s._sentV=v;puff(s.x,s.y,5,0,12);sfx('launch',v);buzz(8);
+ const _aiDM=(cur&&cur.ai&&cfg.diff>=1&&typeof aiDispScale==='function')?aiDispScale():1;
+ if(!window.__onlNoDispersion){v*=1+gs()*t.verr*2.2*verrM*_aiDM;ang+=gs()*t.err*2.2*Math.PI/180*errM*_aiDM;}if(chosenTech==='bombe'||chosenTech==='volee')eff=0;const hSrc=hitOpt||(cur&&cur.ai?{x:0,y:0}:window.HIT)||{x:0,y:0};s._hitX=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.x||0);s._hitY=(chosenTech==='bombe'||chosenTech==='volee')?0:(hSrc.y||0);s._windLoss=0;s._landD=null;s._bncN=0;s._elev=elevDeg;s._sentAng=ang;s._sentV=v;puff(s.x,s.y,5,0,12);sfx('launch',v);buzz(8);
  s._restM=null;s.tech=chosenTech;s.land=null;s._ox=s.x;s._oy=s.y;s._rouleOver=rouleOver;
  if(chosenTech==='volee'){
   const k=voleeLaunchKinematics(v,elevDeg),dImp=voleeImpactDist(v,elevDeg);
@@ -2090,14 +2098,42 @@ function over(w,why,isDraw,fromNet){
  $('res').innerHTML=resHtml;
  refreshBest();
  const _isQuickPlay=!_isOnl&&!(typeof CAR!=='undefined'&&CAR)&&!(cfg&&cfg.fmt==='tournoi')&&!window.__CH&&mode!=='lab';
+ const _sortedEnd=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile);
+ const _endPlayers=_sortedEnd.map(p=>({
+  name:p.name,
+  pile:p.pile,
+  delta:(typeof cfg.start==='number')?(p.pile-cfg.start):null,
+  color:(typeof COLS!=='undefined'&&COLS[p.i])?COLS[p.i]:'#ffd36b',
+  isMe:_isOnl?!!(me&&p.id===me.id):(p.i===0),
+  isWinner:!isDraw&&!!w&&(_isOnl?(p.id===w.id):(p.i===w.i)),
+  out:!!p.out
+ }));
+ const _endMetrics=[];
+ if(roundNo>0)_endMetrics.push({label:'Manches',value:String(roundNo)});
+ if(R_){
+  _endMetrics.push({label:'Score',value:String(R_.score),accent:'gold'});
+  if(R_.rank)_endMetrics.push({label:'Rang',value:'#'+R_.rank});
+ }else if(cfg&&cfg.mise){
+  _endMetrics.push({label:'Mise',value:String(cfg.mise),unit:'bille'+(cfg.mise>1?'s':'')});
+ }
+ const _cleanWhy=(why&&!/^<b>Fin des \d+ manche/i.test(why))?why:'';
+ const _recTxt=R_?(R_.newTop?'🏆 Nouveau meilleur score absolu !':(R_.newBest?'⭐ Nouveau record personnel !':'')):'';
+ const iLost=!isDraw&&!iWon&&!_carGrand;
  const _showFinal=()=>{
   if(typeof window.showEndRecap==='function'){
    window.showEndRecap({
+    badge:_carGrand?'🏆 Carrière accomplie':(isDraw?'🤝 Match nul':(iLost?'❌ Défaite':'🏆 Vainqueur')),
     winnerName:winTitle,
     isDraw:!!isDraw,
     isOnline:_isOnl,
     isQuickPlay:_isQuickPlay,
-    subtitle:_carGrand?'🏆 10/10 paliers réussis !':(isDraw?'Égalité parfaite':(lose?'Vous avez perdu la partie':'🏆 Vainqueur de la partie')),
+    subtitle:_carGrand?'10/10 paliers réussis !':(isDraw?'Égalité parfaite':(iLost?(lose?'Vous avez été éliminé de la partie':`${winTitle} remporte la partie${roundNo>0?` en ${roundNo} manche${roundNo>1?'s':''}`:''}`):(roundNo>0?`Victoire en ${roundNo} manche${roundNo>1?'s':''}`:'Vainqueur de la partie'))),
+    bannerHtml:_carGrand||'',
+    recordText:_recTxt,
+    reason:_cleanWhy,
+    metrics:_endMetrics,
+    players:_endPlayers,
+    startCap:typeof cfg.start==='number'?cfg.start:null,
     htmlBody:resHtml,
     menuTitle:menuT,
     menuHtml:resHtml
@@ -2107,6 +2143,7 @@ function over(w,why,isDraw,fromNet){
   }
  };
  const _playDuelVictory=iWon&&!_skipWin&&!_carGrand&&!isDraw&&!lose&&_onlKind!=='tournoi'&&!(cfg&&cfg.fmt==='tournoi')&&!window.__CH&&mode!=='lab';
+ const _playDuelDefeat=iLost&&!_skipWin&&!_carGrand&&!isDraw&&_onlKind!=='tournoi'&&!(cfg&&cfg.fmt==='tournoi')&&!window.__CH&&mode!=='lab';
  if(_playDuelVictory&&typeof window.__playDuelWin==='function'){
   const gOver=GID;
   window.__playDuelWin({
@@ -2114,6 +2151,19 @@ function over(w,why,isDraw,fromNet){
    title:P.length>2?'Victoire !':'Duel remporté !',
    milestone:`👑 ${winTitle} s’impose (${me?me.pile:P[0].pile} billes)`,
    sub:`Fin en ${roundNo} manche${roundNo>1?'s':''}`
+  },()=>{if(gOver===GID)_showFinal()});
+ }else if(_playDuelDefeat&&typeof window.__playDuelLoss==='function'){
+  const gOver=GID;
+  const _isCarLoss=!!(typeof CAR!=='undefined'&&CAR);
+  const _myPile=me?me.pile:(P[0]?P[0].pile:0);
+  const _wPile=(w&&typeof w.pile==='number')?w.pile:null;
+  window.__playDuelLoss({
+   onl:_isOnl,
+   icon:_isCarLoss?'💔':(lose?'❌':'💔'),
+   ribbon:_isCarLoss?'💔 FIN DE CARRIÈRE':(_isOnl?'🌐 DÉFAITE EN LIGNE':'💔 PARTIE PERDUE'),
+   title:_isCarLoss?'Carrière terminée':(lose?'Éliminé !':'Défaite !'),
+   milestone:_isCarLoss?`Vous n’avez plus de vie au palier ${Math.min(10,CAR.lvl)}/10`:(w&&w.name?`🏆 ${w.name} remporte la partie${_wPile!=null?` (${_wPile} bille${_wPile>1?'s':''})`:''}`:'Vous avez perdu la partie'),
+   sub:_isCarLoss?`Gains cumulés : <b>${CAR.gain||0} FCFA</b>`:`Votre score : <b>${_myPile} bille${_myPile>1?'s':''}</b>${roundNo>0?` · ${roundNo} manche${roundNo>1?'s':''}`:''}`
   },()=>{if(gOver===GID)_showFinal()});
  }else{
   _showFinal();
@@ -2141,42 +2191,47 @@ function evaluate(){
 }
 
 /* ---------- IA ---------- */
-/* 5 profils de jeu distincts pour l'IA */
+/* 5 profils de jeu distincts et calibrés pour l'IA (véritable adversaire dès le mode Normal) */
 const AI_PROFILES={
  impulsif:{
   id:'impulsif',nom:'Impulsif',ico:'⚡',
-  desc:'Tire vite et fort, privilégie l\'attaque directe.',
-  delay:140,kMul:1.08,posProbMul:.30,badThreshAdd:10,minGainMul:1.45,
-  bombeMul:1.85,voleeBias:.18,pichenetteMax:16,powerMul:1.07,
-  edgeWeight:1.0,distWeight:.11,spinMul:.75,followBias:.22
+  desc:'Tire vite et fort, privilégie les percées directes et les doubles sorties.',
+  delay:150,kMul:1.08,dispMul:1.12,posProbMul:.35,badThreshAdd:10,minGainMul:1.45,
+  bombeMul:1.50,voleeBias:.58,rouleBias:.16,pichMax:12.5,powerMul:1.10,marginAdd:2.4,
+  edgeWeight:.88,distWeight:.10,cutMax:18,comboWeight:7.0,chainWeight:1.2,prisonPen:.70,
+  spinMul:.85,followBias:.36,lobOver:false
  },
  tactique:{
   id:'tactique',nom:'Tactique',ico:'🧠',
-  desc:'Prépare ses angles et se replace souvent pour dominer le cadre.',
-  delay:300,kMul:.95,posProbMul:1.35,badThreshAdd:-4.5,minGainMul:.70,
-  bombeMul:.75,voleeBias:-.10,pichenetteMax:21,powerMul:.98,
-  edgeWeight:.95,distWeight:.16,spinMul:1.25,followBias:-.12
+  desc:'Coupe les angles, prépare ses enchaînements et se replace pour dominer le cadre.',
+  delay:275,kMul:.84,dispMul:.86,posProbMul:1.45,badThreshAdd:-4.5,minGainMul:.65,
+  bombeMul:.65,voleeBias:0,rouleBias:.72,pichMax:14.5,powerMul:1.00,marginAdd:.9,
+  edgeWeight:.95,distWeight:.13,cutMax:34,comboWeight:4.5,chainWeight:5.8,prisonPen:1.40,
+  spinMul:1.35,followBias:-.24,lobOver:false
  },
  meticuleux:{
   id:'meticuleux',nom:'Méticuleux',ico:'🎯',
-  desc:'Prend son temps, très précis, privilégie les coups sûrs et dosés.',
-  delay:380,kMul:.84,posProbMul:1.10,badThreshAdd:-2.0,minGainMul:.90,
-  bombeMul:.35,voleeBias:-.15,pichenetteMax:23,powerMul:.96,
-  edgeWeight:1.10,distWeight:.18,spinMul:1.15,followBias:-.18
+  desc:'Précision chirurgicale : pichenettes et roulés calibrés au millimètre, zéro déchet.',
+  delay:345,kMul:.68,dispMul:.70,posProbMul:1.20,badThreshAdd:-3.0,minGainMul:.82,
+  bombeMul:.25,voleeBias:-.25,rouleBias:.82,pichMax:15.0,powerMul:.98,marginAdd:.5,
+  edgeWeight:1.18,distWeight:.16,cutMax:27,comboWeight:3.2,chainWeight:4.0,prisonPen:1.70,
+  spinMul:1.20,followBias:-.28,lobOver:false
  },
  audacieux:{
   id:'audacieux',nom:'Audacieux',ico:'💥',
-  desc:'Tente les coups spectaculaires, bombes et rafles profondes.',
-  delay:210,kMul:1.02,posProbMul:.55,badThreshAdd:6.5,minGainMul:1.25,
-  bombeMul:2.60,voleeBias:.28,pichenetteMax:14,powerMul:1.05,
-  edgeWeight:.82,distWeight:.12,spinMul:1.10,followBias:.28
+  desc:'Coups spectaculaires : bombés sur les grappes, volées lobées et rafles profondes.',
+  delay:195,kMul:.96,dispMul:.98,posProbMul:.55,badThreshAdd:6.5,minGainMul:1.25,
+  bombeMul:3.40,voleeBias:.65,rouleBias:.18,pichMax:12.0,powerMul:1.07,marginAdd:1.9,
+  edgeWeight:.78,distWeight:.10,cutMax:24,comboWeight:6.8,chainWeight:2.4,prisonPen:.75,
+  spinMul:1.15,followBias:.30,lobOver:true
  },
  opportuniste:{
   id:'opportuniste',nom:'Opportuniste',ico:'🦊',
-  desc:'Chasse les sorties faciles près du bord et enchaîne les séries.',
-  delay:230,kMul:.92,posProbMul:1.05,badThreshAdd:-1.0,minGainMul:.85,
-  bombeMul:.95,voleeBias:0,pichenetteMax:22,powerMul:1.0,
-  edgeWeight:1.35,distWeight:.14,spinMul:1.05,followBias:-.05
+  desc:'Chasse les sorties faciles près du bord et enchaîne les séries implacables.',
+  delay:215,kMul:.78,dispMul:.82,posProbMul:1.12,badThreshAdd:-1.5,minGainMul:.80,
+  bombeMul:.95,voleeBias:.15,rouleBias:.55,pichMax:14.8,powerMul:1.01,marginAdd:1.0,
+  edgeWeight:1.55,distWeight:.12,cutMax:30,comboWeight:5.2,chainWeight:6.2,prisonPen:1.28,
+  spinMul:1.10,followBias:-.10,lobOver:false
  }
 };
 const AI_PROFILE_KEYS=Object.keys(AI_PROFILES);
@@ -2193,143 +2248,535 @@ function aiAct(){
  const gid=GID,prof=aiProfileOf(cur);
  setTimeout(()=>{if(gid!==GID||phase!=='ready'||!cur||!cur.ai||!shooter)return;mode==='order'?aiThrow():aiShoot()},prof.delay||240);
 }
-/* IA : niveau augmenté de +15 % (facteur de bruit x0,85) + profil de jeu. En Coupe du Cadre l'IA se renforce encore de 5 % par round (max 30 %). */
+/* Facteur de bruit d'exécution de l'IA (selon niveau, profil et progression tournoi/carrière) */
 function aiK(pl){
  const prof=aiProfileOf(pl||cur);
- const r=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi')?Math.min(.3,.05*Math.max(0,roundNo-1)):(cfg.prog&&CAR?Math.min(.27,.03*(CAR.lvl-1)):0);
- return .8*.85*(prof.kMul||1)/(1+r)*(cfg.diff>=1?.8*.45:1)*((typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi'&&TAIK[TR.rd])||1);
+ const diff=cfg.diff||0;
+ const r=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi')?Math.min(.32,.05*Math.max(0,roundNo-1)):(cfg.prog&&CAR?Math.min(.30,.035*(CAR.lvl-1)):0);
+ const tMul=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi'&&TAIK[TR.rd])||1;
+ const base=diff>=2?.46:(diff===1?.72:1.15);
+ return base*(prof.kMul||1)/(1+r)*Math.min(1.18,tMul);
 }
-/* l’IA corrige la dérive du vent sur les tirs aériens et le roulé */
-function aiAng(best,chosen,v){
- if(!WX.pw)return Math.atan2(best.uy,best.ux);
- if(chosen==='volee'||chosen==='bombe'){
-  const tf=chosen==='bombe'?BT:Math.min(.3,best.d/Math.max(80,v||100)),k=(cfg.diff>=1?.98:.78)*.5*tf*tf;
-  return Math.atan2(best.t.y-WX.ay*k-best.p[1],best.t.x-WX.ax*k-best.p[0]);
- }
- if(chosen==='roule'&&cfg.diff>=1){
-  const tf=Math.min(.75,best.d/Math.max(45,v||70)),k=(cfg.diff>=2?.95:.82)*.5*tf*tf;
-  return Math.atan2(best.t.y-WX.gy*2.4*k-best.p[1],best.t.x-WX.gx*2.4*k-best.p[0]);
- }
- return Math.atan2(best.uy,best.ux);
+/* Réduction maîtrisée de la dispersion aléatoire de fire()/landBall()/step() pour l'IA en Normal & Expert */
+function aiDispScale(pl){
+ const diff=cfg.diff||0;
+ if(diff<1)return 1;
+ const prof=aiProfileOf(pl||cur);
+ const r=(typeof TR!=='undefined'&&TR&&cfg.fmt==='tournoi')?Math.min(.25,.04*Math.max(0,roundNo-1)):(cfg.prog&&CAR?Math.min(.24,.03*(CAR.lvl-1)):0);
+ const base=diff>=2?.21:.44;
+ return Math.max(.14,Math.min(.92,base*(prof.dispMul||1)/(1+r)));
 }
-function aiChooseHit(best,chosen,v){
- if(cfg.diff<1||chosen==='bombe'||chosen==='volee')return{x:0,y:0,eff:0};
- const expert=cfg.diff>=2,prof=aiProfileOf(cur);
- let hy=0,hx=0;
- if(best.de<=7){
-  // Cible proche du bord : rétro pour freiner la bille tireuse et garder le contrôle
-  hy=expert?-.80:-.54;
- }else if(best.de>13){
-  // Cible profonde dans le cadre : coulé pour accompagner et pousser fort
-  hy=expert?.70:.43;
+/* Distance d'éjection depuis un point (tx,ty) dans la direction unitaire (ex,ey) */
+function aiExitDist(tx,ty,ex,ey){
+ let k=0;
+ while(k<62&&sd(tx+ex*k,ty+ey*k)<=OUTM)k+=.5;
+ return k;
+}
+/* Meilleure direction de sortie la plus proche du bord pour une cible (tx,ty) */
+function aiNearestExit(tx,ty){
+ let bestDe=99,bEx=0,bEy=-1;
+ for(let i=0;i<16;i++){
+  const a=i/16*6.283185,ex=Math.cos(a),ey=Math.sin(a);
+  const de=aiExitDist(tx,ty,ex,ey);
+  if(de<bestDe){bestDe=de;bEx=ex;bEy=ey;}
+ }
+ return{de:bestDe,ex:bEx,ey:bEy};
+}
+/* Vérifie si un segment (ax,ay)->(bx,by) touche un obstacle (autres billes / cailloux / flaques) */
+function aiPathHazards(ax,ay,bx,by,ignoreT,checkBalls){
+ let ballBlk=0,pebBlk=0,pudBlk=0;
+ if(checkBalls){
+  for(const o of B){
+   if(o===shooter||o===ignoreT)continue;
+   if(segDist(o.x,o.y,ax,ay,bx,by)<2*R+.22){ballBlk=1;break;}
+  }
+ }
+ if(OB&&OB.length){
+  for(const o of OB){
+   if(segDist(o.x,o.y,ax,ay,bx,by)<R+o.r+.25){pebBlk=1;break;}
+  }
+ }
+ if(PU&&PU.length){
+  for(const p of PU){
+   if(segDist(p.x,p.y,ax,ay,bx,by)<p.r+.35){pudBlk=1;break;}
+  }
+ }
+ return{ballBlk,pebBlk,pudBlk};
+}
+/* Simulation déterministe rapide d'un tir (approche + impact + glisse cible + repos tireur) */
+function aiSimShot(sx,sy,ang,v,chosen,eff,elev,target,hitOpt){
+ const t=TECHS[chosen]||TECHS.volee;
+ const dt=1/160,terFr=TER.fr*WX.fr,terMus=TER.mus*WX.mus;
+ let x=sx,y=sy,z=0,vx=0,vy=0,vz=0,wx=0,wy=0,voleeAir=false,landD=null,windLoss=0,bncN=0;
+ const uSpd=Math.min(1,v/(VMAX*t.spd));
+ const elevDeg=chosen==='volee'?voleeElevDeg(elev!=null?elev:4):0;
+ const rouleOver=chosen==='roule'?Math.max(0,(uSpd-.62)/.38):0;
+ if(chosen==='volee'){
+  const k=voleeLaunchKinematics(v,elevDeg);
+  vx=Math.cos(ang)*k.vxy;vy=Math.sin(ang)*k.vxy;vz=k.vz;z=Z0_VOLEE;voleeAir=true;
  }else{
-  // Zone intermédiaire : léger rétro maîtrisé
-  hy=expert?-.41:-.26;
+  vx=Math.cos(ang)*v;vy=Math.sin(ang)*v;wx=vx*(eff||0);wy=vy*(eff||0);
+  const rouleLift=rouleOver>0?G*(.024+.036*rouleOver):0;
+  z=rouleLift>0?.055:.05;vz=chosen==='bombe'?G*BT/2:(rouleLift||t.vz);
+ }
+ let hit=null,minDist=1e9,closestX=x,closestY=y;
+ const tx=target?target.x:null,ty=target?target.y:null;
+ for(let stepI=0;stepI<520;stepI++){
+  if(z>0||vz>0){
+   vz-=(voleeAir?G_VOLEE:G)*dt;z+=vz*dt;
+   if(z<=0&&vz<0){
+    const vin=-vz;z=0;vz=0;
+    if(voleeAir){
+     voleeAir=false;landD=Math.hypot(x-sx,y-sy);
+     const dm=voleeLandDamp(landD,elevDeg)*(1-windLoss*.50),sr=voleeRollSpin(elevDeg);
+     vx*=dm;vy*=dm;wx=vx*sr;wy=vy*sr;
+     const elevR=elevDeg/12,bncK=Math.max(TER.bnc,.16)*(.15+1.15*elevR);
+     if(elevR>.12&&vin>18&&bncK>.04){vz=vin*bncK;z=.02;bncN++;const bsr=Math.max(.22,sr-.18);wx=vx*bsr;wy=vy*bsr;}
+    }else if(chosen==='bombe'){
+     const rollMap={mouille:.32,sable:.48,terre:.64,paves:.76,allee:.82};
+     const baseDm=rollMap[TER.id]??.55,dm=bncN>0?Math.min(.92,baseDm+.22):baseDm;
+     vx*=dm;vy*=dm;const rSp=TER.id==='allee'||TER.id==='paves'?.88:.78;wx=vx*rSp;wy=vy*rSp;
+     // Choc d'onde de surface du Bombé sur la cible
+     if(!bncN&&target){
+      const ddx=tx-x,ddy=ty-y,dd=Math.hypot(ddx,ddy),rad=R*5.94;
+      if(dd>1e-3&&dd<rad){
+       const kw=(1-dd/rad)*vin*.40365;
+       const tvx0=(ddx/dd)*kw,tvy0=(ddy/dd)*kw;
+       const tSim=aiSimTargetRoll(tx,ty,tvx0,tvy0,tvx0*.5,tvy0*.5);
+       hit={tgDist:tSim.dist,tgOut:tSim.out,tgEndX:tSim.x,tgEndY:tSim.y,hitX:x,hitY:y,shIn:sd(x,y)<=-R*1.8};
+       break;
+      }
+     }
+     const bombeBncMap={mouille:0,sable:.08,terre:.24,paves:.44,allee:.50};
+     const bncK=bombeBncMap[TER.id]??TER.bnc,minVin=TER.id==='sable'?26:14;
+     if(vin>minVin&&bncK>.04){vz=vin*bncK*(bncN>0?.82:1.05);z=.02;bncN++;wx=vx*.68;wy=vy*.68;}
+    }else{
+     vx*=t.damp;vy*=t.damp;wx=vx*.6;wy=vy*.6;
+    }
+   }
+  }else{
+   vx+=SL.x*dt;vy+=SL.y*dt;
+   const dg=1-(TER.dr*1.5/INERT)*dt;vx*=dg;vy*=dg;wx*=dg;wy*=dg;
+   const pf=puddleF({x,y}),ux=vx-wx,uy=vy-wy,um=Math.hypot(ux,uy),kf=MUS*terMus*Math.min(pf,1.8)*G*dt;
+   if(um>3.5*kf){vx-=kf*ux/um;vy-=kf*uy/um;wx+=2.5*kf*ux/um;wy+=2.5*kf*uy/um;}
+   else{
+    vx=wx=(5*vx+2*wx)/7;vy=wy=(5*vy+2*wy)/7;
+    const sp=Math.hypot(vx,vy),dRun=Math.hypot(x-sx,y-sy);
+    const pichFade=chosen==='pichenette'?(1+4.4*Math.pow(Math.max(0,dRun-9.5)/12,1.65)):1;
+    const rouleRoll=chosen==='roule'?(dRun>20?.80:1.08):1;
+    const dec=AR*t.roll*rouleRoll*pichFade*terFr*pf*dt;
+    if(sp<=dec||sp<.28){vx=vy=wx=wy=0;break;}
+    const f=(sp-dec)/sp;vx*=f;vy*=f;wx=vx;wy=vy;
+   }
+  }
+  if(chosen==='roule'&&z<=.02&&(vx*vx+vy*vy>.09)){
+   const wvx=WX.pw?WX.ax*1.35:0,wvy=WX.pw?WX.ay*1.35:0,rvx=vx-wvx,rvy=vy-wvy,rm=Math.hypot(rvx,rvy);
+   if(rm>.25){
+    const cAir=.00055+(WX.pw?.00048*(WX.lvl||1):0),dv=Math.min(rm*.45,cAir*rm*rm*dt);
+    vx-=rvx/rm*dv;vy-=rvy/rm*dv;
+    if(WX.pw){const sp=Math.hypot(vx,vy)||1,head=Math.max(0,-(vx*WX.ax+vy*WX.ay)/sp);windLoss=Math.min(.32,windLoss+((cAir*rm*rm*.0012)+(head*.0045))*dt);}
+    else windLoss=Math.min(.14,windLoss+cAir*rm*rm*.0008*dt);
+   }
+  }
+  if(chosen==='volee'&&z>.02){
+   const wvx=WX.pw?WX.ax*1.85:0,wvy=WX.pw?WX.ay*1.85:0,rvx=vx-wvx,rvy=vy-wvy,rm=Math.hypot(rvx,rvy);
+   if(rm>.25){
+    const cAir=.00105+(WX.pw?.00095*(WX.lvl||1):0),dv=Math.min(rm*.45,cAir*rm*rm*dt);
+    vx-=rvx/rm*dv;vy-=rvy/rm*dv;
+    if(WX.pw){const sp=Math.hypot(vx,vy)||1,head=Math.max(0,-(vx*WX.ax+vy*WX.ay)/sp);windLoss=Math.min(.46,windLoss+((cAir*rm*rm*.0020)+(head*.0082))*dt);}
+    else windLoss=Math.min(.22,windLoss+cAir*rm*rm*.0013*dt);
+   }
+  }
+  if(WX.pw){
+   if(z>.02){const am=chosen==='volee'?1.55:1;vx+=WX.ax*am*dt;vy+=WX.ay*am*dt;}
+   else if(vx*vx+vy*vy>.25){const gm=chosen==='roule'?2.4:1;vx+=WX.gx*gm*dt;vy+=WX.gy*gm*dt;}
+  }
+  x+=vx*dt;y+=vy*dt;
+  if(x<R-MX||x>W+MX-R||y<R-MY||y>H+MY-R)break;
+  if(target){
+   const dx=tx-x,dy=ty-y,d2=dx*dx+dy*dy,d=Math.sqrt(d2);
+   if(d<minDist){minDist=d;closestX=x;closestY=y;}
+   if(z<=1.85*R&&d2+z*z<4*R*R&&d>1e-5){
+    const nx=dx/d,ny=dy/d,d3=Math.sqrt(d2+z*z),nx3=dx/d3,ny3=dy/d3,nz3=-z/d3;
+    const rSpd=Math.hypot(vx,vy)||1,relH=vx*nx+vy*ny,vn=vx*nx3+vy*ny3+vz*nz3;
+    if(vn>0||relH>0){
+     const dHit=Math.hypot(x-sx,y-sy);
+     const shAirHit=chosen==='volee'&&(voleeAir||z>.12);
+     const vTouchMul=chosen==='volee'&&landD!=null?(voleeTouchPowerMul(landD)*Math.max(.68,1-Math.max(0,dHit-landD)*.010)):1;
+     const airEnergy=shAirHit?Math.max(.66,1-.08-Math.min(.14,(z/(1.85*R))*.12)):1;
+     const diveBoost=chosen==='bombe'?(z<=.1?1.13:Math.min(1.31,TECHS.bombe.hit*.90)):chosen==='pichenette'?(dHit<=14.5?.86:Math.max(.35,.86-(dHit-14.5)*.036)):chosen==='roule'?((dHit<18?.58+dHit/18*.22:Math.min(1.02,.80+(dHit-18)/26*.22))*(1-windLoss)):chosen==='volee'?Math.min(1.12,TECHS.volee.hit*.92)*voleeElevPowerMul(elevDeg)*vTouchMul*airEnergy*(1-windLoss):1;
+     const cosA=Math.max(0,Math.min(1,relH/rSpd));
+     const hitY_=(chosen==='bombe'||chosen==='volee')?0:((hitOpt&&hitOpt.y)||0);
+     const nzTop=Math.max(-.75,Math.min(.92,((shAirHit?z:z)+Math.max(0,-vz)*.007)/(1.6*R)+hitY_*.38));
+     const shClose=Math.max(0,Math.min(1,(11-dHit)/9)),slowClose=Math.max(0,Math.min(1,(38-rSpd)/30))*.55,closeK=Math.max(shClose,slowClose);
+     const eMat=.93*.81*Math.max(.78,1-rSpd/1350)*(1-.62*closeK);
+     const topDamp=nzTop>.16?Math.max(.20,1-.84*(nzTop-.16)/.76):(nzTop<-.08?1.05:1);
+     const cutK=Math.pow(cosA,.85),vnEff=Math.max(vn,relH*.85);
+     const jNorm=((1+eMat)*vnEff/2)*diveBoost*(.22+.78*cutK)*.88;
+     const tgResist=(1-.162*closeK)*.99,atDrag=1-.14*closeK;
+     const jTg=jNorm*topDamp*tgResist,jAt=jNorm*(nzTop>.16?(.62+.38*topDamp):1)*atDrag;
+     const tvx=nx*jTg,tvy=ny*jTg;
+     const svx=vx-nx*jAt,svy=vy-ny*jAt;
+     const tSim=aiSimTargetRoll(tx,ty,tvx,tvy,0,0);
+     const sSim=aiSimTargetRoll(x,y,svx,svy,wx,wy,t.roll);
+     hit={tgDist:tSim.dist,tgOut:tSim.out,tgEndX:tSim.x,tgEndY:tSim.y,shEndX:sSim.x,shEndY:sSim.y,shIn:sd(sSim.x,sSim.y)<=-R*1.8,cosA,vImpact:rSpd,dHit};
+     break;
+    }
+   }
+  }
+ }
+ return{endX:x,endY:y,hit,minDist,closestX,closestY,landD};
+}
+/* Simulation rapide du roulé d'une bille après choc (sans aléa) */
+function aiSimTargetRoll(x0,y0,vx,vy,wx,wy,rollMul){
+ const dt=1/120,terFr=TER.fr*WX.fr,terMus=TER.mus*WX.mus,rm=rollMul||1;
+ let x=x0,y=y0;
+ for(let i=0;i<360;i++){
+  vx+=SL.x*dt;vy+=SL.y*dt;
+  const dg=1-(TER.dr*1.5/INERT)*dt;vx*=dg;vy*=dg;wx*=dg;wy*=dg;
+  const pf=puddleF({x,y}),ux=vx-wx,uy=vy-wy,um=Math.hypot(ux,uy),kf=MUS*terMus*Math.min(pf,1.8)*G*dt;
+  if(um>3.5*kf){vx-=kf*ux/um;vy-=kf*uy/um;wx+=2.5*kf*ux/um;wy+=2.5*kf*uy/um;}
+  else{
+   vx=wx=(5*vx+2*wx)/7;vy=wy=(5*vy+2*wy)/7;
+   const sp=Math.hypot(vx,vy),dec=AR*rm*terFr*pf*dt;
+   if(sp<=dec||sp<.32)break;
+   const f=(sp-dec)/sp;vx*=f;vy*=f;wx=vx;wy=vy;
+  }
+  if(WX.pw&&vx*vx+vy*vy>.25){vx+=WX.gx*dt;vy+=WX.gy*dt;}
+  x+=vx*dt;y+=vy*dt;
+  if(x<R-MX||x>W+MX-R||y<R-MY||y>H+MY-R)break;
+ }
+ return{x,y,dist:Math.hypot(x-x0,y-y0),out:sd(x,y)>OUTM};
+}
+/* Effet (rétro / coulé / latéral) intelligent selon cible, profil et sécurité */
+function aiChooseHit(cand,chosen,v,prof){
+ prof=prof||aiProfileOf(cur);
+ if(cfg.diff<1||chosen==='bombe'||chosen==='volee')return{x:0,y:0,eff:0};
+ const expert=cfg.diff>=2;
+ let hy=0,hx=0;
+ if(cand.de<=7.5){
+  // Cible proche du bord : rétro pour freiner la bille tireuse hors du cadre et contrôler le placement
+  hy=expert?-.76:-.52;
+ }else if(cand.de>13.5){
+  // Cible profonde : coulé pour accompagner et traverser le cadre sans rester prisonnière
+  hy=expert?.66:.44;
+ }else{
+  hy=expert?-.34:-.22;
  }
  hy=Math.max(-1,Math.min(1,(hy+(prof.followBias||0))*(prof.spinMul||1)));
- // Effet latéral léger en Normal/Expert si un vent latéral ou un angle de dégagement est favorable
  if(WX.pw&&chosen!=='pichenette'){
-  const cross=best.ux*WX.ay-best.uy*WX.ax;
+  const cross=cand.ux*WX.ay-cand.uy*WX.ax;
   hx=Math.max(-.42,Math.min(.42,-cross*(expert?.014:.008)*(prof.spinMul||1)));
- }else if(expert){
-  const toCx=FR.cx-best.t.x,toCy=FR.cy-best.t.y,side=best.ux*toCy-best.uy*toCx;
-  hx=Math.max(-.32,Math.min(.32,(side>=0?-.22:.22)*(prof.spinMul||1)));
+ }else if(expert||prof.id==='tactique'){
+  const toCx=FR.cx-cand.t.x,toCy=FR.cy-cand.t.y,side=cand.ux*toCy-cand.uy*toCx;
+  hx=Math.max(-.34,Math.min(.34,(side>=0?-.22:.22)*(prof.spinMul||1)));
  }
  const t=TECHS[chosen]||TECHS.volee,maxV=VMAX*t.spd||1,pRatio=Math.max(0,Math.min(1,(v||0)/maxV));
- const powerScale=0.30+0.80*Math.pow(pRatio,0.85);
+ const powerScale=.30+.80*Math.pow(pRatio,.85);
  const eff=Math.max(-1,Math.min(1,hy*powerScale));
  return{x:hx,y:hy,eff};
 }
+/* Résout vitesse et angle compensé (vent + pente) pour une technique et un coup donnés */
+function aiSolveShot(sx,sy,cand,chosen,prof){
+ const diff=cfg.diff||0;
+ const t=TECHS[chosen]||TECHS.volee;
+ const vmaxT=VMAX*t.spd;
+ const aimX=cand.gx!=null?cand.gx:cand.t.x,aimY=cand.gy!=null?cand.gy:cand.t.y;
+ const baseAng=Math.atan2(aimY-sy,aimX-sx);
+
+ // Cas Bombé : atterrissage précis juste derrière la cible/grappe pour projeter vers le bord
+ if(chosen==='bombe'){
+  const dropX=cand.dropX!=null?cand.dropX:(cand.t.x-cand.ex*1.85);
+  const dropY=cand.dropY!=null?cand.dropY:(cand.t.y-cand.ey*1.85);
+  const leadK=diff>=2?.96:(diff===1?.86:.65);
+  const wxOff=.5*BT*BT*leadK;
+  const rx=dropX-(WX.pw?WX.ax*wxOff:0)-sx,ry=dropY-(WX.pw?WX.ay*wxOff:0)-sy;
+  const dd=Math.hypot(rx,ry);
+  const v=Math.max(26,Math.min(vmaxT,dd/BT));
+  const ang=Math.atan2(ry,rx);
+  const sim=aiSimShot(sx,sy,ang,v,'bombe',0,0,cand.t,{x:0,y:0});
+  return{ok:true,out:!!(sim.hit&&sim.hit.tgOut)||cand.cluster>=2,v,ang,elev:0,hit:{x:0,y:0,eff:0},sim};
+ }
+
+ // Élévation optimale pour la Volée : atterrir près devant la cible (ou lober un obstacle)
+ let elev=0;
+ if(chosen==='volee'){
+  if(cand.needLob){
+   elev=Math.round(Math.max(7,Math.min(11,6+cand.d*.14)));
+  }else{
+   elev=Math.round(Math.max(2,Math.min(10,2.5+cand.d*.13-(cand.de>14?1.5:0)+(prof.id==='audacieux'?1.5:0))));
+  }
+ }
+
+ // Marge de sécurité de sortie (plus généreuse pour Impulsif/Audacieux)
+ const exitMargin=Math.max(2.2,(diff>=2?3.6:(diff===1?3.3:2.8))+(prof.marginAdd||0));
+ const wantDist=cand.de+OUTM+exitMargin;
+
+ // Estimation initiale de l'effet
+ const estH=aiChooseHit(cand,chosen,vmaxT*.72,prof);
+ const eff0=(chosen==='volee')?0:estH.eff;
+
+ // Bisection rapide sur la vitesse v (8 étapes en Expert, 7 en Normal, 5 en Facile)
+ let ang=baseAng;
+ const nIter=diff>=2?8:(diff===1?7:5);
+ let lo=24,hi=vmaxT,solV=hi,solSim=null;
+ for(let it=0;it<nIter;it++){
+  const mid=(lo+hi)*.5;
+  const sim=aiSimShot(sx,sy,ang,mid,chosen,eff0,elev,cand.t,estH);
+  if(sim.hit&&sim.hit.tgOut&&sim.hit.tgDist>=wantDist){
+   solV=mid;solSim=sim;hi=mid;
+  }else if(sim.hit&&sim.hit.tgOut&&!solSim){
+   solV=mid;solSim=sim;lo=mid;
+  }else{
+   lo=mid;
+  }
+ }
+ if(!solSim){
+  solV=hi;
+  solSim=aiSimShot(sx,sy,ang,solV,chosen,eff0,elev,cand.t,estH);
+ }
+
+ // Correction itérative de l'angle pour vent + pente (SL) en Normal et Expert
+ if(diff>=1&&(WX.pw||Math.hypot(SL.x,SL.y)>1.2)){
+  const passes=diff>=2?2:1;
+  let corrX=aimX,corrY=aimY;
+  for(let p=0;p<passes;p++){
+   // Mesure la dérive transversale réelle à la distance exacte du point de visée
+   const dRef=Math.max(2,Math.hypot(aimX-sx,aimY-sy));
+   const refT=aiSimApproachAtDist(sx,sy,ang,solV,chosen,eff0,elev,dRef);
+   if(refT){
+    const errX=refT.x-aimX,errY=refT.y-aimY;
+    const damp=diff>=2?.95:.82;
+    corrX-=errX*damp;corrY-=errY*damp;
+    ang=Math.atan2(corrY-sy,corrX-sx);
+   }
+  }
+  solSim=aiSimShot(sx,sy,ang,solV,chosen,eff0,elev,cand.t,estH);
+ }
+
+ // Ajustement final selon powerMul du profil et revérification de l'effet
+ const finalV=Math.max(24,Math.min(vmaxT,solV*(prof.powerMul||1)));
+ const finalH=aiChooseHit(cand,chosen,finalV,prof);
+ const canOut=!!(solSim&&solSim.hit&&solSim.hit.tgOut);
+ const shIn=!!(solSim&&solSim.hit&&solSim.hit.shIn);
+ return{ok:!!(solSim&&solSim.hit),out:canOut,shIn,v:finalV,ang,elev,hit:finalH,sim:solSim};
+}
+/* Mesure où passe la bille tireuse à une distance parcourue dTarget (pour compenser vent + pente) */
+function aiSimApproachAtDist(sx,sy,ang,v,chosen,eff,elev,dTarget){
+ const t=TECHS[chosen]||TECHS.volee,dt=1/140,terFr=TER.fr*WX.fr,terMus=TER.mus*WX.mus;
+ let x=sx,y=sy,z=0,vx=0,vy=0,vz=0,wx=0,wy=0,voleeAir=false,landD=null,windLoss=0;
+ const uSpd=Math.min(1,v/(VMAX*t.spd));
+ const elevDeg=chosen==='volee'?voleeElevDeg(elev!=null?elev:4):0;
+ const rouleOver=chosen==='roule'?Math.max(0,(uSpd-.62)/.38):0;
+ if(chosen==='volee'){
+  const k=voleeLaunchKinematics(v,elevDeg);vx=Math.cos(ang)*k.vxy;vy=Math.sin(ang)*k.vxy;vz=k.vz;z=Z0_VOLEE;voleeAir=true;
+ }else{
+  vx=Math.cos(ang)*v;vy=Math.sin(ang)*v;wx=vx*(eff||0);wy=vy*(eff||0);
+  const rouleLift=rouleOver>0?G*(.024+.036*rouleOver):0;
+  z=rouleLift>0?.055:.05;vz=chosen==='bombe'?G*BT/2:(rouleLift||t.vz);
+ }
+ for(let i=0;i<420;i++){
+  if(z>0||vz>0){
+   vz-=(voleeAir?G_VOLEE:G)*dt;z+=vz*dt;
+   if(z<=0&&vz<0){
+    z=0;vz=0;
+    if(voleeAir){voleeAir=false;landD=Math.hypot(x-sx,y-sy);const dm=voleeLandDamp(landD,elevDeg)*(1-windLoss*.5),sr=voleeRollSpin(elevDeg);vx*=dm;vy*=dm;wx=vx*sr;wy=vy*sr;}
+    else{vx*=t.damp;vy*=t.damp;wx=vx*.6;wy=vy*.6;}
+   }
+  }else{
+   vx+=SL.x*dt;vy+=SL.y*dt;
+   const dg=1-(TER.dr*1.5/INERT)*dt;vx*=dg;vy*=dg;wx*=dg;wy*=dg;
+   const pf=puddleF({x,y}),ux=vx-wx,uy=vy-wy,um=Math.hypot(ux,uy),kf=MUS*terMus*Math.min(pf,1.8)*G*dt;
+   if(um>3.5*kf){vx-=kf*ux/um;vy-=kf*uy/um;wx+=2.5*kf*ux/um;wy+=2.5*kf*uy/um;}
+   else{
+    vx=wx=(5*vx+2*wx)/7;vy=wy=(5*vy+2*wy)/7;
+    const sp=Math.hypot(vx,vy),dRun=Math.hypot(x-sx,y-sy);
+    const pichFade=chosen==='pichenette'?(1+4.4*Math.pow(Math.max(0,dRun-9.5)/12,1.65)):1;
+    const rouleRoll=chosen==='roule'?(dRun>20?.80:1.08):1;
+    const dec=AR*t.roll*rouleRoll*pichFade*terFr*pf*dt;
+    if(sp<=dec||sp<.28)return null;
+    const f=(sp-dec)/sp;vx*=f;vy*=f;wx=vx;wy=vy;
+   }
+  }
+  if(chosen==='roule'&&z<=.02&&(vx*vx+vy*vy>.09)){
+   const wvx=WX.pw?WX.ax*1.35:0,wvy=WX.pw?WX.ay*1.35:0,rvx=vx-wvx,rvy=vy-wvy,rm=Math.hypot(rvx,rvy);
+   if(rm>.25){const cAir=.00055+(WX.pw?.00048*(WX.lvl||1):0),dv=Math.min(rm*.45,cAir*rm*rm*dt);vx-=rvx/rm*dv;vy-=rvy/rm*dv;}
+  }
+  if(chosen==='volee'&&z>.02){
+   const wvx=WX.pw?WX.ax*1.85:0,wvy=WX.pw?WX.ay*1.85:0,rvx=vx-wvx,rvy=vy-wvy,rm=Math.hypot(rvx,rvy);
+   if(rm>.25){const cAir=.00105+(WX.pw?.00095*(WX.lvl||1):0),dv=Math.min(rm*.45,cAir*rm*rm*dt);vx-=rvx/rm*dv;vy-=rvy/rm*dv;}
+  }
+  if(WX.pw){
+   if(z>.02){const am=chosen==='volee'?1.55:1;vx+=WX.ax*am*dt;vy+=WX.ay*am*dt;}
+   else if(vx*vx+vy*vy>.25){const gm=chosen==='roule'?2.4:1;vx+=WX.gx*gm*dt;vy+=WX.gy*gm*dt;}
+  }
+  x+=vx*dt;y+=vy*dt;
+  if(Math.hypot(x-sx,y-sy)>=dTarget)return{x,y};
+ }
+ return null;
+}
+/* Lancer d'ordre de jeu calibré par simulation physique */
 function aiThrow(){
- const K=aiK(),sg=[.1,.06,.03][cfg.diff]*K,sa=[4,2,1][cfg.diff]*K*Math.PI/180;
- const d=shooter.y-LY-.5;
- // Compensation de la résistance de l'air / vent de face en roulé (à partir de Normal)
- const headW=WX.pw?Math.max(0,WX.ay):0;
- const windBoost=cfg.diff>=1?(1+0.08+headW*0.0085):1;
- const v=Math.sqrt(Math.max(0,2*AR*TECHS.roule.roll*(TER.fr*WX.fr)*d))*windBoost*(1+gs()*sg);
+ const diff=cfg.diff||0,prof=aiProfileOf(cur),K=aiK();
+ const sg=[.09,.036,.016][diff]*K,sa=[3.4,1.1,.45][diff]*K*Math.PI/180;
+ const dTarget=Math.max(4,shooter.y-LY-.4);
+ const aiH=diff>=1?{x:0,y:diff>=2?-.32:-.20}:{x:0,y:0};
+ const eff=diff>=1?aiH.y*.48:0;
+ let lo=16,hi=VMAX*TECHS.roule.spd,bestV=hi;
+ if(diff>=1){
+  for(let it=0;it<9;it++){
+   const mid=(lo+hi)*.5;
+   const sim=aiSimShot(shooter.x,shooter.y,-Math.PI/2,mid,'roule',eff,0,null,aiH);
+   const stopY=sim.endY;
+   if(stopY<=LY+.35){bestV=mid;hi=mid;}else{lo=mid;}
+  }
+  // Léger ajustement de l'angle contre vent latéral et pente
+  const sim0=aiSimShot(shooter.x,shooter.y,-Math.PI/2,bestV,'roule',eff,0,null,aiH);
+  const dxErr=sim0.endX-shooter.x;
+  const corrAng=-Math.PI/2+Math.max(-.18,Math.min(.18,dxErr/Math.max(18,dTarget)*(diff>=2?.9:.72)));
+  setTech('roule');
+  if(typeof syncHitUI==='function')syncHitUI(aiH,0);
+  fire(corrAng+gs()*sa,Math.min(VMAX*TECHS.roule.spd,bestV*(1+gs()*sg)),eff,'roule',aiH,0);
+  return;
+ }
+ const v=Math.sqrt(Math.max(0,2*AR*TECHS.roule.roll*(TER.fr*WX.fr)*dTarget))*(1+gs()*sg);
  setTech('roule');
- const aiH=cfg.diff>=1?{x:0,y:cfg.diff>=2?-.35:-.22}:{x:0,y:0};
- const eff=cfg.diff>=1?aiH.y*.55:0;
- if(typeof syncHitUI==='function')syncHitUI(aiH);
- fire(-Math.PI/2+gs()*sa,Math.min(v,VMAX),eff,'roule',aiH);
+ if(typeof syncHitUI==='function')syncHitUI(aiH,0);
+ fire(-Math.PI/2+gs()*sa,Math.min(v,VMAX),eff,'roule',aiH,0);
 }
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
-/* Évalue le meilleur tir direct possible depuis une position [px,py] */
-function aiEvalSpot(px,py,targets,prof){
+/* Évalue le meilleur tir (direct ou coupé) possible depuis une position [px,py] */
+function aiEvalSpot(px,py,targets,prof,allowCut){
  prof=prof||aiProfileOf(cur);
+ const diff=cfg.diff||0;
+ const useCut=allowCut!==false&&diff>=1&&(prof.cutMax||0)>=12;
+ const minCosCut=Math.cos((diff>=2?Math.min(36,prof.cutMax||26):Math.min(28,prof.cutMax||22))*Math.PI/180);
  let best=null;
  for(const t of targets){
+  // 1) Tir direct plein fouet
   const dx=t.x-px,dy=t.y-py,d=Math.hypot(dx,dy);
   if(d<1e-3)continue;
   const ux=dx/d,uy=dy/d;
-  let bad=0;
-  for(const o of B)if(o!==t&&o!==shooter&&segDist(o.x,o.y,px,py,t.x,t.y)<2*R+.25){bad=1e3;break;}
-  const de=(()=>{let k=0;while(k<60&&sd(t.x+ux*k,t.y+uy*k)<0)k+=.5;return k})();
-  const sc=de*(prof.edgeWeight||1)+(prof.distWeight||.15)*d+bad;
-  if(!best||sc<best.sc)best={sc,d,ux,uy,de,t,bad};
+  const hz=aiPathHazards(px,py,t.x,t.y,t,true);
+  const de=aiExitDist(t.x,t.y,ux,uy);
+  // Bonus combo si une autre bille est dans la ligne de sortie
+  let combo=0;
+  for(const o of B){
+   if(o===t||o===shooter)continue;
+   const odx=o.x-t.x,ody=o.y-t.y,proj=odx*ux+ody*uy;
+   if(proj>0&&proj<de+4&&Math.abs(odx*uy-ody*ux)<2.1*R)combo++;
+  }
+  const hazPen=(hz.ballBlk?1e3:0)+(hz.pebBlk?(prof.lobOver?4.5:22):0)+(hz.pudBlk?4.2:0);
+  const sc=de*(prof.edgeWeight||1)+(prof.distWeight||.13)*d+hazPen-combo*(prof.comboWeight||4);
+  if(!best||sc<best.sc){
+   best={sc,d,ux,uy,ex:ux,ey:uy,gx:t.x-ux*2*R,gy:t.y-uy*2*R,cosA:1,de,t,bad:hz.ballBlk?1e3:0,pebBlk:hz.pebBlk,pudBlk:hz.pudBlk,combo,isCut:false,needLob:!!(hz.pebBlk||(hz.ballBlk&&prof.lobOver))};
+  }
+  // 2) Coup coupé vers le bord le plus proche (en Normal & Expert)
+  if(useCut&&de>6.5){
+   const ne=aiNearestExit(t.x,t.y);
+   if(ne.de+2.8<de){
+    const gx=t.x-ne.ex*2*R,gy=t.y-ne.ey*2*R;
+    const gdx=gx-px,gdy=gy-py,gd=Math.hypot(gdx,gdy);
+    if(gd>2.2){
+     const gux=gdx/gd,guy=gdy/gd,cosA=gux*ne.ex+guy*ne.ey;
+     if(cosA>=minCosCut){
+      const hzC=aiPathHazards(px,py,gx,gy,t,true);
+      if(!hzC.ballBlk){
+       let comboC=0;
+       for(const o of B){
+        if(o===t||o===shooter)continue;
+        const odx=o.x-t.x,ody=o.y-t.y,proj=odx*ne.ex+ody*ne.ey;
+        if(proj>0&&proj<ne.de+4&&Math.abs(odx*ne.ey-ody*ne.ex)<2.1*R)comboC++;
+       }
+       const cutPen=(1-cosA)*(diff>=2?13:18);
+       const hazC=(hzC.pebBlk?(prof.lobOver?5:24):0)+(hzC.pudBlk?4.2:0);
+       const scC=ne.de*(prof.edgeWeight||1)+(prof.distWeight||.13)*gd+cutPen+hazC-comboC*(prof.comboWeight||4);
+       if(!best||scC<best.sc){
+        best={sc:scC,d:gd,ux:gux,uy:guy,ex:ne.ex,ey:ne.ey,gx,gy,cosA,de:ne.de,t,bad:0,pebBlk:hzC.pebBlk,pudBlk:hzC.pudBlk,combo:comboC,isCut:true,needLob:!!hzC.pebBlk};
+       }
+      }
+     }
+    }
+   }
+  }
  }
  return best;
+}
+
+/* Recherche de grappe idéale pour un Bombé dévastateur (spécialité Audacieux & cibles groupées/bloquées) */
+function aiFindBombeCluster(sx,sy,T0,prof){
+ if(!techOK('bombe')||T0.length<1)return null;
+ const diff=cfg.diff||0;
+ if(diff<1)return null;
+ let bestC=null;
+ const rad=R*5.5;
+ for(const t of T0){
+  const ne=aiNearestExit(t.x,t.y);
+  // Point d'impact juste derrière la cible vers l'intérieur pour projeter vers le bord le plus proche
+  const dropX=t.x-ne.ex*1.95,dropY=t.y-ne.ey*1.95;
+  const dist=Math.hypot(dropX-sx,dropY-sy);
+  if(dist<9||dist>VMAX*TECHS.bombe.spd*BT*.94)continue;
+  let cnt=0,nearEdge=0;
+  for(const o of T0){
+   const od=Math.hypot(o.x-dropX,o.y-dropY);
+   if(od<rad){
+    cnt++;
+    if(aiNearestExit(o.x,o.y).de<11)nearEdge++;
+   }
+  }
+  const score=cnt*9+nearEdge*5-ne.de*.5;
+  if((cnt>=2||prof.id==='audacieux')&&(!bestC||score>bestC.score)){
+   bestC={t,dropX,dropY,ex:ne.ex,ey:ne.ey,de:ne.de,d:dist,cluster:cnt,nearEdge,score};
+  }
+ }
+ return bestC;
 }
 
 /* Réflexion tactique : pousser sa bille vers un meilleur spot pour la prochaine séance */
 function aiFindPositioning(curBest,T0){
  const diff=cfg.diff||0,prof=aiProfileOf(cur);
- // Probabilité de réfléchir au placement tactique selon le niveau et le profil
- const thinkProb=Math.min(.99,([.28,.82,.99][diff]||.28)*(prof.posProbMul||1));
+ const thinkProb=Math.min(.99,([.26,.86,.99][diff]||.26)*(prof.posProbMul||1));
  if(Math.random()>thinkProb)return null;
 
- // Seuil à partir duquel le tir direct est jugé trop risqué / peu rentable
- const badThreshold=Math.max(9,([32,18.5,13.5][diff]||22)+(prof.badThreshAdd||0));
- const minGain=Math.max(2.5,([11,6.2,3.8][diff]||8)*(prof.minGainMul||1));
+ const badThreshold=Math.max(8.5,([30,17.5,13.0][diff]||20)+(prof.badThreshAdd||0));
+ const minGain=Math.max(2.2,([10.5,5.5,3.5][diff]||7.5)*(prof.minGainMul||1));
  const isBlocked=curBest.bad>0;
- const isPoorShot=isBlocked||curBest.sc>badThreshold||(diff>=2&&curBest.de>11.0&&curBest.d>21);
+ const isPoorShot=isBlocked||curBest.sc>badThreshold||(diff>=2&&curBest.de>11.5&&curBest.d>22);
  if(!isPoorShot)return null;
 
- // Finesse de recherche selon le niveau (nombre d'angles et distances autour du cadre)
- const nAng=[14,32,48][diff]||14;
- const margins=diff>=2?[4.2,7.2,11.0]:(diff===1?[5.0,8.8]:[6.5]);
- const maxPush=[38,64,88][diff]||45;
+ const nAng=[16,36,56][diff]||16;
+ const margins=diff>=2?[4.5,7.2,10.8]:(diff===1?[5.2,8.8]:[6.5]);
+ const maxPush=[40,68,90][diff]||45;
 
  let bestSpot=null;
  for(let k=0;k<nAng;k++){
-  const a=(k/nAng)*6.2832;
-  const c=Math.cos(a),s=Math.sin(a);
+  const a=(k/nAng)*6.283185,c=Math.cos(a),s=Math.sin(a);
   for(const m of margins){
    let distC=1;
    while(distC<90&&sd(FR.cx+c*distC,FR.cy+s*distC)<m)distC+=.8;
    const sx=FR.cx+c*distC,sy=FR.cy+s*distC;
    if(sx<=R+2||sx>=W-R-2||sy<=R+2||sy>=H-R-2)continue;
-   if(sd(sx,sy)<R+1.2)continue; // rester bien hors du cadre
+   if(sd(sx,sy)<R+1.4)continue;
 
    const dMove=Math.hypot(sx-shooter.x,sy-shooter.y);
    if(dMove<5||dMove>maxPush)continue;
 
-   // Vérifier que le chemin de poussée est libre de toute bille
-   let pathBlocked=false;
-   for(const o of B){
-    if(o===shooter)continue;
-    if(segDist(o.x,o.y,shooter.x,shooter.y,sx,sy)<2*R+.55){pathBlocked=true;break;}
-   }
-   if(pathBlocked)continue;
+   const hz=aiPathHazards(shooter.x,shooter.y,sx,sy,null,true);
+   if(hz.ballBlk||hz.pebBlk)continue;
 
-   // Évaluer la qualité du prochain tir depuis ce futur spot
-   const fut=aiEvalSpot(sx,sy,T0,prof);
+   const fut=aiEvalSpot(sx,sy,T0,prof,diff>=1);
    if(!fut||fut.bad>0)continue;
 
-   // En Expert ou profil Tactique, valoriser aussi un deuxième angle de tir disponible (plan B) et une distance idéale
-   let bonus=0;
-   if(diff>=2||prof.id==='tactique'){
-    if(fut.d>=7&&fut.d<=24)bonus-=1.8;
+   let bonus=hz.pudBlk?2.5:0;
+   if(diff>=1&&(diff>=2||prof.id==='tactique'||prof.id==='opportuniste')){
+    if(fut.d>=6.5&&fut.d<=22)bonus-=2.2;
     let clearCount=0;
     for(const t of T0){
-     let blk=false;
-     for(const o of B)if(o!==t&&o!==shooter&&segDist(o.x,o.y,sx,sy,t.x,t.y)<2*R+.25){blk=true;break;}
-     if(!blk)clearCount++;
+     if(!aiPathHazards(sx,sy,t.x,t.y,t,true).ballBlk)clearCount++;
     }
-    bonus-=Math.min(2,clearCount-1)*1.1;
+    bonus-=Math.min(3,clearCount-1)*1.2;
    }
-   // Léger coût de déplacement pour préférer un placement court et sûr
-   const movePen=dMove*(diff>=2?.045:.07);
+   const movePen=dMove*(diff>=2?.04:.065);
    const spotSc=fut.sc+movePen+bonus;
    const gain=curBest.sc-spotSc;
 
@@ -2341,73 +2788,201 @@ function aiFindPositioning(curBest,T0){
  return bestSpot;
 }
 
-function aiShoot(){
- const prof=aiProfileOf(cur);
- const T0=B.filter(b=>!b.shot),pos=[],T=T0.length&&Math.random()<[.52,.30,.15][cfg.diff]*aiK()?[T0[Math.floor(Math.random()*T0.length)]]:T0;
- if(canPlace&&!cur.last){for(let k=0;k<48;k++)for(const m of[6.5,10]){const a=k/48*6.2832,c=Math.cos(a),s=Math.sin(a),t=(()=>{let k=1;while(k<90&&sd(FR.cx+c*k,FR.cy+s*k)<m)k+=.5;return k})(),x=FR.cx+c*t,y=FR.cy+s*t;
-  if(x>R+1&&x<W-R-1&&y>R+1&&y<H-R-1)pos.push([x,y,m])}}else pos.push([shooter.x,shooter.y,0]);
- let best=null;
- for(const p of pos)for(const t of T){
-  const dx=t.x-p[0],dy=t.y-p[1],d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d;
-  let bad=0;for(const o of B)if(o!==t&&o!==shooter&&segDist(o.x,o.y,p[0],p[1],t.x,t.y)<2*R+.2)bad=1e3;
-  const de=(()=>{let k=0;while(k<60&&sd(t.x+ux*k,t.y+uy*k)<0)k+=.5;return k})();
-  const sc=de*(prof.edgeWeight||1)+(prof.distWeight||.15)*d+bad+(p[2]>8?2:0);
-  if(!best||sc<best.sc)best={sc,p,d,ux,uy,de,t,bad};
+/* Choix de la meilleure technique exécutable pour un coup candidat (avec vérification physique) */
+function aiPickAndSolve(sx,sy,cand,T0,prof){
+ const diff=cfg.diff||0;
+ const choices=[];
+ // 1. Pichenette (excellente précision à courte portée)
+ if(techOK('pichenette')&&!cand.needLob&&cand.d<=(prof.pichMax||14.5)&&cand.de<=14){
+  choices.push('pichenette');
  }
+ // 2. Roulé dosé (contrôle + effet, idéal moyenne/longue distance sans obstacle)
+ if(techOK('roule')&&!cand.needLob){
+  choices.push('roule');
+ }
+ // 3. À la volée (puissance, terrain lourd/mouillé, ou lob par-dessus un obstacle)
+ if(techOK('volee')){
+  choices.push('volee');
+ }
+ // 4. Bombé (si bloqué ou grappe)
+ if(techOK('bombe')&&(cand.bad>0||cand.needLob||(prof.bombeMul||1)>=1.4)){
+  choices.push('bombe');
+ }
+ if(!choices.length){const fb=TALL.find(techOK)||'volee';choices.push(fb);}
+
+ let bestPlan=null;
+ for(const ch of choices){
+  const sol=aiSolveShot(sx,sy,cand,ch,prof);
+  if(!sol)continue;
+  let score=0;
+  // Priorité absolue : la technique doit réellement pouvoir sortir la cible
+  if(!sol.out)score+=48;
+  // Préférence de précision intrinsèque de la technique à cette vitesse
+  const tObj=TECHS[ch]||TECHS.volee;
+  const uSpd=sol.v/(VMAX*tObj.spd);
+  score+=tObj.err*3.2;
+  if(ch==='roule'&&uSpd>.66)score+=(uSpd-.66)*18; // évite le roulé en sur-vitesse imprécis
+  if(ch==='pichenette'&&cand.d<=13.5&&sol.out)score-=4.5; // pichenette laser à bout portant
+  if(ch==='roule'&&cand.d>=13&&cand.d<=42&&uSpd<=.72&&sol.out)score-=3.2*(prof.rouleBias||.45);
+  if(ch==='volee'){
+   if(TER.id==='mouille'||cand.de>13)score-=2.4;
+   if(cand.needLob)score-=10;
+   score-=3.8*(prof.voleeBias||0);
+  }
+  if(ch==='bombe'){
+   score+=5.5-2.6*(prof.bombeMul||1);
+   if(cand.bad>0)score-=14;
+  }
+  // Pénalité si la bille tireuse risque de rester prisonnière (sauf Sans-dam si c'est une sortie)
+  if(sol.shIn){
+   if(!sol.out)score+=22*(prof.prisonPen||1);
+   else if(prof.id==='audacieux')score-=1.5; // l'audacieux adore le Sans-dam !
+  }
+  // Bonus d'enchaînement (2e coup facile depuis la position finale du tireur)
+  if(diff>=1&&sol.out&&!sol.shIn&&T0.length>1&&sol.sim&&sol.sim.hit&&sol.sim.hit.shEndX!=null){
+   const restT=T0.filter(b=>b!==cand.t);
+   const nx=aiEvalSpot(sol.sim.hit.shEndX,sol.sim.hit.shEndY,restT,prof,false);
+   if(nx&&nx.bad===0&&nx.de<=10){
+    score-=(prof.chainWeight||2.5)*Math.max(.3,1-nx.de/13);
+   }
+  }
+  if(!bestPlan||score<bestPlan.score){
+   bestPlan={tech:ch,sol,score};
+  }
+ }
+ return bestPlan;
+}
+
+function aiShoot(){
+ const diff=cfg.diff||0,prof=aiProfileOf(cur);
+ const T0=B.filter(b=>!b.shot);
+ if(!T0.length)return endTurn();
+ // En Facile uniquement, l'IA peut se focaliser sur une cible au hasard
+ const T=(diff===0&&T0.length>1&&Math.random()<.36)?[T0[Math.floor(Math.random()*T0.length)]]:T0;
+
+ const freePlace=!!(canPlace&&!cur.last);
+ const pos=[];
+ if(freePlace){
+  const nAng=diff>=2?72:(diff===1?60:40);
+  const margins=diff>=2?[6.2,8.4,11.6]:(diff===1?[6.4,9.2]:[6.8,10.2]);
+  for(let k=0;k<nAng;k++){
+   const a=k/nAng*6.283185,c=Math.cos(a),s=Math.sin(a);
+   for(const m of margins){
+    let tDist=1;
+    while(tDist<90&&sd(FR.cx+c*tDist,FR.cy+s*tDist)<m)tDist+=.6;
+    const x=FR.cx+c*tDist,y=FR.cy+s*tDist;
+    if(x>R+1.2&&x<W-R-1.2&&y>R+1.2&&y<H-R-1.2&&valid(x,y)){
+     // Évite de se poser sur un caillou
+     if(OB&&OB.some(o=>Math.hypot(o.x-x,o.y-y)<R+o.r+.6))continue;
+     pos.push([x,y,m]);
+    }
+   }
+  }
+ }
+ if(!pos.length)pos.push([shooter.x,shooter.y,0]);
+
+ // Top candidats évalués géométriquement (y compris coups coupés & combos)
+ const topCands=[];
+ for(const p of pos){
+  const ev=aiEvalSpot(p[0],p[1],T,prof,diff>=1);
+  if(!ev)continue;
+  const placePen=p[2]>9?1.2:0;
+  const totalSc=ev.sc+placePen;
+  ev.p=p;ev.sc=totalSc;
+  if(topCands.length<6){
+   topCands.push(ev);
+   topCands.sort((a,b)=>a.sc-b.sc);
+  }else if(totalSc<topCands[topCands.length-1].sc){
+   topCands[topCands.length-1]=ev;
+   topCands.sort((a,b)=>a.sc-b.sc);
+  }
+ }
+ let best=topCands[0];
  if(!best)return endTurn();
 
- // Si l'IA ne peut pas replacer librement sa bille, elle réfléchit à pousser sa bille vers un meilleur spot
- if(!(canPlace&&!cur.last)&&T0.length>0){
-  const spot=aiFindPositioning(best,T0);
+ // En Normal/Expert, affiner parmi les meilleurs candidats avec la vraie simulation physique
+ let bestPlan=null;
+ const nRefine=diff>=2?Math.min(5,topCands.length):(diff===1?Math.min(3,topCands.length):1);
+ for(let i=0;i<nRefine;i++){
+  const c=topCands[i];
+  const plan=aiPickAndSolve(c.p[0],c.p[1],c,T0,prof);
+  if(!plan)continue;
+  const combined=c.sc+plan.score;
+  if(!bestPlan||combined<bestPlan.combined){
+   best=c;
+   bestPlan=Object.assign({},plan,{combined});
+  }
+ }
+
+ // Opportunité de Bombé sur grappe (Audacieux / Impulsif ou cible bloquée)
+ if(diff>=1&&techOK('bombe')){
+  const sxB=freePlace?best.p[0]:shooter.x,syB=freePlace?best.p[1]:shooter.y;
+  const cl=aiFindBombeCluster(sxB,syB,T0,prof);
+  if(cl){
+   const wantBombe=(cl.cluster>=3&&Math.random()<.42*(prof.bombeMul||1))
+    ||(cl.cluster>=2&&prof.id==='audacieux'&&Math.random()<.62)
+    ||(best.bad>0&&cl.cluster>=1&&Math.random()<.72);
+   if(wantBombe){
+    if(freePlace){shooter.x=sxB;shooter.y=syB;}
+    const solB=aiSolveShot(shooter.x,shooter.y,cl,'bombe',prof);
+    const K=aiK(),sa=[3.6,1.25,.55][diff]*K*Math.PI/180,sv=[.12,.048,.024][diff]*K;
+    setTech('bombe');
+    if(typeof syncHitUI==='function')syncHitUI({x:0,y:0},0);
+    fire(solB.ang+gs()*sa,Math.max(25,Math.min(VMAX*TECHS.bombe.spd,solB.v*(1+gs()*sv))),0,'bombe',{x:0,y:0},0);
+    return;
+   }
+  }
+ }
+
+ // Si la position est imposée et le tir direct mauvais ou impossible à sortir : réfléchir au replacement tactique
+ if(!freePlace&&T0.length>0){
+  const cantOut=bestPlan&&bestPlan.sol&&!bestPlan.sol.out;
+  const spot=aiFindPositioning(cantOut?Object.assign({},best,{sc:best.sc+14}):best,T0);
   if(spot){
-   let pTech=techOK('roule')?'roule':(techOK('pichenette')?'pichenette':TALL.find(techOK)||'roule');
+   const pTech=techOK('roule')?'roule':(techOK('pichenette')?'pichenette':TALL.find(techOK)||'roule');
    setTech(pTech);
    const K=aiK();
-   const sa=[5.2,2.6,1.1][cfg.diff]*K*Math.PI/180;
-   const sv=[.18,.09,.04][cfg.diff]*K;
-   const decel=AR*(TECHS[pTech].roll||1)*(TER.fr*WX.fr);
+   const sa=[4.2,1.35,.55][diff]*K*Math.PI/180;
+   const sv=[.14,.05,.022][diff]*K;
    const dx=spot.sx-shooter.x,dy=spot.sy-shooter.y;
-   const ux=dx/spot.dMove,uy=dy/spot.dMove;
-   let vPush=Math.sqrt(Math.max(0,2*decel*spot.dMove))*(1+gs()*sv);
-   if(WX.pw&&cfg.diff>=1){
-    const headW=Math.max(0,-(ux*WX.gx+uy*WX.gy));
-    vPush*=1+headW*(cfg.diff>=2?.012:.007);
-   }
-   vPush=Math.max(12,Math.min(vPush,VMAX*TECHS[pTech].spd*.82));
    let ang=Math.atan2(dy,dx);
-   if(WX.pw&&cfg.diff>=1){
-    const tf=Math.min(.75,spot.dMove/Math.max(35,vPush)),kw=(cfg.diff>=2?.62:.38)*.5*tf*tf;
-    ang=Math.atan2(spot.sy-WX.gy*2.2*kw-shooter.y,spot.sx-WX.gx*2.2*kw-shooter.x);
+   const aiH=diff>=1?{x:0,y:diff>=2?-.38:-.22}:{x:0,y:0};
+   const eff=diff>=1?aiH.y*.45:0;
+   let vPush=32;
+   if(diff>=1){
+    let lo=14,hi=VMAX*TECHS[pTech].spd*.78;
+    for(let it=0;it<8;it++){
+     const mid=(lo+hi)*.5;
+     const simP=aiSimShot(shooter.x,shooter.y,ang,mid,pTech,eff,0,null,aiH);
+     const dRun=Math.hypot(simP.endX-shooter.x,simP.endY-shooter.y);
+     if(dRun>=spot.dMove){vPush=mid;hi=mid;}else{lo=mid;}
+    }
+    const simC=aiSimShot(shooter.x,shooter.y,ang,vPush,pTech,eff,0,null,aiH);
+    const errX=simC.endX-spot.sx,errY=simC.endY-spot.sy;
+    const damp=diff>=2?.88:.70;
+    ang=Math.atan2(spot.sy-errY*damp-shooter.y,spot.sx-errX*damp-shooter.x);
+   }else{
+    const decel=AR*(TECHS[pTech].roll||1)*(TER.fr*WX.fr);
+    vPush=Math.max(14,Math.min(Math.sqrt(Math.max(0,2*decel*spot.dMove)),VMAX*TECHS[pTech].spd*.75));
    }
-   const aiH=cfg.diff>=1?{x:0,y:cfg.diff>=2?-.42:-.24}:{x:0,y:0};
-   const eff=cfg.diff>=1?aiH.y*.48:0;
    if(typeof syncHitUI==='function')syncHitUI(aiH,0);
-   fire(ang+gs()*sa,vPush,eff,pTech,aiH,0);
+   fire(ang+gs()*sa,Math.max(12,Math.min(VMAX*TECHS[pTech].spd*.84,vPush*(1+gs()*sv))),eff,pTech,aiH,0);
    return;
   }
  }
 
- if(canPlace&&!cur.last){shooter.x=best.p[0];shooter.y=best.p[1]}
- let chosen='volee';
- if(best.d<(prof.pichenetteMax||20))chosen='pichenette';
- else if((prof.id==='tactique'||prof.id==='meticuleux')&&best.d<38&&best.de<=11&&best.bad===0&&Math.random()<.55)chosen='roule';
- if(best.d<60&&best.d>8&&sd(best.t.x-best.ux*2*R,best.t.y-best.uy*2*R)<-2&&Math.random()<[.02,.06,.12][cfg.diff]*1.2*(prof.bombeMul||1)){chosen='bombe'}
- else if(best.de>14||((prof.voleeBias||0)>0&&best.d>22&&Math.random()<prof.voleeBias)){chosen='volee'}
+ if(freePlace){shooter.x=best.p[0];shooter.y=best.p[1];}
+ if(!bestPlan)bestPlan=aiPickAndSolve(shooter.x,shooter.y,best,T0,prof);
+ const chosen=bestPlan.tech,sol=bestPlan.sol;
  setTech(chosen);
- const K=aiK(),sa=[4.4,2.4,1.2][cfg.diff]*K*Math.PI/180,sv=[.16,.10,.06][cfg.diff]*K;
- const ARt=AR*(TER.fr*WX.fr),vt=Math.sqrt(Math.max(0,2*ARt*(best.de+1.5))),vh=vt/.96;
- let v0=Math.sqrt(Math.max(0,vh*vh+2*ARt*best.d*.8))*(prof.powerMul||1)*(1+gs()*sv);
- if(!techOK(chosen))chosen=TALL.find(techOK)||chosen;
- if((chosen==='roule'||chosen==='volee')&&cfg.diff>=1){
-  const headW=WX.pw?Math.max(0,-(best.ux*WX.ax+best.uy*WX.ay)):0;
-  v0*=1+(chosen==='volee'?0.11:0.07)+headW*(chosen==='volee'?0.013:0.008);
- }
- const aiElev=chosen==='volee'?(cfg.diff>=1?Math.round(Math.max(2,Math.min(10,2+best.d*.16-(best.de>12?2:0)+(prof.id==='audacieux'?1.5:0)))):4):0;
- if(chosen==='volee'&&cfg.diff>=1){v0/=Math.max(.76,voleeElevPowerMul(aiElev))}
- const finalV=chosen==='bombe'?Math.min(VMAX,(best.d-.5)/BT*(1+gs()*sv)):Math.max(25,Math.min(v0,VMAX*TECHS[chosen].spd));
- const aiH=aiChooseHit(best,chosen,finalV);
+ const K=aiK();
+ const sa=[4.0,1.05,.40][diff]*K*Math.PI/180;
+ const sv=[.14,.045,.020][diff]*K;
+ const finalV=Math.max(24,Math.min(VMAX*TECHS[chosen].spd,sol.v*(1+gs()*sv)));
+ const aiH=sol.hit||{x:0,y:0,eff:0};
+ const aiElev=chosen==='volee'?(sol.elev||4):0;
  if(typeof syncHitUI==='function')syncHitUI(aiH,aiElev);
- fire(aiAng(best,chosen,finalV)+gs()*sa,finalV,aiH.eff,chosen,aiH,aiElev);
+ fire(sol.ang+gs()*sa,finalV,aiH.eff,chosen,aiH,aiElev);
 }
 /* ---------- Entrées ---------- */
 const wp=e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;return view==='top'?[(px-OX)/S-MX,(py-OY)/S-MY]:unproj(px,py)};
@@ -5590,7 +6165,7 @@ $('go').addEventListener('click',()=>{ac();ambInit()});
  const terNames={alea:'Sol au hasard',terre:'Terre battue',sable:'Sable fin',allee:'Allée',paves:'Pavés',mouille:'Terre mouillée'};
  function updateFreeSummary(){
   const rv=$('rounds')?+$('rounds').value:2;
-  const rTxt=$('fmt').value==='subite'?'1 manche (Mort subite)':(rv>0?`${rv} manche${rv>1?'s':''}`:'Manches libres');
+  const rTxt=rv>0?`${rv} manche${rv>1?'s':''}`:'Manches libres';
   const r=$('reg')&&$('reg').value==='cm'?'🇨🇲 Cameroun · ':'';
   $('free-sum').textContent=`${r}${$('n').value} joueurs · ${rTxt} · ${terNames[$('ter').value]||'Terre'} · Mise ${$('mise').value} billes`;
  }
@@ -5622,7 +6197,7 @@ $('go').addEventListener('click',()=>{ac();ambInit()});
   ac();ambInit();
   if(m==='tournoi'){$('fmt').value='tournoi';$('prog').value='0'}
   else if(m==='carriere'){$('fmt').value='libre';$('prog').value='1'}
-  else{if($('fmt').value==='tournoi')$('fmt').value='libre';$('prog').value='0'}
+  else{$('fmt').value='libre';$('prog').value='0'}
   $('cfg-modal').classList.add('h');
   $('go').click();
  }
@@ -5914,6 +6489,18 @@ function setAmbMenu(){
      sub:`<b>${c.nom}</b> · Solde : <b>${_ecoNow.coins} FCFA</b>`
     },_showChlRes);
    },450);
+  }else if(!ok&&typeof window.__playDuelLoss==='function'){
+   setTimeout(()=>{
+    if(_chEndGid!==GID)return;
+    chHud.style.display='none';
+    window.__playDuelLoss({
+     icon:'❌',
+     ribbon:`❌ DÉFI #${c.id} ÉCHOUÉ`,
+     title:'Défi perdu !',
+     milestone:c.nom,
+     sub:reason||`Objectif : <em>${c.desc}</em>`
+    },_showChlRes);
+   },420);
   }else{
    setTimeout(_showChlRes,700);
   }
@@ -7357,9 +7944,19 @@ function setAmbMenu(){
    recordOnlineResult(msg.stepGain,true);
   }
   if(ONL.kind==='tournoi'&&Array.isArray(msg.elimIds)&&msg.elimIds.includes(ONL.myId)){
-   const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}${p.out?' · éliminé':''}`).join('<br>');
+   const _elSorted=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile);
+   const rows=_elSorted.map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}${p.out?' · éliminé':''}`).join('<br>');
+   const _elPlayers=_elSorted.map(p=>({
+    name:p.name,pile:p.pile,
+    color:(typeof COLS!=='undefined'&&COLS[p.i])?COLS[p.i]:'#ffd36b',
+    isMe:p.id===ONL.myId,
+    isWinner:msg.stageWinnerId?p.id===msg.stageWinnerId:false,
+    out:!!p.out||msg.elimIds.includes(p.id),
+    status:(p.out||msg.elimIds.includes(p.id))?'Éliminé':'Qualifié',
+    statusKind:(p.out||msg.elimIds.includes(p.id))?'out':'ok'
+   }));
    if(typeof exitEliminatedFromPreSession==='function'){
-    exitEliminatedFromPreSession(msg.stageName||ONL.tStages[Math.max(0,(ONL.tStage||1)-1)]||'Compétition',msg.roundWinnerName||'Vainqueur',rows,botsOnly);
+    exitEliminatedFromPreSession(msg.stageName||ONL.tStages[Math.max(0,(ONL.tStage||1)-1)]||'Compétition',msg.roundWinnerName||'Vainqueur',rows,botsOnly,_elPlayers);
    }
    return;
   }
@@ -7457,26 +8054,51 @@ function setAmbMenu(){
    sfx(iWon?'sansdam':'prison');
    if(iWon)confetti(220);
    phase='menu';B=[];
-   const rows=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile).map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}`).join('<br>');
+   const _sortedCli=P.slice().sort((a,b)=>(a.out-b.out)||b.pile-a.pile);
+   const rows=_sortedCli.map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}`).join('<br>');
+   const _vMarbles=ldOnlVault().marbles;
    $('res').innerHTML=(iWon
-    ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
-    :`🌐 <b>Fin du tournoi en ligne (${ONL.roomCode})</b><br>Vainqueur : <b>${msg.winnerName||'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)+'<br><br>'+rows;
+    ?`🌐 <b>CHAMPION DU TOURNOI EN LIGNE (${ONL.roomCode}) !</b><br>Pactole remporté : <b style="color:#ffd36b">+${prize} billes</b> · Trésor en ligne : <b>⚪ ${_vMarbles} billes</b>`
+    :`🌐 <b>Fin du tournoi en ligne (${ONL.roomCode})</b><br>Vainqueur : <b>${msg.winnerName||'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${_vMarbles} billes</b>`)+'<br><br>'+rows;
    const _mT=iWon?'Champion !':'Tournoi terminé';
    const _mH=$('res').innerHTML;
-   if(typeof window.showEndRecap==='function'){
-    window.showEndRecap({
-     winnerName:msg.winnerName||'Vainqueur',
-     isDraw:false,
-     isOnline:true,
-     isQuickPlay:false,
-     subtitle:iWon?'🏆 Champion de la compétition en ligne !':'🌐 Fin de la compétition en ligne',
-     htmlBody:_mH,
-     menuTitle:_mT,
-     menuHtml:_mH
-    });
+   const _openCliRecap=()=>{
+    if(typeof window.showEndRecap==='function'){
+     window.showEndRecap({
+      badge:iWon?'🏆 Champion en ligne':'❌ Défaite · Tournoi',
+      winnerName:msg.winnerName||'Vainqueur',
+      isDraw:false,
+      isOnline:true,
+      isQuickPlay:false,
+      subtitle:`Salon ${ONL.roomCode} · ${iWon?'Vous remportez la compétition !':'Vous avez perdu la finale en ligne'}`,
+      metrics:botsOnly
+       ?[{label:'Mode',value:'Bots',unit:'sans gain'},{label:'Trésor',value:'⚪ '+_vMarbles,unit:'billes'}]
+       :[{label:iWon?'Pactole':'Consolation',value:'+'+(iWon?prize:cons),unit:'billes',accent:'gold'},{label:'Trésor',value:'⚪ '+_vMarbles,unit:'billes'}],
+      players:_sortedCli.map(p=>({
+       name:p.name,pile:p.pile,
+       color:(typeof COLS!=='undefined'&&COLS[p.i])?COLS[p.i]:'#ffd36b',
+       isMe:p.id===ONL.myId,isWinner:p.id===msg.winnerId,out:!!p.out
+      })),
+      htmlBody:_mH,
+      menuTitle:_mT,
+      menuHtml:_mH
+     });
+    }else{
+     $('menu').querySelector('h1').textContent=_mT;
+     $('menu').classList.remove('h');resize();
+    }
+   };
+   if(!iWon&&typeof window.__playDuelLoss==='function'){
+    const gOnlCli=GID;
+    window.__playDuelLoss({
+     onl:true,
+     ribbon:'🌐 TOURNOI EN LIGNE · DÉFAITE',
+     title:'Partie perdue !',
+     milestone:`🏆 ${msg.winnerName||'Adversaire'} remporte le tournoi`,
+     sub:botsOnly?'Mode bots uniquement':`Consolation : <b>+${cons} bille${cons>1?'s':''}</b>`
+    },()=>{if(gOnlCli===GID)_openCliRecap()});
    }else{
-    $('menu').querySelector('h1').textContent=_mT;
-    $('menu').classList.remove('h');resize();
+    _openCliRecap();
    }
    return;
   }
@@ -9035,7 +9657,7 @@ function setAmbMenu(){
   renderOnlineLobby();
  }
 
- function exitEliminatedFromPreSession(stageName,winnerName,rowsHtml,botsOnly){
+ function exitEliminatedFromPreSession(stageName,winnerName,rowsHtml,botsOnly,playersList){
   const _prevCode=ONL.roomCode;
   const _prevIds=Array.from(new Set([...(ONL._lastMatchMeta&&Array.isArray(ONL._lastMatchMeta.participantIds)?ONL._lastMatchMeta.participantIds:[]),...(Array.isArray(P)?P.map(p=>p.id):[]),...(Array.isArray(ONL.players)?ONL.players.map(p=>p.id):[])]));
   if(_prevCode)ONL._lastMatchMeta={roomCode:_prevCode,participantIds:_prevIds,leftAt:null};
@@ -9055,25 +9677,48 @@ function setAmbMenu(){
   ONL.isHost=true;
   ONL.players=[{id:ONL.myId,name:getMyPlayerName(),remote:false,isHuman:true,ping:14}];
   sfx('prison');
+  const _vMarbles=ldOnlVault().marbles;
   const elimHtml=`🌐 <b>Éliminé en ${stageName}</b> — vous êtes sorti de la préséance.`
-   +(botsOnly?'<br><small>Mode bots uniquement : aucune bille gagnée ni perdue.</small>':`<br>Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`)
+   +(botsOnly?'<br><small>Mode bots uniquement : aucune bille gagnée ni perdue.</small>':`<br>Trésor en ligne : <b>⚪ ${_vMarbles} billes</b>`)
    +(rowsHtml?'<br><br>'+rowsHtml:'');
   $('res').innerHTML=elimHtml;
-  if(typeof window.showEndRecap==='function'){
-   window.showEndRecap({
-    winnerName:winnerName||'Vainqueur',
-    isDraw:false,
-    isOnline:true,
-    isQuickPlay:false,
-    subtitle:`❌ Éliminé en ${stageName} — sorti de la préséance`,
-    htmlBody:elimHtml,
-    menuTitle:'Éliminé',
-    menuHtml:elimHtml
-   });
+  phase='pause';
+  const _openElimRecap=()=>{
+   if(typeof window.showEndRecap==='function'){
+    window.showEndRecap({
+     badge:'❌ Éliminé',
+     winnerName:winnerName||'Vainqueur',
+     isDraw:false,
+     isOnline:true,
+     isQuickPlay:false,
+     subtitle:`Éliminé en ${stageName} · Sorti de la préséance`,
+     reason:botsOnly?'Mode bots uniquement : aucune bille gagnée ni perdue.':'',
+     metrics:botsOnly
+      ?[{label:'Étape',value:stageName},{label:'Trésor',value:'⚪ '+_vMarbles,unit:'billes'}]
+      :[{label:'Étape',value:stageName},{label:'Trésor en ligne',value:'⚪ '+_vMarbles,unit:'billes'}],
+     players:Array.isArray(playersList)?playersList:undefined,
+     htmlBody:elimHtml,
+     menuTitle:'Éliminé',
+     menuHtml:elimHtml
+    });
+   }else{
+    phase='menu';B=[];
+    $('menu').querySelector('h1').textContent='Éliminé';
+    $('menu').classList.remove('h');resize();
+   }
+  };
+  if(typeof window.__playDuelLoss==='function'){
+   const gElim=GID;
+   window.__playDuelLoss({
+    onl:true,
+    icon:'❌',
+    ribbon:`🌐 ÉLIMINÉ · ${String(stageName||'COMPÉTITION').toUpperCase()}`,
+    title:'Vous êtes éliminé !',
+    milestone:`🏆 ${winnerName||'Adversaire'} continue la compétition`,
+    sub:`Sorti en <b>${stageName||'tournoi'}</b>`
+   },()=>{if(gElim===GID)_openElimRecap()});
   }else{
-   phase='menu';B=[];
-   $('menu').querySelector('h1').textContent='Éliminé';
-   $('menu').classList.remove('h');resize();
+   _openElimRecap();
   }
  }
 
@@ -10247,11 +10892,20 @@ function setAmbMenu(){
      }catch(e){}
     }
 
+    const _stagePlayers=sorted.map(p=>({
+     name:p.name,pile:p.pile,
+     color:(typeof COLS!=='undefined'&&COLS[p.i])?COLS[p.i]:'#ffd36b',
+     isMe:p.id===ONL.myId,
+     isWinner:!!(leader&&p.id===leader.id),
+     out:elimSet.has(p.id),
+     status:elimSet.has(p.id)?'Éliminé':'Qualifié',
+     statusKind:elimSet.has(p.id)?'out':'ok'
+    }));
     // Retirer les joueurs éliminés de la préséance
     ONL.players=ONL.players.filter(pl=>!elimSet.has(pl.id));
     P=P.filter(p=>!elimSet.has(p.id));
     if(elimSet.has(ONL.myId)){
-     exitEliminatedFromPreSession(curStageName,leader?leader.name:'Vainqueur',rows,botsOnly);
+     exitEliminatedFromPreSession(curStageName,leader?leader.name:'Vainqueur',rows,botsOnly,_stagePlayers);
      return;
     }
     // Si un seul qualifié reste avant la finale, on lui ajoute un qualifié d'un autre tableau
@@ -10264,14 +10918,20 @@ function setAmbMenu(){
     P.forEach((p,idx)=>{p.i=idx;p.pile=Math.max(p.pile,cfg.start||15);p.r0=p.pile;p.out=false;p.elimR=false;});
     updOnlineHud(`Qualifié → ${nextStageName}`);
     const hasHumansLeft=ONL.players.some(pl=>pl.id!==ONL.myId&&pl.isHuman);
+    const _stageMetrics=[{label:'Étape validée',value:curStageName},{label:'Prochaine',value:nextStageName,accent:'gold'}];
+    if(!botsOnly&&leader&&leader.id===ONL.myId&&stepGain>0)_stageMetrics.push({label:'Bonus',value:'+'+stepGain,unit:'billes',accent:'gold'});
     if(typeof window.showEndRecap==='function'){
      window.showEndRecap({
+      badge:'✅ Qualifié',
       winnerName:leader?leader.name:'Vainqueur',
       isDraw:false,
       isOnline:true,
       isQuickPlay:false,
       isOnlineCompWithHumans:hasHumansLeft,
-      subtitle:`✅ Qualifié pour ${nextStageName} !`,
+      subtitle:`Remporte ${curStageName} · Cap sur ${nextStageName}`,
+      reason:elimNames.length?`🚪 Éliminé${elimNames.length>1?'s':''} : <b>${elimNames.join(', ')}</b>`:'',
+      metrics:_stageMetrics,
+      players:_stagePlayers,
       htmlBody:stageMsg+'<br><br>'+rows,
       nextLabel:`Suivant : ${nextStageName} ▶`,
       onNext:()=>{newRound();},
@@ -10295,31 +10955,60 @@ function setAmbMenu(){
     broadcastPublicWaitStatus();
     sfx(iWon?'sansdam':'prison');
     if(iWon)confetti(220);
+    const _vMarbles=ldOnlVault().marbles;
     const rows=sorted.map(p=>`${p.name} : <b>${p.pile}</b> bille${p.pile>1?'s':''}`).join('<br>');
     $('res').innerHTML=(botsOnly
      ?(iWon
-       ?`🌐 <b>CHAMPION DE LA COMPÉTITION (${ONL.roomCode}) !</b><br>Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
+       ?`🌐 <b>CHAMPION DE LA COMPÉTITION (${ONL.roomCode}) !</b><br>Mode bots uniquement : <b>aucune bille gagnée ni perdue</b> · Trésor en ligne : <b>⚪ ${_vMarbles} billes</b>`
        :`🌐 <b>Fin de la compétition (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Mode bots uniquement : <b>aucune bille gagnée ni perdue</b>`)
      :(iWon
-       ?`🌐 <b>CHAMPION DE LA COMPÉTITION (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · 💰 Pactole remporté : <b style="color:#ffd36b">+${finalPrize} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`
-       :`🌐 <b>Fin de la compétition (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${ldOnlVault().marbles} billes</b>`))+'<br><br>'+rows;
+       ?`🌐 <b>CHAMPION DE LA COMPÉTITION (${ONL.roomCode}) !</b><br>Mise : <b>⚪ ${ONL.entryFee} billes</b> · 💰 Pactole remporté : <b style="color:#ffd36b">+${finalPrize} billes</b> · Trésor en ligne : <b>⚪ ${_vMarbles} billes</b>`
+       :`🌐 <b>Fin de la compétition (${ONL.roomCode})</b><br>Vainqueur : <b>${leader?leader.name:'Adversaire'}</b> · Consolation : <b style="color:#ffd36b">+${cons} billes</b> · Trésor en ligne : <b>⚪ ${_vMarbles} billes</b>`))+'<br><br>'+rows;
     const _mT=iWon?'Champion !':'Compétition terminée';
     const _mH=$('res').innerHTML;
-    if(typeof window.showEndRecap==='function'){
-     window.showEndRecap({
-      winnerName:leader?leader.name:'Vainqueur',
-      isDraw:false,
-      isOnline:true,
-      isQuickPlay:false,
-      subtitle:iWon?`🏆 Champion ! Pactole : ${botsOnly?'0 (bots)':finalPrize+' billes'}`:'🌐 Fin de la compétition en ligne',
-      htmlBody:_mH,
-      menuTitle:_mT,
-      menuHtml:_mH
-     });
+    const _endCompMetrics=botsOnly
+     ?[{label:'Mode',value:'Bots',unit:'sans gain'},{label:'Trésor',value:'⚪ '+_vMarbles,unit:'billes'}]
+     :(iWon
+       ?[{label:'Mise',value:'⚪ '+ONL.entryFee},{label:'Pactole',value:'+'+finalPrize,unit:'billes',accent:'gold'},{label:'Trésor',value:'⚪ '+_vMarbles}]
+       :[{label:'Consolation',value:'+'+cons,unit:'billes',accent:'gold'},{label:'Trésor',value:'⚪ '+_vMarbles,unit:'billes'}]);
+    phase='pause';
+    const _openHostRecap=()=>{
+     if(typeof window.showEndRecap==='function'){
+      window.showEndRecap({
+       badge:iWon?'🏆 Champion en ligne':'❌ Défaite · Compétition',
+       winnerName:leader?leader.name:'Vainqueur',
+       isDraw:false,
+       isOnline:true,
+       isQuickPlay:false,
+       subtitle:`Salon ${ONL.roomCode} · ${iWon?'Vous remportez la compétition !':'Vous avez perdu la finale en ligne'}`,
+       reason:botsOnly?'Mode bots uniquement : aucune bille gagnée ni perdue.':'',
+       metrics:_endCompMetrics,
+       players:sorted.map(p=>({
+        name:p.name,pile:p.pile,
+        color:(typeof COLS!=='undefined'&&COLS[p.i])?COLS[p.i]:'#ffd36b',
+        isMe:p.id===ONL.myId,isWinner:!!(leader&&p.id===leader.id),out:!!p.out
+       })),
+       htmlBody:_mH,
+       menuTitle:_mT,
+       menuHtml:_mH
+      });
+     }else{
+      phase='menu';B=[];
+      $('menu').querySelector('h1').textContent=_mT;
+      $('menu').classList.remove('h');resize();
+     }
+    };
+    if(!iWon&&typeof window.__playDuelLoss==='function'){
+     const gOnlHost=GID;
+     window.__playDuelLoss({
+      onl:true,
+      ribbon:'🌐 COMPÉTITION EN LIGNE · DÉFAITE',
+      title:'Partie perdue !',
+      milestone:`🏆 ${leader?leader.name:'Adversaire'} remporte la compétition`,
+      sub:botsOnly?'Mode bots uniquement':`Consolation : <b>+${cons} bille${cons>1?'s':''}</b>`
+     },()=>{if(gOnlHost===GID)_openHostRecap()});
     }else{
-     phase='menu';B=[];
-     $('menu').querySelector('h1').textContent=_mT;
-     $('menu').classList.remove('h');resize();
+     _openHostRecap();
     }
     return;
    }
@@ -12574,15 +13263,16 @@ function wxFx(dt,tm,top){
     const nEl = document.getElementById('n');
     const tEl = document.getElementById('ter');
     const mEl = document.getElementById('mise');
-    const fEl = document.getElementById('fmt');
+    const rEl = document.getElementById('rounds');
     const dEl = document.getElementById('diff');
     const nVal = nEl ? nEl.value : '2';
     const tVal = tEl ? (terShort[tEl.value] || 'Sol au hasard') : 'Sol au hasard';
     const mVal = mEl ? mEl.value : '5';
+    const rVal = rEl ? +rEl.value : 2;
     const dVal = dEl ? (aiShort[dEl.value] || 'IA Normal') : 'IA Normal';
-    const fTxt = (fEl && fEl.value === 'subite') ? ' · 1 manche' : '';
+    const rTxt = rVal > 0 ? (' · ' + rVal + ' manche' + (rVal > 1 ? 's' : '')) : ' · ∞ Libre';
     if (freeSum) freeSum.textContent = nVal + ' joueurs · ' + dVal + ' · ' + tVal;
-    if (cfgSubLive) cfgSubLive.textContent = nVal + ' joueurs · ' + dVal + ' · ' + tVal + ' · Mise ' + mVal + fTxt;
+    if (cfgSubLive) cfgSubLive.textContent = nVal + ' joueurs · ' + dVal + ' · ' + tVal + rTxt + ' · Mise ' + mVal;
   }
 
   document.querySelectorAll('#cfg-modal .pills[data-bind="diff"] button').forEach(btn => {
@@ -13250,54 +13940,163 @@ function wxFx(dt,tm,top){
 <style id="end-recap-css">
 #end-recap-ov{
  position:fixed;inset:0;z-index:9200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
- padding:16px;background:radial-gradient(ellipse at center,rgba(12,8,5,.32) 0%,rgba(8,5,3,.64) 100%);
- backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px);
+ padding:max(14px,env(safe-area-inset-top,14px)) 14px max(14px,env(safe-area-inset-bottom,14px));
+ background:radial-gradient(ellipse at center,rgba(14,9,5,.42) 0%,rgba(8,5,3,.74) 100%);
+ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
  transition:opacity .35s ease;
 }
 #end-recap-ov.h,#end-recap-ov .h{display:none!important}
 #cfg-modal{z-index:9500!important}
 .er-card{
- width:min(430px,94vw);max-height:78vh;overflow-y:auto;
- background:linear-gradient(165deg,rgba(36,22,13,.90),rgba(20,12,7,.92));
- border:1.5px solid rgba(255,211,107,.45);border-radius:20px;
- box-shadow:0 20px 54px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,235,180,.22);
- padding:22px 20px 18px;text-align:center;color:#f7ead4;
+ width:min(500px,95vw);max-height:84dvh;
+ display:flex;flex-direction:column;overflow:hidden;
+ background:linear-gradient(168deg,rgba(42,26,14,.95),rgba(21,12,7,.97));
+ border:1.5px solid rgba(255,211,107,.5);border-radius:24px;
+ box-shadow:0 24px 64px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,235,180,.24);
+ color:#f7ead4;
+}
+.er-head{
+ padding:24px 22px 16px;text-align:center;flex-shrink:0;
+ background:radial-gradient(ellipse at 50% 0%,rgba(255,200,82,.16) 0%,transparent 72%);
+ border-bottom:1px solid rgba(255,211,107,.16);
 }
 .er-badge{
- display:inline-block;padding:4px 12px;border-radius:999px;font-size:11px;font-weight:800;
- letter-spacing:.08em;text-transform:uppercase;color:#ffd36b;
- background:rgba(255,211,107,.14);border:1px solid rgba(255,211,107,.35);margin-bottom:8px;
+ display:inline-flex;align-items:center;gap:6px;
+ padding:5px 14px;border-radius:999px;font-size:12px;font-weight:800;
+ letter-spacing:.09em;text-transform:uppercase;color:#ffd36b;
+ background:rgba(255,211,107,.15);border:1px solid rgba(255,211,107,.4);margin-bottom:10px;
 }
 .er-winner{
- font-size:clamp(28px,6.5vw,40px);font-weight:900;line-height:1.12;margin:2px 0 6px;
- background:linear-gradient(180deg,#fff7d6 0%,#ffd36b 55%,#e59b32 100%);
+ font:900 clamp(30px,7.6vw,44px)/1.08 Georgia,'Times New Roman',serif;margin:0 0 8px;
+ background:linear-gradient(180deg,#fff9de 0%,#ffd36b 55%,#e59b32 100%);
  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
- text-shadow:0 4px 18px rgba(255,195,70,.28);word-break:break-word;
+ filter:drop-shadow(0 4px 14px rgba(255,195,70,.28));word-break:break-word;
 }
-.er-sub{font-size:13px;color:#e7cfa8;opacity:.92;margin-bottom:14px}
+.er-sub{font-size:14.5px;font-weight:600;color:#ebd6b3;line-height:1.35}
+.er-scroll{
+ flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;
+ padding:16px 20px;display:flex;flex-direction:column;gap:14px;
+}
 .er-body{
- background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10);border-radius:14px;
- padding:12px 14px;font-size:13px;line-height:1.55;text-align:left;color:#f3e5cd;margin-bottom:16px;
+ background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.10);border-radius:16px;
+ padding:14px 16px;font-size:14.5px;line-height:1.6;text-align:left;color:#f5e8d2;
 }
-.er-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.er-actions button{flex:1 1 135px;min-height:44px;font-weight:800;border-radius:12px;cursor:pointer}
+.er-body.structured{
+ background:transparent;border:0;border-radius:0;padding:0;
+ display:flex;flex-direction:column;gap:14px;
+}
+.er-banner{
+ padding:12px 15px;border-radius:16px;text-align:center;
+ background:linear-gradient(135deg,rgba(96,60,14,.92),rgba(48,28,7,.92));
+ border:1.5px solid rgba(255,211,107,.72);
+ box-shadow:0 6px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,244,200,.25);
+}
+.er-banner-k{font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#ffd36b}
+.er-banner-v{font-size:17px;font-weight:900;color:#fff8e6;margin-top:3px;line-height:1.25}
+.er-banner-s{font-size:13.5px;color:#9df0b3;margin-top:4px;line-height:1.35}
+.er-record{
+ display:flex;align-items:center;justify-content:center;gap:8px;
+ padding:10px 14px;border-radius:14px;font-size:14px;font-weight:800;color:#fff5d6;
+ background:linear-gradient(90deg,rgba(255,211,107,.22),rgba(242,169,34,.14));
+ border:1px solid rgba(255,211,107,.5);text-align:center;
+}
+.er-reason{
+ padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.45;
+ color:#f5e5c8;background:rgba(255,255,255,.06);border:1px solid rgba(255,211,107,.2);
+ text-align:center;
+}
+.er-reason b{color:#ffd36b}
+.er-metrics{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;
+}
+.er-metric{
+ background:rgba(0,0,0,.28);border:1px solid rgba(255,211,107,.2);border-radius:15px;
+ padding:11px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+}
+.er-metric.gold{
+ background:linear-gradient(160deg,rgba(255,204,77,.18),rgba(40,24,10,.55));
+ border-color:rgba(255,211,107,.5);
+}
+.er-metric-l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#dcc39a;opacity:.88}
+.er-metric-v{font-size:20px;font-weight:900;line-height:1.15;color:#fff8e8;font-variant-numeric:tabular-nums}
+.er-metric.gold .er-metric-v{color:#ffd36b}
+.er-metric-u{font-size:12px;font-weight:700;color:#e7cfa8;opacity:.85}
+.er-standings{display:flex;flex-direction:column;gap:8px}
+.er-sec-hd{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;
+}
+.er-sec-t{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#e7cfa8;opacity:.9}
+.er-sec-meta{font-size:12px;font-weight:700;color:#d8be92;opacity:.82}
+.er-plist{display:flex;flex-direction:column;gap:8px}
+.er-p-row{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:11px 14px;border-radius:14px;
+ background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10);
+}
+.er-p-row.is-win{
+ background:linear-gradient(90deg,rgba(255,211,107,.18),rgba(255,211,107,.06));
+ border-color:rgba(255,211,107,.55);
+ box-shadow:0 4px 14px rgba(0,0,0,.25);
+}
+.er-p-row.is-out{opacity:.68}
+.er-p-l{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.er-p-rk{
+ width:26px;text-align:center;font-size:16px;font-weight:900;color:#e5cda4;flex-shrink:0;
+}
+.er-p-dot{
+ width:12px;height:12px;border-radius:50%;flex-shrink:0;
+ box-shadow:inset -2px -2px 3px rgba(0,0,0,.45),0 0 0 1.5px rgba(255,255,255,.25);
+}
+.er-p-id{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:2px}
+.er-p-name{
+ font-size:15.5px;font-weight:800;color:#fff7e6;line-height:1.2;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+ display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+}
+.er-p-row.is-win .er-p-name{color:#ffe292}
+.er-tag{
+ display:inline-block;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.03em;
+}
+.er-tag-me{background:rgba(255,211,107,.2);color:#ffd36b;border:1px solid rgba(255,211,107,.42)}
+.er-tag-out{background:rgba(255,120,100,.18);color:#ff9e8e;border:1px solid rgba(255,120,100,.36)}
+.er-tag-ok{background:rgba(85,242,154,.16);color:#8fe6a8;border:1px solid rgba(85,242,154,.38)}
+.er-p-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.er-p-pile{
+ font-size:17px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.er-p-pile small{font-size:12px;font-weight:700;color:#dec69e;margin-left:3px}
+.er-delta{
+ min-width:44px;text-align:center;padding:4px 8px;border-radius:999px;
+ font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.er-delta.pos{background:rgba(70,224,154,.18);color:#7be89c;border:1px solid rgba(70,224,154,.35)}
+.er-delta.neg{background:rgba(255,120,100,.18);color:#ff9a8a;border:1px solid rgba(255,120,100,.35)}
+.er-delta.zero{background:rgba(255,255,255,.08);color:#d6c3a5;border:1px solid rgba(255,255,255,.14)}
+.er-actions{
+ display:flex;gap:10px;justify-content:center;flex-wrap:wrap;flex-shrink:0;
+ padding:14px 20px 18px;border-top:1px solid rgba(255,211,107,.16);
+ background:rgba(16,9,5,.42);
+}
+.er-actions button{
+ flex:1 1 150px;min-height:48px;font-size:15px;font-weight:800;border-radius:14px;cursor:pointer;
+}
 .er-emojis{
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
- padding:9px 16px 10px;border-radius:20px;max-width:94vw;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+ padding:10px 16px 11px;border-radius:20px;width:min(500px,95vw);max-width:95vw;
  background:linear-gradient(165deg,rgba(32,20,12,.94),rgba(18,11,6,.95));
  border:1.5px solid rgba(255,211,107,.42);
  box-shadow:0 12px 30px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,235,180,.18);
 }
 .er-emojis-title{
- font-size:11.5px;font-weight:800;letter-spacing:.03em;color:#ffd36b;opacity:.95;
+ font-size:12px;font-weight:800;letter-spacing:.03em;color:#ffd36b;opacity:.95;
  text-align:center;line-height:1.2;
 }
 .er-emojis-row{
- display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+ display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
 }
 .er-emojis button{
- width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.15);
- background:rgba(255,255,255,.07);font-size:21px;line-height:1;cursor:pointer;
+ width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.16);
+ background:rgba(255,255,255,.08);font-size:22px;line-height:1;cursor:pointer;
  display:flex;align-items:center;justify-content:center;padding:0;
  transition:transform .14s ease,background .14s ease,border-color .14s ease;
 }
@@ -13323,10 +14122,14 @@ function wxFx(dt,tm,top){
 </style>
 <div id="end-recap-ov" class="h" role="dialog" aria-modal="true" aria-labelledby="end-recap-winner">
  <div class="er-card">
-  <div class="er-badge" id="end-recap-badge">Fin de partie</div>
-  <div class="er-winner" id="end-recap-winner">Vainqueur</div>
-  <div class="er-sub" id="end-recap-sub"></div>
-  <div class="er-body" id="end-recap-body"></div>
+  <div class="er-head">
+   <div class="er-badge" id="end-recap-badge">Fin de partie</div>
+   <div class="er-winner" id="end-recap-winner">Vainqueur</div>
+   <div class="er-sub" id="end-recap-sub"></div>
+  </div>
+  <div class="er-scroll">
+   <div class="er-body" id="end-recap-body"></div>
+  </div>
   <div class="er-actions">
    <button type="button" class="act h" id="end-recap-next">Suivant ▶</button>
    <button type="button" class="sec" id="end-recap-quit">Quitter</button>
@@ -13481,16 +14284,69 @@ function wxFx(dt,tm,top){
    if(typeof syncEyeBtn==='function')syncEyeBtn();
   }
   window.__END_TRAV={active:true,t:0};
-  if(badgeEl)badgeEl.textContent=curOpts.isDraw?'Match nul':'🏆 Vainqueur';
+  const escEr=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  if(badgeEl)badgeEl.textContent=curOpts.badge||(curOpts.isDraw?'🤝 Match nul':'🏆 Vainqueur');
   if(wEl)wEl.textContent=curOpts.winnerName||'Vainqueur';
-  if(sEl)sEl.textContent=curOpts.subtitle||'';
+  if(sEl){
+   sEl.textContent=curOpts.subtitle||'';
+   sEl.style.display=curOpts.subtitle?'':'none';
+  }
   const _rareWon=curOpts.rareWon||(window.__ONL&&window.__ONL.rareWon)||null;
   let _rareBanner='';
   if(_rareWon){
-   _rareBanner=`<div style="margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(92,58,12,.96),rgba(44,26,6,.96));border:2px solid #ffd36b;box-shadow:0 0 18px rgba(255,211,107,.38);text-align:center"><div style="font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#ffd36b">✨ Bille spéciale remportée ✨</div><div style="font-size:16px;font-weight:900;color:#fff6e0;margin-top:4px">${_rareWon.nm}</div><div style="font-size:12.5px;color:#8fe6a8;margin-top:2px">Valeur : <b>${_rareWon.cost} FCFA</b>${_rareWon.winnerName?` · Gagnée par <b style="color:#ffd36b">${_rareWon.winnerName}</b>`:''}</div></div>`;
+   _rareBanner=`<div class="er-banner"><div class="er-banner-k">✨ Bille spéciale remportée ✨</div><div class="er-banner-v">${escEr(_rareWon.nm)}</div><div class="er-banner-s">Valeur : <b>${escEr(_rareWon.cost)} FCFA</b>${_rareWon.winnerName?` · Gagnée par <b style="color:#ffd36b">${escEr(_rareWon.winnerName)}</b>`:''}</div></div>`;
    if(window.__ONL)window.__ONL.rareWon=null;
   }
-  if(bEl)bEl.innerHTML=_rareBanner+(curOpts.htmlBody||'');
+  const hasStruct=Array.isArray(curOpts.players)||Array.isArray(curOpts.metrics)||!!curOpts.reason||!!curOpts.bannerHtml||!!curOpts.recordText;
+  if(bEl){
+   if(hasStruct){
+    bEl.classList.add('structured');
+    const parts=[];
+    if(_rareBanner)parts.push(_rareBanner);
+    if(curOpts.bannerHtml){
+     parts.push(`<div class="er-banner"><div class="er-banner-v" style="font-size:15px">${curOpts.bannerHtml}</div></div>`);
+    }
+    if(curOpts.recordText){
+     parts.push(`<div class="er-record">${escEr(curOpts.recordText)}</div>`);
+    }
+    if(curOpts.reason){
+     parts.push(`<div class="er-reason">${curOpts.reason}</div>`);
+    }
+    if(Array.isArray(curOpts.metrics)&&curOpts.metrics.length){
+     parts.push('<div class="er-metrics">'+curOpts.metrics.map(m=>`<div class="er-metric${m.accent==='gold'?' gold':''}"><span class="er-metric-l">${escEr(m.label)}</span><span class="er-metric-v">${escEr(m.value)}</span>${m.unit?`<span class="er-metric-u">${escEr(m.unit)}</span>`:''}</div>`).join('')+'</div>');
+    }
+    if(Array.isArray(curOpts.players)&&curOpts.players.length){
+     const medals=['🥇','🥈','🥉'];
+     const metaTxt=(typeof curOpts.startCap==='number'&&curOpts.startCap>0)?`Départ : ${curOpts.startCap} billes`:(curOpts.standingsMeta||'');
+     const rowsMarkup=curOpts.players.map((p,idx)=>{
+      const rk=medals[idx]||('#'+(idx+1));
+      const dotCol=p.color||'#ffd36b';
+      const tags=[];
+      if(p.isMe)tags.push('<span class="er-tag er-tag-me">Vous</span>');
+      if(p.status){
+       const stCls=p.statusKind==='ok'?'er-tag-ok':'er-tag-out';
+       tags.push(`<span class="er-tag ${stCls}">${escEr(p.status)}</span>`);
+      }else if(p.out){
+       tags.push('<span class="er-tag er-tag-out">Éliminé</span>');
+      }
+      let deltaHtml='';
+      if(typeof p.delta==='number'&&!Number.isNaN(p.delta)){
+       const dCls=p.delta>0?'pos':p.delta<0?'neg':'zero';
+       const dTxt=p.delta>0?`+${p.delta}`:p.delta<0?`−${Math.abs(p.delta)}`:'0';
+       deltaHtml=`<span class="er-delta ${dCls}">${dTxt}</span>`;
+      }
+      return `<div class="er-p-row${p.isWinner?' is-win':''}${p.out?' is-out':''}"><div class="er-p-l"><span class="er-p-rk">${rk}</span><span class="er-p-dot" style="background:${escEr(dotCol)}"></span><div class="er-p-id"><div class="er-p-name"><span>${escEr(p.name)}</span>${tags.join('')}</div></div></div><div class="er-p-r"><span class="er-p-pile">${escEr(p.pile)}<small>bille${p.pile>1?'s':''}</small></span>${deltaHtml}</div></div>`;
+     }).join('');
+     parts.push(`<div class="er-standings"><div class="er-sec-hd"><span class="er-sec-t">${escEr(curOpts.standingsTitle||'Classement')}</span>${metaTxt?`<span class="er-sec-meta">${escEr(metaTxt)}</span>`:''}</div><div class="er-plist">${rowsMarkup}</div></div>`);
+    }
+    bEl.innerHTML=parts.join('');
+   }else{
+    bEl.classList.remove('structured');
+    bEl.innerHTML=_rareBanner+(curOpts.htmlBody||'');
+   }
+  }
+  const scEl=ov?ov.querySelector('.er-scroll'):null;
+  if(scEl)scEl.scrollTop=0;
 
   const isOnline=!!curOpts.isOnline||!!(window.__ONL&&(window.__ONL.active||window.__ONL.activePreId));
   if(isOnline&&window.__ONL){
@@ -13795,12 +14651,68 @@ function wxFx(dt,tm,top){
 #cup-phase-fx.tier-car-grand .cpfx-emblem-wrap,
 #cup-phase-fx.tier-chl-t4 .cpfx-emblem-wrap,
 #cup-phase-fx.tier-chl-win .cpfx-emblem-wrap,
-#cup-phase-fx.tier-duel-win .cpfx-emblem-wrap{width:112px;height:112px}
+#cup-phase-fx.tier-duel-win .cpfx-emblem-wrap,
+#cup-phase-fx.tier-duel-loss .cpfx-emblem-wrap{width:112px;height:112px}
 #cup-phase-fx.tier-car-t4 .cpfx-emblem,
 #cup-phase-fx.tier-car-grand .cpfx-emblem,
 #cup-phase-fx.tier-chl-t4 .cpfx-emblem,
 #cup-phase-fx.tier-chl-win .cpfx-emblem,
-#cup-phase-fx.tier-duel-win .cpfx-emblem{font-size:56px}
+#cup-phase-fx.tier-duel-win .cpfx-emblem,
+#cup-phase-fx.tier-duel-loss .cpfx-emblem{font-size:56px}
+
+/* Animation de défaite dédiée (ambiance cramoisie dramatique + secousse d'impact) */
+#cup-phase-fx.tier-duel-loss{
+  background:radial-gradient(circle at 50% 42%, rgba(205,40,36,.34) 0%, rgba(16,6,7,.94) 58%, rgba(6,2,3,.98) 100%);
+  box-shadow:inset 0 0 85px rgba(215,40,35,.32);
+}
+#cup-phase-fx.tier-duel-loss .cpfx-rays{
+  animation:cpfxSpin 28s linear infinite reverse;
+}
+#cup-phase-fx.tier-duel-loss .cpfx-ribbon{
+  color:#fff6f5;
+  background:linear-gradient(90deg, #9d1e1b, #e84b44, #9d1e1b);
+  border:1px solid rgba(255,180,175,.45);
+  box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 22px rgba(229,64,54,.45);
+}
+#cup-phase-fx.tier-duel-loss.on .cpfx-emblem-wrap{
+  animation:cpfxLossImpact .74s cubic-bezier(.22,1,.36,1) .08s forwards;
+}
+#cup-phase-fx.tier-duel-loss .cpfx-emblem{
+  animation:cpfxLossFloat 2.4s ease-in-out infinite;
+}
+#cup-phase-fx.tier-duel-loss .cpfx-emblem-bg{
+  background:radial-gradient(circle at 35% 28%, rgba(255,170,165,.22), rgba(185,32,28,.34) 55%, rgba(12,3,4,.80));
+  border-color:#ff615a;
+  box-shadow:0 0 42px rgba(229,64,54,.55), inset 0 2px 10px rgba(255,180,175,.22);
+}
+#cup-phase-fx.tier-duel-loss .cpfx-title{
+  color:#ffeceb;
+  text-shadow:0 5px 18px rgba(0,0,0,.82), 0 0 26px rgba(229,64,54,.68);
+}
+#cup-phase-fx.tier-duel-loss .cpfx-sheen{
+  background:linear-gradient(105deg, transparent 20%, rgba(255,165,160,.36) 50%, transparent 80%);
+}
+#cup-phase-fx.tier-duel-loss .cpfx-milestone{
+  color:#ffb4ae;
+  background:rgba(165,28,25,.24);
+  border-color:rgba(255,105,98,.52);
+}
+#cup-phase-fx.tier-duel-loss .cpfx-sub{
+  background:rgba(40,12,12,.68);
+  border-color:rgba(255,110,104,.26);
+  color:#f7dedc;
+}
+@keyframes cpfxLossImpact{
+  0%{opacity:0;transform:translateY(-38px) scale(1.38)}
+  42%{opacity:1;transform:translateY(3px) scale(.94) rotate(-6deg)}
+  60%{opacity:1;transform:translateY(-2px) scale(1.03) rotate(5deg)}
+  76%{opacity:1;transform:translateY(1px) scale(.99) rotate(-3deg)}
+  100%{opacity:1;transform:translateY(0) scale(1) rotate(0deg)}
+}
+@keyframes cpfxLossFloat{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(4px)}
+}
 
 /* Compteur de récompense animé (+FCFA) pour Carrière & Défis */
 .cpfx-gain-chip{
@@ -13853,8 +14765,9 @@ function wxFx(dt,tm,top){
     'chl-t3':      { icon:'⚡', acc:'#ff7d99', glow:'rgba(255,125,153,.46)', ray:'rgba(255,125,153,.15)', bg:'rgba(255,125,153,.26)', ms:2250, conf:86,  cheer:.48 },
     'chl-t4':      { icon:'👑', acc:'#ffd36b', glow:'rgba(255,211,107,.55)', ray:'rgba(255,222,130,.19)', bg:'rgba(255,211,107,.33)', ms:2600, conf:135, cheer:.82 },
     'chl-win':     { icon:'🏆', acc:'#55f29a', glow:'rgba(85,242,154,.50)',  ray:'rgba(85,242,154,.18)',  bg:'rgba(85,242,154,.30)',  ms:2450, conf:155, cheer:.72 },
-    /* Mode Duel (victoire) */
-    'duel-win':    { icon:'🏆', acc:'#ffd36b', glow:'rgba(255,211,107,.55)', ray:'rgba(255,220,120,.19)', bg:'rgba(255,211,107,.32)', ms:2250, conf:150, cheer:.76 }
+    /* Mode Duel (victoire & défaite) */
+    'duel-win':    { icon:'🏆', acc:'#ffd36b', glow:'rgba(255,211,107,.55)', ray:'rgba(255,220,120,.19)', bg:'rgba(255,211,107,.32)', ms:2250, conf:150, cheer:.76 },
+    'duel-loss':   { icon:'💔', acc:'#ff5c57', glow:'rgba(229,64,54,.46)', ray:'rgba(229,64,54,.12)', bg:'rgba(205,42,38,.30)', ms:2450, conf:76, cheer:0, loss:true }
   };
 
   let ov = null, cv = null, g = null, ribbonEl = null;
@@ -13914,6 +14827,33 @@ function wxFx(dt,tm,top){
     if (g) g.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function fallLoss(count, accent){
+    if (!count) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const cols = [accent || '#ff5c57', '#c82d2a', '#ff9b96', '#6b2022', '#3d191b', '#ff7a59'];
+    for (let i = 0; i < count; i++) {
+      const fromCenter = i < count * 0.45;
+      const a = Math.random() * 6.283;
+      const spd = fromCenter ? (75 + Math.random() * 210) : (45 + Math.random() * 110);
+      parts.push({
+        x: fromCenter ? (w * 0.5 + (Math.random() - 0.5) * 44) : (Math.random() * w),
+        y: fromCenter ? (h * 0.40 + (Math.random() - 0.5) * 32) : (-16 - Math.random() * h * 0.35),
+        vx: fromCenter ? (Math.cos(a) * spd) : ((Math.random() - 0.5) * 38),
+        vy: fromCenter ? (Math.sin(a) * spd * 0.65 - 35) : (spd),
+        w: 4 + Math.random() * 6,
+        h: 4 + Math.random() * 6,
+        rot: Math.random() * 6.283,
+        vr: (Math.random() - 0.5) * 5.5,
+        col: cols[i % cols.length],
+        life: 0,
+        maxLife: 1.65 + Math.random() * 1.25,
+        spark: (i % 3 === 0),
+        lossShard: true
+      });
+    }
+    if (parts.length > 360) parts.splice(0, parts.length - 360);
+  }
+
   function burst(count, accent){
     if (!count) return;
     const w = window.innerWidth, h = window.innerHeight;
@@ -13955,7 +14895,7 @@ function wxFx(dt,tm,top){
       const p = parts[i];
       p.life += dt;
       if (p.life >= p.maxLife || p.y > h + 40) { parts.splice(i, 1); continue; }
-      p.vy += (p.spark ? 220 : 390) * dt;
+      p.vy += (p.lossShard ? (p.spark ? 115 : 195) : (p.spark ? 220 : 390)) * dt;
       p.vx *= 0.99;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -14012,7 +14952,14 @@ function wxFx(dt,tm,top){
     try {
       if (typeof ac === 'function') ac();
       if (typeof tone !== 'function' || typeof AC === 'undefined' || !AC || (typeof muted !== 'undefined' && muted)) return;
-      if (tier === 'qualif' || tier === 'car-t1' || tier === 'chl-t1') {
+      if (tier === 'duel-loss') {
+        tone(110,.42,'sine',.22,48,0);
+        if (typeof noise === 'function') noise(.20,.08,320);
+        [[392,0,.20],[349,.18,.20],[311,.36,.24],[261,.56,.68]].forEach(([f,d,dur])=>{
+          tone(f,dur,'triangle',.13,0,d);
+          tone(f*.5,dur*.9,'sine',.07,0,d);
+        });
+      } else if (tier === 'qualif' || tier === 'car-t1' || tier === 'chl-t1') {
         [[440,0,.14],[554,.10,.16],[659,.20,.30]].forEach(([f,d,dur])=>tone(f,dur,'triangle',.10,0,d));
       } else if (tier === 'car-retry') {
         [[392,0,.14],[440,.11,.22]].forEach(([f,d,dur])=>tone(f,dur,'triangle',.09,0,d));
@@ -14247,7 +15194,12 @@ function wxFx(dt,tm,top){
     lastT = 0;
     void ov.offsetWidth;
     ov.classList.add('on');
-    burst(cfgT.conf, cfgT.acc);
+    if (cfgT.loss) {
+      fallLoss(cfgT.conf, cfgT.acc);
+      waveTimer = setTimeout(() => { if (ov && ov.classList.contains('on')) fallLoss(40, '#ff8e88'); }, 520);
+    } else {
+      burst(cfgT.conf, cfgT.acc);
+    }
     if (tier === 'final' || tier === 'car-grand') {
       waveTimer = setTimeout(() => { if (ov && ov.classList.contains('on')) burst(120, '#ffffff'); }, 650);
     }
@@ -14375,6 +15327,20 @@ function wxFx(dt,tm,top){
       hideSteps: true,
       ribbon: opts.ribbon || (opts.onl ? '🌐 VICTOIRE EN LIGNE !' : '🎉 FÉLICITATIONS !'),
       title: opts.title || 'Duel remporté !',
+      milestone: opts.milestone || '',
+      sub: opts.sub || ''
+    }, cb);
+  };
+
+  /* API Duel / Partie : défaite avant récapitulatif */
+  window.__playDuelLoss = function(opts, cb){
+    window.__playCupPhaseEntry({
+      tier: 'duel-loss',
+      onl: !!opts.onl,
+      hideSteps: true,
+      icon: opts.icon || '💔',
+      ribbon: opts.ribbon || (opts.onl ? '🌐 DÉFAITE EN LIGNE' : '💔 PARTIE PERDUE'),
+      title: opts.title || 'Défaite !',
       milestone: opts.milestone || '',
       sub: opts.sub || ''
     }, cb);
