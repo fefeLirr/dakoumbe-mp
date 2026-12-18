@@ -7179,27 +7179,47 @@ function setAmbMenu(){
   .mcard.mc-onl::before{background-image:var(--img-cour);background-position:center 38%;filter:hue-rotate(15deg) saturate(1.25)}
   .mc-onl .mc-badge{background:rgba(47,143,224,.28);color:#9ad8ff;border-color:rgba(130,205,255,.5)}
   #onl-ov{padding:max(8px,env(safe-area-inset-top,8px)) 8px max(8px,env(safe-area-inset-bottom,8px))!important}
-  .onl-card{max-width:460px;width:100%;height:min(92dvh,760px);max-height:94dvh;display:flex!important;flex-direction:column!important;overflow:hidden!important;gap:0!important;padding:0!important;border-radius:20px!important}
-  .onl-top-chrome{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:12px 13px 10px;background:linear-gradient(180deg,rgba(44,25,11,.98),rgba(30,17,8,.96));border-bottom:1px solid rgba(255,211,107,.2);z-index:3}
+  .onl-card{--onl-accent:#4cd98a;--onl-accent-soft:rgba(45,189,110,.15);--onl-accent-bd:rgba(120,232,165,.48);--onl-sheet-bg:#1c140c;max-width:460px;width:100%;height:min(92dvh,760px);max-height:94dvh;display:flex!important;flex-direction:column!important;overflow:hidden!important;gap:0!important;padding:0!important;border-radius:20px!important}
+  .onl-card[data-tab="public"]{--onl-accent:#52e092;--onl-accent-soft:rgba(45,189,110,.16);--onl-accent-bd:rgba(120,232,165,.5);--onl-sheet-bg:#172119}
+  .onl-card[data-tab="lobby"]{--onl-accent:#ffd36b;--onl-accent-soft:rgba(255,204,82,.15);--onl-accent-bd:rgba(255,211,107,.55);--onl-sheet-bg:#22180c}
+  .onl-card[data-tab="ranking"]{--onl-accent:#7cd0ff;--onl-accent-soft:rgba(104,196,255,.15);--onl-accent-bd:rgba(124,208,255,.52);--onl-sheet-bg:#141d26}
+  .onl-top-chrome{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:12px 13px 0;background:linear-gradient(180deg,rgba(44,25,11,.98),rgba(24,14,7,.98));z-index:3}
   .onl-top-chrome .modal-back-hd{margin-bottom:0!important;align-items:center!important}
   .onl-hd-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
   .onl-online-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(45,189,110,.16);border:1px solid rgba(143,230,168,.38);color:#9bf0b4;font-size:11px;font-weight:800;white-space:nowrap}
-  .onl-prof-strip{display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:rgba(16,9,4,.58);border:1px solid rgba(255,211,107,.2);border-radius:12px}
+  .onl-prof-strip{display:flex;flex-direction:column;gap:6px;padding:7px 10px;background:rgba(14,8,3,.56);border:1px solid rgba(255,211,107,.18);border-radius:12px}
   .onl-prof-row1{display:flex;align-items:center;gap:6px;min-width:0}
   .onl-prof-row2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .onl-stat-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff2d6;white-space:nowrap}
-  .onl-stat-chip.rank{background:rgba(255,211,107,.14);border-color:rgba(255,211,107,.35);color:#ffd36b;margin-left:auto}
-  .onl-stat-chip.rare{background:rgba(124,208,255,.14);border-color:rgba(124,208,255,.32);color:#8ad7ff;cursor:pointer}
-  .onl-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:11px 13px 14px;display:flex;flex-direction:column;gap:11px}
-  .onl-foot-bar{flex:0 0 auto;padding:9px 13px max(10px,env(safe-area-inset-bottom,10px));background:rgba(24,13,6,.96);border-top:1px solid rgba(255,211,107,.22);display:none}
+  .onl-stat-chip.rank{background:rgba(124,208,255,.14);border-color:rgba(124,208,255,.36);color:#9ce0ff;margin-left:auto;cursor:pointer}
+  .onl-stat-chip.rare{background:rgba(255,211,107,.13);border-color:rgba(255,211,107,.32);color:#ffd878;cursor:pointer}
+  .onl-tabs{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:6px!important;margin:14px -13px 0!important;padding:20px 11px 0!important;background:transparent!important;border:none!important;border-top:1px solid rgba(255,211,107,.14)!important;border-radius:0!important;position:relative;z-index:4}
+  .onl-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;padding:7px 4px 8px!important;border-radius:14px 14px 0 0!important;border:1.5px solid rgba(255,255,255,.08)!important;border-bottom:none!important;background:rgba(14,8,4,.58)!important;color:#bfb095!important;font-size:11.8px!important;font-weight:800!important;line-height:1.1;transition:background .16s,color .16s,border-color .16s,transform .12s;margin-bottom:-1.5px!important}
+  .onl-tabs button::before{content:'';position:absolute;top:0;left:16%;right:16%;height:3px;border-radius:0 0 4px 4px;background:transparent;transition:background .16s,left .16s,right .16s}
+  .onl-tabs button .onl-tab-top{display:flex;align-items:center;justify-content:center;gap:4px}
+  .onl-tabs button .onl-tab-ic{font-size:15px;line-height:1}
+  .onl-tabs button .onl-tab-badge{display:none;align-items:center;justify-content:center;padding:1px 5px;border-radius:999px;font-size:9.8px;font-weight:900;line-height:1.2;background:rgba(255,255,255,.12);color:#fff2d6;letter-spacing:.01em}
+  .onl-tabs button .onl-tab-badge.show{display:inline-flex}
+  .onl-tabs button.on{background:var(--onl-sheet-bg)!important;border-color:var(--onl-accent-bd)!important;color:#fff!important;box-shadow:0 -4px 14px rgba(0,0,0,.28);z-index:2}
+  .onl-tabs button.on::before{background:var(--onl-accent);left:10%;right:10%}
+  .onl-tabs button.on::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:4px;background:var(--onl-sheet-bg)}
+  .onl-tabs button[data-v="public"].on{color:#b4fbd0!important}
+  .onl-tabs button[data-v="public"].on .onl-tab-badge{background:rgba(45,189,110,.28);color:#c8ffe0}
+  .onl-tabs button[data-v="lobby"].on{color:#ffe599!important}
+  .onl-tabs button[data-v="lobby"].on .onl-tab-badge{background:rgba(255,204,82,.26);color:#fff0bd}
+  .onl-tabs button[data-v="ranking"].on{color:#b6e8ff!important}
+  .onl-tabs button[data-v="ranking"].on .onl-tab-badge{background:rgba(124,208,255,.26);color:#dcf5ff}
+  .onl-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:12px 13px 15px;display:flex;flex-direction:column;gap:11px;background:linear-gradient(180deg,var(--onl-sheet-bg) 0%,rgba(20,12,6,.98) 120px);border-top:1.5px solid var(--onl-accent-bd);position:relative;z-index:2;transition:border-color .18s}
+  .onl-pane-lead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 0;border-radius:0;background:transparent;border:none;font-size:12px;font-weight:700;color:rgba(244,234,215,.88);line-height:1.3}
+  .onl-pane-lead-txt{display:flex;align-items:center;gap:6px;min-width:0}
+  .onl-pane-lead b{color:var(--onl-accent)}
+  @keyframes onlPaneIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  .onl-pane-in{animation:onlPaneIn .16s ease-out}
+  .onl-foot-bar{flex:0 0 auto;padding:9px 13px max(10px,env(safe-area-inset-bottom,10px));background:rgba(24,14,6,.98);border-top:1.5px solid rgba(255,211,107,.32);display:none}
   .onl-foot-bar.show{display:block}
-  .onl-box{background:rgba(38,22,11,.82);border:1px solid rgba(255,211,107,.18);border-radius:14px;padding:11px;display:flex;flex-direction:column;gap:9px}
+  .onl-box{background:rgba(34,20,10,.84);border:1px solid rgba(255,211,107,.18);border-radius:14px;padding:11px;display:flex;flex-direction:column;gap:9px}
   .onl-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .onl-sec-title{font-size:13.5px;font-weight:800;color:#ffd36b;letter-spacing:.01em;margin:0}
-  .onl-tabs{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:5px!important;padding:4px;border-radius:13px;background:rgba(12,7,3,.78);border:1px solid rgba(255,211,107,.22)}
-  .onl-tabs button{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:6px 6px!important;border-radius:10px!important;border:1px solid transparent!important;background:transparent!important;color:#d6c4a4!important;font-size:12.5px!important;font-weight:800!important;line-height:1.1;transition:background .15s,border-color .15s,color .15s}
-  .onl-tabs button .onl-tab-ic{font-size:15px;line-height:1}
-  .onl-tabs button.on{background:linear-gradient(180deg,rgba(255,211,107,.28),rgba(255,174,52,.16))!important;border-color:rgba(255,211,107,.65)!important;color:#fff8e4!important;box-shadow:0 2px 10px rgba(0,0,0,.35)}
   .onl-subseg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:rgba(15,8,4,.68);border:1px solid rgba(255,211,107,.18)}
   .onl-subseg button{min-height:38px;padding:6px 8px;border-radius:9px;border:1px solid transparent;background:transparent;color:#d8c7a9;font:800 12px/1.15 system-ui,-apple-system,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s}
   .onl-subseg button.on{background:rgba(45,189,110,.22);border-color:rgba(143,230,168,.55);color:#e8fff0;box-shadow:0 2px 8px rgba(0,0,0,.25)}
@@ -7236,9 +7256,10 @@ function setAmbMenu(){
   #onl-hud{display:none!important}
   @media (max-width:480px){
    .onl-card{height:94dvh;border-radius:18px!important}
-   .onl-top-chrome{padding:10px 11px 9px;gap:7px}
-   .onl-scroll{padding:10px 11px 12px}
-   .onl-tabs button{font-size:11.8px!important;min-height:40px;gap:4px}
+   .onl-top-chrome{padding:10px 11px 0;gap:7px}
+   .onl-tabs{margin:12px -11px 0!important;padding:17px 9px 0!important;gap:5px!important}
+   .onl-tabs button{font-size:11.3px!important;min-height:48px;padding:6px 3px 7px!important}
+   .onl-scroll{padding:10px 11px 13px}
    .onl-mcard{padding:10px;gap:8px}
    .onl-mc-cta{min-width:74px;padding:8px 10px;font-size:12px}
   }
@@ -10014,6 +10035,16 @@ function setAmbMenu(){
    badge.style.display=activePs?'inline-block':'none';
    if(activePs)badge.textContent=`⏳ ${ONL._pubWaitLeft||0}s`;
   }
+  const pubTabBadge=$('onl-tbadge-pub');
+  if(pubTabBadge){
+   if(activePs){
+    pubTabBadge.textContent=`${ONL._pubWaitLeft||0}s`;
+    pubTabBadge.classList.add('show');
+   }else{
+    pubTabBadge.textContent=String(PUBLIC_PRESESSIONS.length);
+    pubTabBadge.classList.add('show');
+   }
+  }
   if(waitBox)waitBox.style.display=activePs?'flex':'none';
   if(activePs){
    if(waitTxt)waitTxt.textContent=`⏳ ${activePs.title} · Départ dans ${ONL._pubWaitLeft||0}s (${ONL.players.length}/4 joueurs)`;
@@ -10256,6 +10287,8 @@ function setAmbMenu(){
  }
 
  function renderOnlineLobby(){
+  const onlCardEl=document.querySelector('#onl-ov .onl-card');
+  if(onlCardEl)onlCardEl.dataset.tab=ONL.tab||'public';
   document.querySelectorAll('#onl-view-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===ONL.tab));
   const vlt=ldOnlVault();
   const st=getMyOnlineStats();
@@ -10264,6 +10297,16 @@ function setAmbMenu(){
   if($('onl-prof-rank'))$('onl-prof-rank').textContent=`🏅 #${st.rank} · ${st.score} pts`;
   if($('onl-prof-norm'))$('onl-prof-norm').textContent=`⚪ ${vlt.marbles||0}`;
   if($('onl-prof-rare'))$('onl-prof-rare').innerHTML=`<span class="rare-orb" style="width:11px;height:11px;margin-right:2px"></span>${st.rareCount} rare${st.rareCount>1?'s':''}`;
+  const prvBadge=$('onl-tbadge-prv');
+  if(prvBadge){
+   prvBadge.textContent=`${Math.max(1,ONL.players.length)}/4`;
+   prvBadge.classList.add('show');
+  }
+  const rnkBadge=$('onl-tbadge-rnk');
+  if(rnkBadge){
+   rnkBadge.textContent=`#${st.rank}`;
+   rnkBadge.classList.add('show');
+  }
   if($('onl-code'))$('onl-code').textContent=ONL.roomCode;
   if($('onl-ws-url')&&document.activeElement!==$('onl-ws-url'))$('onl-ws-url').value=ONL.serverUrl;
   const stEl=$('onl-net-st');
@@ -10287,7 +10330,7 @@ function setAmbMenu(){
      ?'<b>🎯 Match unique · Salon '+ONL.roomCode+' (2 à 4 joueurs)</b> : attendez vos adversaires ou ajoutez des bots, puis lancez.'
      :'<b>🎯 Match unique · Salon '+ONL.roomCode+'</b> : en attente que l’hôte lance la partie…');
 
-  if($('onl-profile-card'))$('onl-profile-card').style.display=ONL.tab==='ranking'?'none':'flex';
+  if($('onl-profile-card'))$('onl-profile-card').style.display='flex';
   if($('onl-public-pane'))$('onl-public-pane').style.display=ONL.tab==='public'?'flex':'none';
   $('onl-lobby-pane').style.display=ONL.tab==='lobby'?'flex':'none';
   $('onl-lb-pane').style.display=ONL.tab==='ranking'?'flex':'none';
@@ -11223,7 +11266,7 @@ function setAmbMenu(){
  const onlOv=document.createElement('div');
  onlOv.id='onl-ov';onlOv.className='ov h';
  onlOv.innerHTML=`
-  <div class="card onl-card">
+  <div class="card onl-card" data-tab="public">
    <div class="onl-top-chrome">
     <div class="onl-sec-hd">
      <div style="min-width:0;flex:1">
@@ -11246,17 +11289,29 @@ function setAmbMenu(){
      <div class="onl-prof-row2">
       <span id="onl-prof-norm" class="onl-stat-chip">⚪ 0</span>
       <span id="onl-prof-rare" class="onl-stat-chip rare" role="button" tabindex="0" title="Voir mes billes rares"><span class="rare-orb" style="width:11px;height:11px"></span>0 rares</span>
-      <span id="onl-prof-rank" class="onl-stat-chip rank">🏅 #—</span>
+      <span id="onl-prof-rank" class="onl-stat-chip rank" role="button" tabindex="0" title="Voir le classement">🏅 #—</span>
      </div>
     </div>
-    <div class="pills onl-tabs" id="onl-view-seg">
-     <button type="button" data-v="public" class="on"><span class="onl-tab-ic">⚡</span><span>Jouer</span></button>
-     <button type="button" data-v="lobby"><span class="onl-tab-ic">🔒</span><span>Privé</span></button>
-     <button type="button" data-v="ranking"><span class="onl-tab-ic">🏅</span><span>Top</span></button>
+    <div class="pills onl-tabs" id="onl-view-seg" role="tablist">
+     <button type="button" role="tab" data-v="public" class="on">
+      <span class="onl-tab-top"><span class="onl-tab-ic">🌍</span><span class="onl-tab-badge show" id="onl-tbadge-pub">7</span></span>
+      <span>Public</span>
+     </button>
+     <button type="button" role="tab" data-v="lobby">
+      <span class="onl-tab-top"><span class="onl-tab-ic">🔒</span><span class="onl-tab-badge show" id="onl-tbadge-prv">1/4</span></span>
+      <span>Privé</span>
+     </button>
+     <button type="button" role="tab" data-v="ranking">
+      <span class="onl-tab-top"><span class="onl-tab-ic">🏅</span><span class="onl-tab-badge" id="onl-tbadge-rnk">#—</span></span>
+      <span>Classement</span>
+     </button>
     </div>
    </div>
    <div class="onl-scroll" id="onl-scroll">
     <div id="onl-public-pane" style="display:flex;flex-direction:column;gap:10px">
+     <div class="onl-pane-lead">
+      <span class="onl-pane-lead-txt"><span>🌍</span><span><b>Parties publiques</b> · Rejoignez un match ou une compétition ouverte</span></span>
+     </div>
      <div id="onl-pub-wait-box" style="display:none;flex-direction:column;gap:8px;padding:10px 11px;border-radius:13px;background:rgba(24,58,36,.85);border:1.5px solid rgba(143,230,168,.52)">
       <div class="onl-sec-hd" style="flex-wrap:wrap">
        <span id="onl-pub-wait-txt" style="font-size:12.5px;font-weight:800;color:#d6ffe2">⏳ En attente de joueurs…</span>
@@ -11273,7 +11328,10 @@ function setAmbMenu(){
      <div id="onl-pub-pre-list" class="onl-plist"></div>
     </div>
     <div id="onl-lobby-pane" style="display:none;flex-direction:column;gap:11px">
-     <div class="onl-box" id="onl-join-card" style="border-color:rgba(143,230,168,.38);background:rgba(20,42,28,.62);gap:8px">
+     <div class="onl-pane-lead">
+      <span class="onl-pane-lead-txt"><span>🔒</span><span><b>Salon privé</b> · Jouez entre amis avec un code secret</span></span>
+     </div>
+     <div class="onl-box" id="onl-join-card" style="border-color:rgba(255,211,107,.35);background:rgba(44,29,12,.68);gap:8px">
       <div class="onl-sec-hd">
        <span class="onl-sec-title" style="color:#8fe6a8">🔑 Rejoindre par code</span>
        <span style="font-size:11px;color:rgba(200,247,214,.75)">Salon d’un ami</span>
@@ -11369,9 +11427,9 @@ function setAmbMenu(){
      </div>
     </div>
     <div id="onl-lb-pane" style="display:none;flex-direction:column;gap:10px">
-     <div class="onl-sec-hd" style="padding:0 2px">
-      <span class="onl-sec-title">🏅 Classement général</span>
-      <button class="sec" id="onl-multi-duel-btn" type="button" style="min-height:34px;padding:5px 11px;font-size:12px;border-radius:9px;border-color:rgba(255,211,107,.48);color:#ffd36b">⚔️ Multi-duel</button>
+     <div class="onl-pane-lead">
+      <span class="onl-pane-lead-txt"><span>🏅</span><span><b>Classement</b> · Défiez les meilleurs joueurs</span></span>
+      <button class="sec" id="onl-multi-duel-btn" type="button" style="flex:0 0 auto;min-height:34px;padding:5px 11px;font-size:12px;border-radius:9px;border-color:rgba(124,208,255,.55);background:rgba(124,208,255,.16);color:#d7f3ff;font-weight:800">⚔️ Multi-duel</button>
      </div>
      <div id="onl-multi-duel-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;border-radius:12px;background:rgba(255,211,107,.13);border:1px solid rgba(255,211,107,.4);font-size:12px">
       <span id="onl-md-count" style="color:#ffd36b;font-weight:700">Sélectionnez jusqu’à 3 adversaires</span>
@@ -11472,18 +11530,30 @@ function setAmbMenu(){
  onlOv.onclick=e=>{if(e.target===$('onl-ov')){closeOnlToMenu()}};
  ensureDuelChannel();
  renderMissedDuelBar();
+ const switchOnlTab=(tabName)=>{
+  ONL.tab=tabName;
+  if(ONL.tab==='lobby'&&!ONL.inPublicPre&&!String(ONL.roomCode||'').startsWith('PUB-')&&ONL.isHost){
+   ONL.kind='match';ONL.compPactole=0;
+  }
+  const onlCardEl=document.querySelector('#onl-ov .onl-card');
+  if(onlCardEl)onlCardEl.dataset.tab=ONL.tab;
+  document.querySelectorAll('#onl-view-seg button').forEach(x=>x.classList.toggle('on',x.dataset.v===ONL.tab));
+  if($('onl-scroll'))$('onl-scroll').scrollTop=0;
+  renderOnlineLobby();
+  const activePane=$(ONL.tab==='lobby'?'onl-lobby-pane':(ONL.tab==='ranking'?'onl-lb-pane':'onl-public-pane'));
+  if(activePane){
+   activePane.classList.remove('onl-pane-in');
+   void activePane.offsetWidth;
+   activePane.classList.add('onl-pane-in');
+  }
+  sfx('ping');
+ };
  document.querySelectorAll('#onl-view-seg button').forEach(b=>{
-  b.onclick=()=>{
-   ONL.tab=b.dataset.v;
-   if(ONL.tab==='lobby'&&!ONL.inPublicPre&&!String(ONL.roomCode||'').startsWith('PUB-')&&ONL.isHost){
-    ONL.kind='match';ONL.compPactole=0;
-   }
-   document.querySelectorAll('#onl-view-seg button').forEach(x=>x.classList.toggle('on',x.dataset.v===ONL.tab));
-   if($('onl-scroll'))$('onl-scroll').scrollTop=0;
-   renderOnlineLobby();
-   sfx('ping');
-  };
+  b.onclick=()=>switchOnlTab(b.dataset.v);
  });
+ if($('onl-prof-rank')){
+  $('onl-prof-rank').onclick=()=>switchOnlTab('ranking');
+ }
  document.querySelectorAll('#onl-pub-subseg button').forEach(b=>{
   b.onclick=()=>{
    ONL.pubSubTab=b.dataset.psub==='comp'?'comp':'match';
